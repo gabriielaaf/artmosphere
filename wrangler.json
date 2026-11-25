@@ -17,7 +17,14 @@
 	"assets": {
 		"directory": "./dist/client",
 		"not_found_handling": "single-page-application"
-	}
+	},
+	"d1_databases": [
+		{
+			"binding": "database",
+			"database_name": "artmosphere-db",
+			"database_id": "0b3c1e04-4580-41d0-9446-b8fa6b5c2ba0"
+		}
+	]
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
