@@ -1,8 +1,11 @@
 import { Hono } from "hono";
+import auth from "./routes/auth.routes";
 
 const app = new Hono<{ Bindings: Env }>();
 
-app.get("/api/", (c) => c.json({ name: "Cloudflare" }));
+app.get("/api/", (c) => {
+    return c.json({ name: "Artmosphere" });
+});
 
 app.get("/api/health/database", async (c) => {
     const result = await c.env.database
@@ -11,5 +14,7 @@ app.get("/api/health/database", async (c) => {
 
     return c.json(result);
 });
+
+app.route("/api/auth", auth);
 
 export default app;
