@@ -1,7 +1,22 @@
 import { Hono } from "hono";
-import { registerSchema } from "../schemas/auth.schema";
-import { createUser } from "../repositories/user.repository";
-import { hashPassword } from "../utils/password";
+import { getCookie, setCookie } from "hono/cookie";
+import { registerSchema, loginSchema } from "../schemas/auth.schema";
+import {
+    createUser,
+    findUserByEmail,
+} from "../repositories/user.repository";
+import {
+    hashPassword,
+    verifyPassword,
+} from "../utils/password";
+import {
+    createSession,
+    findSessionUser,
+} from "../repositories/session.repository";
+import {
+    SESSION_COOKIE,
+    SESSION_DURATION,
+} from "../utils/session";
 
 const auth = new Hono<{ Bindings: Env }>();
 
@@ -43,6 +58,91 @@ auth.post("/register", async (c) => {
         message: "User registered successfully",
         user,
     }, 201);
+});
+
+const DUMMY_HASH = `scrypt$v1$${"0".repeat(32)}$${"0".repeat(64)}`;
+
+auth.post("/login", async (c) => {
+    c.header("Cache-Control", "no-store");
+
+    const origin = c.req.header("Origin");
+
+    if (origin && origin !== new URL(c.req.url).origin) {
+        return c.json({ error: "Forbidden origin" }, 403);
+    }
+
+    if (!c.req.header("Content-Type")?.includes("application/json")) {
+        return c.json({ error: "Expected JSON" }, 415);
+    }
+
+    let body: unknown;
+
+    try {
+        body = await c.req.json();
+    } catch {
+        return c.json({ error: "Invalid JSON" }, 400);
+    }
+
+    const validation = loginSchema.safeParse(body);
+
+    if (!validation.success) {
+        return c.json({ error: "Invalid login data" }, 400);
+    }
+
+    const { email, password } = validation.data;
+
+    const user = await findUserByEmail(c.env.database, email);
+
+    const validPassword = await verifyPassword(
+        password,
+        user?.password_hash ?? DUMMY_HASH
+    );
+
+    if (!user || !validPassword) {
+        return c.json({
+            error: "Invalid email or password",
+        }, 401);
+    }
+
+    const token = await createSession(
+        c.env.database,
+        user.id
+    );
+
+    setCookie(c, SESSION_COOKIE, token, {
+        httpOnly: true,
+        secure: new URL(c.req.url).protocol === "https:",
+        sameSite: "Lax",
+        path: "/",
+        maxAge: SESSION_DURATION,
+    });
+
+    return c.json({
+        message: "Login successful",
+        user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+        },
+    });
+});
+
+auth.get("/me", async (c) => {
+    c.header("Cache-Control", "no-store");
+
+    const token = getCookie(c, SESSION_COOKIE);
+
+    if (!token) {
+        return c.json({ error: "Unauthorized" }, 401);
+    }
+
+    const user = await findSessionUser(c.env.database, token);
+
+    if (!user) {
+        return c.json({ error: "Unauthorized" }, 401);
+    }
+
+    return c.json({ user });
 });
 
 export default auth;

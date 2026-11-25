@@ -23,3 +23,24 @@ export async function createUser(
         email,
     };
 }
+
+export interface User {
+    id: number;
+    username: string;
+    email: string;
+    password_hash: string;
+}
+
+export async function findUserByEmail(
+    database: D1Database,
+    email: string
+) {
+    return await database
+        .prepare(`
+            SELECT id, username, email, password_hash
+            FROM users
+            WHERE email = ?
+        `)
+        .bind(email)
+        .first<User>();
+}

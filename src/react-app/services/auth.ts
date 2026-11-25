@@ -21,3 +21,51 @@ export async function register(data: RegisterData) {
 
     return result;
 }
+
+interface LoginData {
+    email: string;
+    password: string;
+}
+
+export interface AuthUser {
+    id: number;
+    username: string;
+    email: string;
+}
+
+export async function login(data: LoginData) {
+    const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Login failed");
+    }
+
+    return result as {
+        message: string;
+        user: AuthUser;
+    };
+}
+
+export async function getCurrentUser(): Promise<AuthUser | null> {
+    const response = await fetch("/api/auth/me");
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    if (!response.ok) {
+        throw new Error("Unable to retrieve user");
+    }
+
+    const result = await response.json();
+
+    return result.user;
+}
