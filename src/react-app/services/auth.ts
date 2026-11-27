@@ -2,6 +2,7 @@ interface RegisterData {
     username: string;
     email: string;
     password: string;
+    turnstileToken: string;
 }
 
 export async function register(data: RegisterData) {

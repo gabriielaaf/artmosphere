@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { registerSchema, loginSchema } from "../schemas/auth.schema";
+import { verifyTurnstile } from "../utils/turnstile";
 import { requireAuth } from "../middleware/auth.middleware";
 import {
     createUser,
@@ -34,15 +35,40 @@ auth.post("/register", async (c) => {
     const validation = registerSchema.safeParse(body);
 
     if (!validation.success) {
-        return c.json({
-            error: "Invalid registration data",
-        }, 400);
+        return c.json({ error: "Invalid registration data" }, 400);
     }
 
-    const { username, email, password } = validation.data;
+    const {
+        username,
+        email,
+        password,
+        turnstileToken,
+    } = validation.data;
 
+    // Verify Turnstile token
+    let verified: boolean;
+
+    try {
+        verified = await verifyTurnstile(
+            turnstileToken,
+            c.env.TURNSTILE_SECRET_KEY
+        );
+    } catch {
+        return c.json({
+            error: "Verification service unavailable",
+        }, 503);
+    }
+
+    if (!verified) {
+        return c.json({
+            error: "Security verification failed",
+        }, 403);
+    }
+
+    // Hash password
     const passwordHash = await hashPassword(password);
 
+    // Create user
     const user = await createUser(
         c.env.database,
         username,

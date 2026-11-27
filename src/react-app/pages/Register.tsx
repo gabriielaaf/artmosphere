@@ -13,12 +13,21 @@ function Register() {
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
     const [turnstileToken, setTurnstileToken] = useState("");
+    const [turnstileKey, setTurnstileKey] = useState(0);
 
-    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    async function handleSubmit(
+        event: FormEvent<HTMLFormElement>
+    ) {
         event.preventDefault();
 
         setError("");
         setSuccess("");
+
+        if (!turnstileToken) {
+            setError("Please complete the security verification");
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -26,9 +35,11 @@ function Register() {
                 username,
                 email,
                 password,
+                turnstileToken,
             });
 
             setSuccess(result.message);
+
             setUsername("");
             setEmail("");
             setPassword("");
@@ -40,6 +51,9 @@ function Register() {
             );
         } finally {
             setLoading(false);
+
+            setTurnstileToken("");
+            setTurnstileKey((previous) => previous + 1);
         }
     }
 
@@ -122,6 +136,7 @@ function Register() {
                     )}
 
                     <TurnstileWidget
+                        key={turnstileKey}
                         action="register"
                         onTokenChange={setTurnstileToken}
                     />
@@ -134,7 +149,7 @@ function Register() {
 
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || !turnstileToken}
                         className="w-full bg-orange-500 hover:bg-orange-600 text-black font-medium p-3 rounded disabled:opacity-50"
                     >
                         {loading ? "Creating account..." : "Create account"}
