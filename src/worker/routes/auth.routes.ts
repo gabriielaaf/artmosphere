@@ -3,6 +3,8 @@ import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { registerSchema, loginSchema } from "../schemas/auth.schema";
 import { verifyTurnstile } from "../utils/turnstile";
 import { requireAuth } from "../middleware/auth.middleware";
+import { rateLimit } from "../middleware/rate-limit.middleware";
+
 import {
     createUser,
     findUserByEmail,
@@ -23,7 +25,7 @@ import {
 
 const auth = new Hono<{ Bindings: Env }>();
 
-auth.post("/register", async (c) => {
+auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
     let body: unknown;
 
     try {
@@ -90,7 +92,7 @@ auth.post("/register", async (c) => {
 
 const DUMMY_HASH = `scrypt$v1$${"0".repeat(32)}$${"0".repeat(64)}`;
 
-auth.post("/login", async (c) => {
+auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
     c.header("Cache-Control", "no-store");
 
     const origin = c.req.header("Origin");
