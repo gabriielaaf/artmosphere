@@ -1,12 +1,16 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { getCurrentUser } from "../services/auth";
+import { Navigate, useNavigate } from "react-router-dom";
+import { getCurrentUser, logout } from "../services/auth";
 import type { AuthUser } from "../services/auth";
 
 function Home() {
     const [user, setUser] = useState<AuthUser | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [logoutError, setLogoutError] = useState("");
+    const [loggingOut, setLoggingOut] = useState(false);
+
+    const navigate = useNavigate();
 
     useEffect(() => {
         getCurrentUser()
@@ -14,6 +18,21 @@ function Home() {
             .catch(() => setError("Unable to load your session"))
             .finally(() => setLoading(false));
     }, []);
+
+    async function handleLogout() {
+        setLogoutError("");
+        setLoggingOut(true);
+
+        try {
+            await logout();
+            setUser(null);
+            navigate("/login", { replace: true });
+        } catch {
+            setLogoutError("Unable to log out");
+        } finally {
+            setLoggingOut(false);
+        }
+    }
 
     if (loading) {
         return <p>Loading...</p>;
@@ -29,9 +48,21 @@ function Home() {
 
     return (
         <main className="min-h-screen bg-neutral-950 text-white p-8">
-            <h1 className="text-3xl font-bold">
-                artmosphere<span className="text-orange-500">.</span>
-            </h1>
+
+            <header className="flex items-center justify-between">
+                <h1 className="text-3xl font-bold">
+                    artmosphere
+                    <span className="text-orange-500">.</span>
+                </h1>
+
+                <button
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className="rounded bg-orange-500 px-4 py-2 text-black disabled:opacity-50"
+                >
+                    {loggingOut ? "Logging out..." : "Logout"}
+                </button>
+            </header>
 
             <h2 className="text-2xl mt-8">
                 Welcome, {user.username}!
@@ -40,6 +71,13 @@ function Home() {
             <p className="text-neutral-400 mt-2">
                 Connecting people through culture.
             </p>
+
+            {logoutError && (
+                <p role="alert" className="text-red-400 mt-4">
+                    {logoutError}
+                </p>
+            )}
+
         </main>
     );
 }

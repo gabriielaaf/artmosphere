@@ -1,6 +1,7 @@
 import { Hono } from "hono";
-import { getCookie, setCookie } from "hono/cookie";
+import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { registerSchema, loginSchema } from "../schemas/auth.schema";
+import { requireAuth } from "../middleware/auth.middleware";
 import {
     createUser,
     findUserByEmail,
@@ -12,11 +13,13 @@ import {
 import {
     createSession,
     findSessionUser,
+    deleteSession,
 } from "../repositories/session.repository";
 import {
-    SESSION_COOKIE,
+SESSION_COOKIE,
     SESSION_DURATION,
 } from "../utils/session";
+
 
 const auth = new Hono<{ Bindings: Env }>();
 
@@ -127,22 +130,35 @@ auth.post("/login", async (c) => {
     });
 });
 
-auth.get("/me", async (c) => {
+auth.get("/me", requireAuth, (c) => {
+    return c.json({
+        user: c.get("user"),
+    });
+});
+
+auth.post("/logout", async (c) => {
     c.header("Cache-Control", "no-store");
+
+    const origin = c.req.header("Origin");
+
+    if (origin !== new URL(c.req.url).origin) {
+        return c.json({ error: "Forbidden origin" }, 403);
+    }
 
     const token = getCookie(c, SESSION_COOKIE);
 
-    if (!token) {
-        return c.json({ error: "Unauthorized" }, 401);
+    if (token) {
+        await deleteSession(c.env.database, token);
     }
 
-    const user = await findSessionUser(c.env.database, token);
+    deleteCookie(c, SESSION_COOKIE, {
+        path: "/",
+        secure: new URL(c.req.url).protocol === "https:",
+    });
 
-    if (!user) {
-        return c.json({ error: "Unauthorized" }, 401);
-    }
-
-    return c.json({ user });
+    return c.json({
+        message: "Logout successful",
+    });
 });
 
 export default auth;

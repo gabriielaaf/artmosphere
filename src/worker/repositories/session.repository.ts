@@ -51,3 +51,18 @@ export async function findSessionUser(
             email: string;
         }>();
 }
+
+export async function deleteSession(
+    database: D1Database,
+    token: string
+) {
+    const tokenHash = hashSessionToken(token);
+
+    await database
+        .prepare(`
+            DELETE FROM sessions
+            WHERE token_hash = ?
+        `)
+        .bind(tokenHash)
+        .run();
+}
