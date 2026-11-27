@@ -31,4 +31,8 @@ export const loginSchema = z.object({
     password: z.string()
         .min(1)
         .max(128),
+
+    turnstileToken: z.string()
+        .min(1)
+        .max(2048),
 });

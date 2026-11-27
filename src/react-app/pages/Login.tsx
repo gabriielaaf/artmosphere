@@ -2,12 +2,15 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { login } from "../services/auth";
+import TurnstileWidget from "../components/TurnstileWidget";
 
 function Login() {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState("");
+    const [turnstileKey, setTurnstileKey] = useState(0);
 
     const navigate = useNavigate();
 
@@ -15,10 +18,21 @@ function Login() {
         event.preventDefault();
 
         setError("");
+
+        if (!turnstileToken) {
+            setError("Please complete the security verification");
+            return;
+        }
+
         setLoading(true);
 
         try {
-            await login({ email, password });
+            await login({
+                email,
+                password,
+                turnstileToken,
+            });
+
             navigate("/");
         } catch (error) {
             setError(
@@ -28,6 +42,8 @@ function Login() {
             );
         } finally {
             setLoading(false);
+            setTurnstileToken("");
+            setTurnstileKey((previous) => previous + 1);
         }
     }
 
@@ -79,9 +95,15 @@ function Login() {
                         </p>
                     )}
 
+                    <TurnstileWidget
+                        key={turnstileKey}
+                        action="login"
+                        onTokenChange={setTurnstileToken}
+                    />
+
                     <button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || !turnstileToken}
                         className="w-full bg-orange-500 text-black font-medium p-3 rounded disabled:opacity-50"
                     >
                         {loading ? "Signing in..." : "Sign in"}

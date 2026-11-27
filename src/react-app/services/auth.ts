@@ -26,6 +26,7 @@ export async function register(data: RegisterData) {
 interface LoginData {
     email: string;
     password: string;
+    turnstileToken: string;
 }
 
 export interface AuthUser {

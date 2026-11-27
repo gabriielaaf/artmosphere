@@ -16,7 +16,7 @@ import {
     deleteSession,
 } from "../repositories/session.repository";
 import {
-SESSION_COOKIE,
+    SESSION_COOKIE,
     SESSION_DURATION,
 } from "../utils/session";
 
@@ -117,7 +117,26 @@ auth.post("/login", async (c) => {
         return c.json({ error: "Invalid login data" }, 400);
     }
 
-    const { email, password } = validation.data;
+    const { email, password, turnstileToken } = validation.data;
+
+    let verified: boolean;
+
+    try {
+        verified = await verifyTurnstile(
+            turnstileToken,
+            c.env.TURNSTILE_SECRET_KEY
+        );
+    } catch {
+        return c.json({
+            error: "Verification service unavailable",
+        }, 503);
+    }
+
+    if (!verified) {
+        return c.json({
+            error: "Security verification failed",
+        }, 403);
+    }
 
     const user = await findUserByEmail(c.env.database, email);
 
