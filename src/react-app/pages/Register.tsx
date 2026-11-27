@@ -2,6 +2,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { register } from "../services/auth";
 
+import TurnstileWidget from "../components/TurnstileWidget";
+
 function Register() {
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
@@ -10,6 +12,7 @@ function Register() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
+    const [turnstileToken, setTurnstileToken] = useState("");
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -117,6 +120,17 @@ function Register() {
                             {success}
                         </p>
                     )}
+
+                    <TurnstileWidget
+                        action="register"
+                        onTokenChange={setTurnstileToken}
+                    />
+
+                    <p className="text-sm text-neutral-400">
+                        {turnstileToken
+                            ? "Verification successful"
+                            : "Waiting for verification..."}
+                    </p>
 
                     <button
                         type="submit"

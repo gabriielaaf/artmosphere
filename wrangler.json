@@ -24,7 +24,10 @@
 			"database_name": "artmosphere-db",
 			"database_id": "0b3c1e04-4580-41d0-9446-b8fa6b5c2ba0"
 		}
-	]
+	],
+	"secrets": {
+		"required": ["TURNSTILE_SECRET_KEY"]
+	}
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

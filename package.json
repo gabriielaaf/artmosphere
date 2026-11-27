@@ -2,6 +2,7 @@
   "name": "artmosphere",
   "description": "A cultural social platform for discovering, sharing and connecting through culture.",
   "dependencies": {
+    "@marsidev/react-turnstile": "^1.6.3",
     "@tailwindcss/vite": "^4.3.5",
     "hono": "^4.13.22",
     "react": "19.2.1",

@@ -12,7 +12,6 @@ import {
 } from "../utils/password";
 import {
     createSession,
-    findSessionUser,
     deleteSession,
 } from "../repositories/session.repository";
 import {
