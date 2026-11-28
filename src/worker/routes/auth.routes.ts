@@ -95,12 +95,6 @@ const DUMMY_HASH = `scrypt$v1$${"0".repeat(32)}$${"0".repeat(64)}`;
 auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
     c.header("Cache-Control", "no-store");
 
-    const origin = c.req.header("Origin");
-
-    if (origin && origin !== new URL(c.req.url).origin) {
-        return c.json({ error: "Forbidden origin" }, 403);
-    }
-
     if (!c.req.header("Content-Type")?.includes("application/json")) {
         return c.json({ error: "Expected JSON" }, 415);
     }
@@ -184,12 +178,6 @@ auth.get("/me", requireAuth, (c) => {
 
 auth.post("/logout", async (c) => {
     c.header("Cache-Control", "no-store");
-
-    const origin = c.req.header("Origin");
-
-    if (origin !== new URL(c.req.url).origin) {
-        return c.json({ error: "Forbidden origin" }, 403);
-    }
 
     const token = getCookie(c, SESSION_COOKIE);
 
