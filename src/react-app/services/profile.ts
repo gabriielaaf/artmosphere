@@ -110,7 +110,60 @@ export async function removeProfileImage(
 
 export function getProfileImageUrl(
     kind: ProfileImageKind,
-    imageKey: string
+    imageKey: string,
+    username?: string
 ): string {
-    return `/api/profile/me/${kind}?v=${encodeURIComponent(imageKey)}`;
+    const path = username
+        ? `/api/profile/users/${encodeURIComponent(username)}/${kind}`
+        : `/api/profile/me/${kind}`;
+
+    return `${path}?v=${encodeURIComponent(imageKey)}`;
+}
+
+export type PublicProfile = Omit<
+    Profile,
+    "user_id" | "updated_at"
+>;
+
+export type UserProfileResult =
+    | {
+        status: "ok";
+        profile: PublicProfile;
+        is_owner: boolean;
+    }
+    | { status: "private" }
+    | { status: "not-found" }
+    | { status: "unauthenticated" };
+
+export async function getUserProfile(
+    username: string
+): Promise<UserProfileResult> {
+    const response = await fetch(
+        `/api/profile/users/${encodeURIComponent(username)}`,
+        { cache: "no-store" }
+    );
+
+    if (response.status === 401) {
+        return { status: "unauthenticated" };
+    }
+
+    if (response.status === 403) {
+        return { status: "private" };
+    }
+
+    if (response.status === 404) {
+        return { status: "not-found" };
+    }
+
+    if (!response.ok) {
+        throw new Error("Unable to load profile");
+    }
+
+    const result = await response.json();
+
+    return {
+        status: "ok",
+        profile: result.profile,
+        is_owner: result.is_owner,
+    };
 }

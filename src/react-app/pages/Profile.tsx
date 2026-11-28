@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 
 import ProfileImageActions from "../components/ProfileImageActions";
 
 import {
     getProfile,
+    getUserProfile,
     updateProfile,
     uploadProfileImage,
     removeProfileImage,
@@ -14,7 +15,7 @@ import {
 } from "../services/profile";
 
 import type {
-    Profile,
+    PublicProfile,
     ProfileImageKind,
 } from "../services/profile";
 
@@ -23,10 +24,23 @@ interface ImageOperation {
     action: "upload" | "remove";
 }
 
-function ProfilePage() {
+type ProfileStatus =
+    | "loading"
+    | "ready"
+    | "private"
+    | "not-found"
+    | "unauthenticated"
+    | "own-profile"
+    | "error";
+
+interface ProfileContentProps {
+    username?: string;
+}
+
+function ProfileContent({ username }: ProfileContentProps) {
     // Profile state
-    const [profile, setProfile] = useState<Profile | null>(null);
-    const [loading, setLoading] = useState(true);
+    const [profile, setProfile] = useState<PublicProfile | null>(null);
+    const [status, setStatus] = useState<ProfileStatus>("loading");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
 
@@ -41,21 +55,67 @@ function ProfilePage() {
         useState<ImageOperation | null>(null);
 
     const imageBusy = imageOperation !== null;
+    const isOwner = username === undefined;
 
     // Load profile
     useEffect(() => {
-        getProfile()
-            .then(setProfile)
-            .catch(() => setError("Unable to load profile"))
-            .finally(() => setLoading(false));
-    }, []);
+        let cancelled = false;
+
+        async function loadProfile() {
+            try {
+                if (!username) {
+                    const result = await getProfile();
+
+                    if (cancelled) return;
+
+                    if (!result) {
+                        setStatus("unauthenticated");
+                        return;
+                    }
+
+                    setProfile(result);
+                    setStatus("ready");
+                    return;
+                }
+
+                const result = await getUserProfile(username);
+
+                if (cancelled) return;
+
+                if (result.status !== "ok") {
+                    setStatus(result.status);
+                    return;
+                }
+
+                if (result.is_owner) {
+                    setStatus("own-profile");
+                    return;
+                }
+
+                setProfile(result.profile);
+                setStatus("ready");
+
+            } catch {
+                if (cancelled) return;
+
+                setError("Unable to load profile");
+                setStatus("error");
+            }
+        }
+
+        loadProfile();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [username]);
 
     // Upload profile image
     async function handleImageUpload(
         kind: ProfileImageKind,
         file: File
     ) {
-        if (imageBusy || editing || saving) return;
+        if (!isOwner || imageBusy || editing || saving) return;
 
         setError("");
         setSuccess("");
@@ -71,7 +131,7 @@ function ProfilePage() {
             const imageKey = await uploadProfileImage(kind, file);
 
             if (imageKey === null) {
-                setProfile(null);
+                setStatus("unauthenticated");
                 return;
             }
 
@@ -103,6 +163,7 @@ function ProfilePage() {
     // Remove profile image
     async function handleImageRemove(kind: ProfileImageKind) {
         if (
+            !isOwner ||
             !profile?.[PROFILE_IMAGE_KEYS[kind]] ||
             imageBusy ||
             editing ||
@@ -119,7 +180,7 @@ function ProfilePage() {
             const removed = await removeProfileImage(kind);
 
             if (!removed) {
-                setProfile(null);
+                setStatus("unauthenticated");
                 return;
             }
 
@@ -150,7 +211,7 @@ function ProfilePage() {
 
     // Start editing
     function handleEdit() {
-        if (!profile || imageBusy) return;
+        if (!isOwner || !profile || imageBusy) return;
 
         setDisplayName(profile.display_name);
         setBio(profile.bio);
@@ -170,7 +231,14 @@ function ProfilePage() {
     async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        if (saving || imageBusy || !displayName.trim()) return;
+        if (
+            !isOwner ||
+            saving ||
+            imageBusy ||
+            !displayName.trim()
+        ) {
+            return;
+        }
 
         setError("");
         setSuccess("");
@@ -182,12 +250,15 @@ function ProfilePage() {
                 bio,
             });
 
+            if (!updatedProfile) {
+                setStatus("unauthenticated");
+                return;
+            }
+
             setProfile(updatedProfile);
             setEditing(false);
+            setSuccess("Profile updated successfully");
 
-            if (updatedProfile) {
-                setSuccess("Profile updated successfully");
-            }
         } catch (error) {
             setError(
                 error instanceof Error
@@ -199,16 +270,59 @@ function ProfilePage() {
         }
     }
 
-    if (loading) {
-        return <p>Loading...</p>;
-    }
-
-    if (!profile && error) {
-        return <p role="alert">{error}</p>;
-    }
-
-    if (!profile) {
+    // Authentication and owner redirection
+    if (status === "unauthenticated") {
         return <Navigate to="/login" replace />;
+    }
+
+    if (status === "own-profile") {
+        return <Navigate to="/profile" replace />;
+    }
+
+    // Loading state
+    if (status === "loading") {
+        return (
+            <main className="min-h-screen bg-neutral-950 text-white p-8">
+                <p role="status">Loading profile...</p>
+            </main>
+        );
+    }
+
+    // Unavailable profiles
+    if (status !== "ready" || !profile) {
+        const title =
+            status === "private"
+                ? "This profile is private"
+                : status === "not-found"
+                    ? "Profile not found"
+                    : "Unable to load profile";
+
+        const description =
+            status === "private"
+                ? "You do not have permission to view this profile."
+                : status === "not-found"
+                    ? "The requested user does not exist."
+                    : error || "Something went wrong.";
+
+        return (
+            <main className="min-h-screen bg-neutral-950 text-white">
+                <div className="max-w-3xl mx-auto p-8">
+                    <Link to="/" className="text-orange-500">
+                        Back to home
+                    </Link>
+
+                    <div className="mt-8 rounded-lg border border-neutral-800 p-12 text-center">
+                        <h1 className="text-2xl font-bold">
+                            {title}
+                        </h1>
+
+                        <p className="mt-4 text-neutral-400">
+                            {description}
+                        </p>
+                    </div>
+                </div>
+            </main>
+        );
     }
 
     return (
@@ -228,14 +342,15 @@ function ProfilePage() {
                             <img
                                 src={getProfileImageUrl(
                                     "cover",
-                                    profile.cover_key
+                                    profile.cover_key,
+                                    username
                                 )}
                                 alt="Profile cover"
                                 className="w-full h-full object-cover"
                             />
                         )}
 
-                        {!editing && (
+                        {isOwner && !editing && (
                             <div className="absolute top-3 right-3">
                                 <ProfileImageActions
                                     kind="cover"
@@ -270,7 +385,8 @@ function ProfilePage() {
                                     <img
                                         src={getProfileImageUrl(
                                             "avatar",
-                                            profile.avatar_key
+                                            profile.avatar_key,
+                                            username
                                         )}
                                         alt="Profile picture"
                                         className="w-full h-full object-cover"
@@ -283,7 +399,8 @@ function ProfilePage() {
 
                             </div>
 
-                            {!editing && (
+                            {/* Owner actions */}
+                            {isOwner && !editing && (
                                 <div className="flex flex-wrap justify-end gap-3">
 
                                     <ProfileImageActions
@@ -317,7 +434,7 @@ function ProfilePage() {
 
                         </div>
 
-                        {editing ? (
+                        {isOwner && editing ? (
 
                             /* Edit profile form */
                             <form
@@ -442,6 +559,17 @@ function ProfilePage() {
                 </div>
             </div>
         </main>
+    );
+}
+
+function ProfilePage() {
+    const { username } = useParams();
+
+    return (
+        <ProfileContent
+            key={username ?? ""}
+            username={username}
+        />
     );
 }
 
