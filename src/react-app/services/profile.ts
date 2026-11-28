@@ -79,3 +79,23 @@ export async function uploadAvatar(
 
     return result.avatar_key;
 }
+
+export async function removeAvatar(): Promise<boolean> {
+    const response = await fetch("/api/profile/me/avatar", {
+        method: "DELETE",
+    });
+
+    if (response.status === 401) {
+        return false;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(
+            result.error || "Unable to remove profile picture"
+        );
+    }
+
+    return true;
+}

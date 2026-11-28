@@ -83,3 +83,23 @@ export async function updateAvatarKey(
 
     return result.meta.changes > 0;
 }
+
+export async function removeAvatarKey(
+    database: D1Database,
+    userId: number,
+    avatarKey: string
+): Promise<boolean> {
+    const result = await database
+        .prepare(`
+            UPDATE profiles
+            SET
+                avatar_key = NULL,
+                updated_at = unixepoch()
+            WHERE user_id = ?
+            AND avatar_key = ?
+        `)
+        .bind(userId, avatarKey)
+        .run();
+
+    return result.meta.changes > 0;
+}

@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-import { getProfileByUserId, updateProfile, updateAvatarKey } from "../repositories/profile.repository";
+import { getProfileByUserId, updateProfile, updateAvatarKey, removeAvatarKey } from "../repositories/profile.repository";
 import { updateProfileSchema } from "../schemas/profile.schema";
 import { bodyLimit } from "hono/body-limit";
 import { validateImage, MAX_IMAGE_SIZE } from "../utils/image";
@@ -187,6 +187,47 @@ profile.get("/me/avatar", requireAuth, async (c) => {
     headers.set("X-Content-Type-Options", "nosniff");
 
     return new Response(object.body, { headers });
+});
+
+profile.delete("/me/avatar", requireAuth, async (c) => {
+    const user = c.get("user");
+
+    const currentProfile = await getProfileByUserId(
+        c.env.database,
+        user.id
+    );
+
+    if (!currentProfile) {
+        return c.json({ error: "Profile not found" }, 404);
+    }
+
+    if (!currentProfile.avatar_key) {
+        return c.json({
+            message: "No profile picture to remove",
+        });
+    }
+
+    const removed = await removeAvatarKey(
+        c.env.database,
+        user.id,
+        currentProfile.avatar_key
+    );
+
+    if (!removed) {
+        return c.json({
+            error: "Profile picture has changed. Please try again.",
+        }, 409);
+    }
+
+    try {
+        await c.env.media.delete(currentProfile.avatar_key);
+    } catch (error) {
+        console.error("Unable to delete avatar from R2", error);
+    }
+
+    return c.json({
+        message: "Profile picture removed successfully",
+    });
 });
 
 export default profile;

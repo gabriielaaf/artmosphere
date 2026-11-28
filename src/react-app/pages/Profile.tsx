@@ -1,24 +1,37 @@
 import { useEffect, useState, useRef } from "react";
 import type { FormEvent, ChangeEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { getProfile, updateProfile, uploadAvatar } from "../services/profile";
+
+import {
+    getProfile,
+    updateProfile,
+    uploadAvatar,
+    removeAvatar,
+} from "../services/profile";
+
 import type { Profile } from "../services/profile";
 
 function ProfilePage() {
+    // Profile state
     const [profile, setProfile] = useState<Profile | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
-    const [editing, setEditing] = useState(false);
-    const [saving, setSaving] = useState(false);
     const [success, setSuccess] = useState("");
 
+    // Profile editing
+    const [editing, setEditing] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [displayName, setDisplayName] = useState("");
     const [bio, setBio] = useState("");
 
+    // Avatar management
     const [uploading, setUploading] = useState(false);
+    const [removing, setRemoving] = useState(false);
     const avatarInputRef = useRef<HTMLInputElement>(null);
 
+    const avatarBusy = uploading || removing;
+
+    // Load profile
     useEffect(() => {
         getProfile()
             .then(setProfile)
@@ -26,6 +39,7 @@ function ProfilePage() {
             .finally(() => setLoading(false));
     }, []);
 
+    // Upload avatar
     async function handleAvatarUpload(
         event: ChangeEvent<HTMLInputElement>
     ) {
@@ -33,13 +47,13 @@ function ProfilePage() {
 
         event.currentTarget.value = "";
 
-        if (!file) return;
+        if (!file || avatarBusy) return;
 
         setError("");
         setSuccess("");
 
         if (file.size > 5 * 1024 * 1024) {
-            setError("Image must be smaller than 5 MiB");
+            setError("Image must not exceed 5 MiB");
             return;
         }
 
@@ -55,15 +69,11 @@ function ProfilePage() {
 
             setProfile((current) =>
                 current
-                    ? {
-                        ...current,
-                        avatar_key: avatarKey,
-                    }
+                    ? { ...current, avatar_key: avatarKey }
                     : current
             );
 
             setSuccess("Profile picture updated successfully");
-
         } catch (error) {
             setError(
                 error instanceof Error
@@ -75,25 +85,63 @@ function ProfilePage() {
         }
     }
 
+    // Remove avatar
+    async function handleAvatarRemove() {
+        if (!profile?.avatar_key || avatarBusy) return;
+
+        setError("");
+        setSuccess("");
+        setRemoving(true);
+
+        try {
+            const removed = await removeAvatar();
+
+            if (!removed) {
+                setProfile(null);
+                return;
+            }
+
+            setProfile((current) =>
+                current
+                    ? { ...current, avatar_key: null }
+                    : current
+            );
+
+            setSuccess("Profile picture removed successfully");
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong"
+            );
+        } finally {
+            setRemoving(false);
+        }
+    }
+
+    // Start editing
     function handleEdit() {
-        if (!profile) return;
+        if (!profile || avatarBusy) return;
 
         setDisplayName(profile.display_name);
         setBio(profile.bio);
-
         setError("");
         setSuccess("");
         setEditing(true);
     }
 
+    // Cancel editing
     function handleCancel() {
         setEditing(false);
         setError("");
         setSuccess("");
     }
 
+    // Save profile changes
     async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        if (saving || !displayName.trim()) return;
 
         setError("");
         setSuccess("");
@@ -122,6 +170,7 @@ function ProfilePage() {
         }
     }
 
+    // Loading and authentication
     if (loading) {
         return <p>Loading...</p>;
     }
@@ -149,49 +198,64 @@ function ProfilePage() {
 
                     <div className="p-6">
 
-                        {/* Avatar and edit button */}
-                        <div className="flex justify-between items-start">
+                        {/* Avatar and profile actions */}
+                        <div className="flex justify-between items-start gap-4">
 
-                            <div className="w-24 h-24 -mt-16 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
-
+                            {/* Avatar */}
+                            <div className="w-24 h-24 -mt-16 shrink-0 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
                                 {profile.avatar_key ? (
                                     <img
                                         key={profile.avatar_key}
-                                        src="/api/profile/me/avatar"
+                                        src={`/api/profile/me/avatar?v=${encodeURIComponent(profile.avatar_key)}`}
                                         alt="Profile picture"
                                         className="w-full h-full object-cover"
                                     />
                                 ) : (
                                     profile.display_name.charAt(0).toUpperCase()
                                 )}
-
                             </div>
 
+                            {/* Profile actions */}
                             {!editing && (
-                                <div className="flex gap-3">
+                                <div className="flex flex-wrap justify-end gap-3">
 
                                     <input
                                         ref={avatarInputRef}
                                         type="file"
                                         accept="image/jpeg,image/png,image/webp"
                                         onChange={handleAvatarUpload}
-                                        disabled={uploading}
+                                        disabled={avatarBusy}
                                         hidden
                                     />
 
                                     <button
                                         type="button"
                                         onClick={() => avatarInputRef.current?.click()}
-                                        disabled={uploading}
+                                        disabled={avatarBusy}
                                         className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-50"
                                     >
-                                        {uploading ? "Uploading..." : "Change photo"}
+                                        {uploading
+                                            ? "Uploading..."
+                                            : "Change photo"}
                                     </button>
+
+                                    {profile.avatar_key && (
+                                        <button
+                                            type="button"
+                                            onClick={handleAvatarRemove}
+                                            disabled={avatarBusy}
+                                            className="rounded border border-red-900 px-4 py-2 text-red-400 hover:bg-red-950 disabled:opacity-50"
+                                        >
+                                            {removing
+                                                ? "Removing..."
+                                                : "Remove photo"}
+                                        </button>
+                                    )}
 
                                     <button
                                         type="button"
                                         onClick={handleEdit}
-                                        disabled={uploading}
+                                        disabled={avatarBusy}
                                         className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-50"
                                     >
                                         Edit Profile
@@ -199,7 +263,6 @@ function ProfilePage() {
 
                                 </div>
                             )}
-
                         </div>
 
                         {editing ? (
@@ -246,12 +309,11 @@ function ProfilePage() {
                                 </div>
 
                                 <div className="flex justify-end gap-3">
-
                                     <button
                                         type="button"
                                         onClick={handleCancel}
                                         disabled={saving}
-                                        className="rounded border border-neutral-700 px-4 py-2"
+                                        className="rounded border border-neutral-700 px-4 py-2 disabled:opacity-50"
                                     >
                                         Cancel
                                     </button>
@@ -263,7 +325,6 @@ function ProfilePage() {
                                     >
                                         {saving ? "Saving..." : "Save changes"}
                                     </button>
-
                                 </div>
                             </form>
 
@@ -285,6 +346,7 @@ function ProfilePage() {
                             </>
                         )}
 
+                        {/* Membership date */}
                         <p className="mt-6 text-sm text-neutral-500">
                             Member since{" "}
                             {new Date(
@@ -295,6 +357,7 @@ function ProfilePage() {
                             })}
                         </p>
 
+                        {/* Feedback messages */}
                         {error && (
                             <p role="alert" className="mt-4 text-red-400 text-sm">
                                 {error}
