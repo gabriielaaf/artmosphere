@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { csrfProtection } from "./middleware/csrf.middleware";
 import { cleanupExpiredSessions } from "./jobs/session-cleanup.job";
 
+import profile from "./routes/profile.routes";
 import auth from "./routes/auth.routes";
 
 const app = new Hono<{ Bindings: Env }>();
@@ -21,6 +22,7 @@ app.get("/api/health/database", async (c) => {
 });
 
 app.route("/api/auth", auth);
+app.route("/api/profile", profile);
 
 export default {
     fetch: app.fetch,
