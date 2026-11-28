@@ -1,6 +1,8 @@
 import { Hono } from "hono";
-import auth from "./routes/auth.routes";
 import { csrfProtection } from "./middleware/csrf.middleware";
+import { cleanupExpiredSessions } from "./jobs/session-cleanup.job";
+
+import auth from "./routes/auth.routes";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -20,4 +22,12 @@ app.get("/api/health/database", async (c) => {
 
 app.route("/api/auth", auth);
 
-export default app;
+export default {
+    fetch: app.fetch,
+
+    async scheduled(controller, env) {
+        if (controller.cron === "0 * * * *") {
+            await cleanupExpiredSessions(env);
+        }
+    },
+} satisfies ExportedHandler<Env>;

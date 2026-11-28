@@ -66,3 +66,16 @@ export async function deleteSession(
         .bind(tokenHash)
         .run();
 }
+
+export async function deleteExpiredSessions(
+    database: D1Database
+): Promise<number> {
+    const result = await database
+        .prepare(`
+            DELETE FROM sessions
+            WHERE expires_at <= unixepoch()
+        `)
+        .run();
+
+    return result.meta.changes;
+}
