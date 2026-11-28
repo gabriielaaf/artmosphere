@@ -73,22 +73,30 @@ export async function updateProfile(
     database: D1Database,
     userId: number,
     displayName: string,
-    bio: string
+    bio: string,
+    isPublic: boolean
 ): Promise<Profile | null> {
     await database
         .prepare(`
             INSERT INTO profiles (
                 user_id,
                 display_name,
-                bio
+                bio,
+                is_public
             )
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
                 display_name = excluded.display_name,
                 bio = excluded.bio,
+                is_public = excluded.is_public,
                 updated_at = unixepoch()
         `)
-        .bind(userId, displayName, bio)
+        .bind(
+            userId,
+            displayName,
+            bio,
+            isPublic ? 1 : 0
+        )
         .run();
 
     return getProfileByUserId(database, userId);

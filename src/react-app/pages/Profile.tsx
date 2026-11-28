@@ -49,6 +49,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     const [saving, setSaving] = useState(false);
     const [displayName, setDisplayName] = useState("");
     const [bio, setBio] = useState("");
+    const [isPublic, setIsPublic] = useState(true);
 
     // Image management
     const [imageOperation, setImageOperation] =
@@ -94,7 +95,6 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                 setProfile(result.profile);
                 setStatus("ready");
-
             } catch {
                 if (cancelled) return;
 
@@ -215,6 +215,8 @@ function ProfileContent({ username }: ProfileContentProps) {
 
         setDisplayName(profile.display_name);
         setBio(profile.bio);
+        setIsPublic(profile.is_public === 1);
+
         setError("");
         setSuccess("");
         setEditing(true);
@@ -248,6 +250,7 @@ function ProfileContent({ username }: ProfileContentProps) {
             const updatedProfile = await updateProfile({
                 display_name: displayName,
                 bio,
+                is_public: isPublic,
             });
 
             if (!updatedProfile) {
@@ -258,7 +261,6 @@ function ProfileContent({ username }: ProfileContentProps) {
             setProfile(updatedProfile);
             setEditing(false);
             setSuccess("Profile updated successfully");
-
         } catch (error) {
             setError(
                 error instanceof Error
@@ -337,7 +339,6 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                     {/* Cover image */}
                     <div className="relative h-40 bg-neutral-800">
-
                         {profile.cover_key && (
                             <img
                                 src={getProfileImageUrl(
@@ -370,7 +371,6 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 />
                             </div>
                         )}
-
                     </div>
 
                     <div className="p-6">
@@ -380,7 +380,6 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                             {/* Avatar */}
                             <div className="relative w-24 h-24 -mt-16 shrink-0 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
-
                                 {profile.avatar_key ? (
                                     <img
                                         src={getProfileImageUrl(
@@ -396,7 +395,6 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         .charAt(0)
                                         .toUpperCase()
                                 )}
-
                             </div>
 
                             {/* Owner actions */}
@@ -431,7 +429,6 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                                 </div>
                             )}
-
                         </div>
 
                         {isOwner && editing ? (
@@ -441,6 +438,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 onSubmit={handleSave}
                                 className="mt-6 space-y-4"
                             >
+                                {/* Display name */}
                                 <div>
                                     <label htmlFor="display-name">
                                         Display name
@@ -459,6 +457,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     />
                                 </div>
 
+                                {/* Biography */}
                                 <div>
                                     <label htmlFor="bio">
                                         Biography
@@ -481,8 +480,61 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     </p>
                                 </div>
 
-                                <div className="flex justify-end gap-3">
+                                {/* Profile visibility */}
+                                <fieldset
+                                    disabled={saving}
+                                    className="space-y-3"
+                                >
+                                    <legend className="mb-3">
+                                        Profile visibility
+                                    </legend>
 
+                                    <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+                                        <input
+                                            type="radio"
+                                            name="visibility"
+                                            value="public"
+                                            checked={isPublic}
+                                            onChange={() => setIsPublic(true)}
+                                            className="mt-1 accent-orange-500"
+                                        />
+
+                                        <span>
+                                            <span className="block font-medium">
+                                                Public profile
+                                            </span>
+
+                                            <span className="block text-sm text-neutral-400">
+                                                Other Artmosphere users can
+                                                view your profile.
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+                                        <input
+                                            type="radio"
+                                            name="visibility"
+                                            value="private"
+                                            checked={!isPublic}
+                                            onChange={() => setIsPublic(false)}
+                                            className="mt-1 accent-orange-500"
+                                        />
+
+                                        <span>
+                                            <span className="block font-medium">
+                                                Private profile
+                                            </span>
+
+                                            <span className="block text-sm text-neutral-400">
+                                                Only you can view your profile.
+                                            </span>
+                                        </span>
+                                    </label>
+                                </fieldset>
+
+                                {/* Form buttons */}
+                                <div className="flex justify-end gap-3">
                                     <button
                                         type="button"
                                         onClick={handleCancel}
@@ -503,7 +555,6 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             ? "Saving..."
                                             : "Save changes"}
                                     </button>
-
                                 </div>
                             </form>
 
@@ -518,6 +569,15 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 <p className="text-neutral-400">
                                     @{profile.username}
                                 </p>
+
+                                {/* Visibility indicator */}
+                                {isOwner && (
+                                    <span className="inline-block mt-3 rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
+                                        {profile.is_public === 1
+                                            ? "Public profile"
+                                            : "Private profile"}
+                                    </span>
+                                )}
 
                                 <p className="mt-4 whitespace-pre-wrap break-words">
                                     {profile.bio || "No biography yet."}

@@ -51,13 +51,14 @@ profile.put("/me", requireAuth, async (c) => {
         return c.json({ error: "Invalid profile data" }, 400);
     }
 
-    const { display_name, bio } = validation.data;
+    const { display_name, bio, is_public } = validation.data;
 
     const result = await updateProfile(
         c.env.database,
         user.id,
         display_name,
-        bio
+        bio,
+        is_public
     );
 
     if (!result) {

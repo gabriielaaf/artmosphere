@@ -26,14 +26,11 @@ export async function getProfile(): Promise<Profile | null> {
     return result.profile;
 }
 
-interface UpdateProfileData {
+export async function updateProfile(data: {
     display_name: string;
     bio: string;
-}
-
-export async function updateProfile(
-    data: UpdateProfileData
-): Promise<Profile | null> {
+    is_public: boolean;
+}): Promise<Profile | null> {
     const response = await fetch("/api/profile/me", {
         method: "PUT",
         headers: {
@@ -49,7 +46,9 @@ export async function updateProfile(
     const result = await response.json();
 
     if (!response.ok) {
-        throw new Error(result.error || "Unable to update profile");
+        throw new Error(
+            result.error || "Unable to update profile"
+        );
     }
 
     return result.profile;
