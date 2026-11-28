@@ -58,3 +58,28 @@ export async function updateProfile(
 
     return getProfileByUserId(database, userId);
 }
+
+export async function updateAvatarKey(
+    database: D1Database,
+    userId: number,
+    avatarKey: string
+): Promise<boolean> {
+    const result = await database
+        .prepare(`
+            INSERT INTO profiles (
+                user_id,
+                display_name,
+                avatar_key
+            )
+            SELECT id, username, ?
+            FROM users
+            WHERE id = ?
+            ON CONFLICT(user_id) DO UPDATE SET
+                avatar_key = excluded.avatar_key,
+                updated_at = unixepoch()
+        `)
+        .bind(avatarKey, userId)
+        .run();
+
+    return result.meta.changes > 0;
+}
