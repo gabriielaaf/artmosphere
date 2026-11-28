@@ -55,14 +55,22 @@ export async function updateProfile(
     return result.profile;
 }
 
-export async function uploadAvatar(
+export type ProfileImageKind = "avatar" | "cover";
+
+export const PROFILE_IMAGE_KEYS = {
+    avatar: "avatar_key",
+    cover: "cover_key",
+} as const;
+
+export async function uploadProfileImage(
+    kind: ProfileImageKind,
     file: File
 ): Promise<string | null> {
     const formData = new FormData();
 
     formData.append("file", file);
 
-    const response = await fetch("/api/profile/me/avatar", {
+    const response = await fetch(`/api/profile/me/${kind}`, {
         method: "PUT",
         body: formData,
     });
@@ -71,17 +79,19 @@ export async function uploadAvatar(
         return null;
     }
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
         throw new Error(result.error || "Unable to upload image");
     }
 
-    return result.avatar_key;
+    return result[PROFILE_IMAGE_KEYS[kind]];
 }
 
-export async function removeAvatar(): Promise<boolean> {
-    const response = await fetch("/api/profile/me/avatar", {
+export async function removeProfileImage(
+    kind: ProfileImageKind
+): Promise<boolean> {
+    const response = await fetch(`/api/profile/me/${kind}`, {
         method: "DELETE",
     });
 
@@ -89,13 +99,18 @@ export async function removeAvatar(): Promise<boolean> {
         return false;
     }
 
-    const result = await response.json();
+    const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        throw new Error(
-            result.error || "Unable to remove profile picture"
-        );
+        throw new Error(result.error || "Unable to remove image");
     }
 
     return true;
+}
+
+export function getProfileImageUrl(
+    kind: ProfileImageKind,
+    imageKey: string
+): string {
+    return `/api/profile/me/${kind}?v=${encodeURIComponent(imageKey)}`;
 }
