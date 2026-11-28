@@ -59,3 +59,23 @@ export async function validateImage(
 
     return null;
 }
+
+export async function getStoredImage(
+    media: R2Bucket,
+    imageKey: string
+): Promise<Response | null> {
+    const object = await media.get(imageKey);
+
+    if (!object) {
+        return null;
+    }
+
+    const headers = new Headers();
+
+    object.writeHttpMetadata(headers);
+
+    headers.set("Cache-Control", "private, no-store");
+    headers.set("X-Content-Type-Options", "nosniff");
+
+    return new Response(object.body, { headers });
+}

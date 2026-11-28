@@ -1,14 +1,8 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { requireAuth } from "../middleware/auth.middleware";
-import { validateImage, MAX_IMAGE_SIZE } from "../utils/image";
-
-import {
-    getProfileByUserId,
-    updateProfileImageKey,
-    removeProfileImageKey,
-    PROFILE_IMAGE_COLUMNS,
-} from "../repositories/profile.repository";
+import { validateImage, MAX_IMAGE_SIZE, getStoredImage } from "../utils/image";
+import { getProfileByUserId, updateProfileImageKey, removeProfileImageKey, PROFILE_IMAGE_COLUMNS } from "../repositories/profile.repository";
 
 const profileImages = new Hono<{ Bindings: Env }>();
 
@@ -23,6 +17,7 @@ for (const kind of imageKinds) {
         : "Cover image";
 
     // Upload or replace image
+
     profileImages.put(
         path,
         requireAuth,
@@ -74,6 +69,7 @@ for (const kind of imageKinds) {
                 `${kind}s/${user.id}/${crypto.randomUUID()}.${format.extension}`;
 
             // Store image in R2
+
             const object = await c.env.media.put(
                 imageKey,
                 file,
@@ -89,6 +85,7 @@ for (const kind of imageKinds) {
             }
 
             // Update image reference in D1
+
             const updated = await updateProfileImageKey(
                 c.env.database,
                 user.id,
@@ -106,11 +103,15 @@ for (const kind of imageKinds) {
             }
 
             // Remove previous image
+
             if (previousKey) {
                 try {
                     await c.env.media.delete(previousKey);
                 } catch (error) {
-                    console.error("Unable to delete previous image", error);
+                    console.error(
+                        "Unable to delete previous image",
+                        error
+                    );
                 }
             }
 
@@ -122,6 +123,7 @@ for (const kind of imageKinds) {
     );
 
     // Retrieve image
+
     profileImages.get(path, requireAuth, async (c) => {
         const user = c.get("user");
 
@@ -136,23 +138,20 @@ for (const kind of imageKinds) {
             return c.json({ error: `${label} not found` }, 404);
         }
 
-        const object = await c.env.media.get(imageKey);
+        const image = await getStoredImage(
+            c.env.media,
+            imageKey
+        );
 
-        if (!object) {
+        if (!image) {
             return c.json({ error: `${label} not found` }, 404);
         }
 
-        const headers = new Headers();
-
-        object.writeHttpMetadata(headers);
-
-        headers.set("Cache-Control", "private, no-store");
-        headers.set("X-Content-Type-Options", "nosniff");
-
-        return new Response(object.body, { headers });
+        return image;
     });
 
     // Remove image
+
     profileImages.delete(path, requireAuth, async (c) => {
         const user = c.get("user");
 
@@ -173,6 +172,8 @@ for (const kind of imageKinds) {
             });
         }
 
+        // Remove image reference from D1
+
         const removed = await removeProfileImageKey(
             c.env.database,
             user.id,
@@ -186,10 +187,15 @@ for (const kind of imageKinds) {
             }, 409);
         }
 
+        // Remove image from R2
+
         try {
             await c.env.media.delete(imageKey);
         } catch (error) {
-            console.error("Unable to delete image from R2", error);
+            console.error(
+                "Unable to delete image from R2",
+                error
+            );
         }
 
         return c.json({

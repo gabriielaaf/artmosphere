@@ -10,29 +10,64 @@ export interface Profile {
     updated_at: number;
 }
 
+// Profile image types
+
+export const PROFILE_IMAGE_COLUMNS = {
+    avatar: "avatar_key",
+    cover: "cover_key",
+} as const;
+
+export type ProfileImageKind = keyof typeof PROFILE_IMAGE_COLUMNS;
+
+// Reusable profile query
+
+const PROFILE_SELECT = `
+    SELECT
+        users.id AS user_id,
+        users.username,
+        COALESCE(profiles.display_name, users.username) AS display_name,
+        COALESCE(profiles.bio, '') AS bio,
+        profiles.avatar_key,
+        profiles.cover_key,
+        COALESCE(profiles.is_public, 1) AS is_public,
+        users.created_at AS created_at,
+        COALESCE(profiles.updated_at, users.updated_at) AS updated_at
+    FROM users
+    LEFT JOIN profiles
+        ON profiles.user_id = users.id
+`;
+
+// Get profile by user ID
+
 export async function getProfileByUserId(
     database: D1Database,
     userId: number
 ): Promise<Profile | null> {
     return await database
         .prepare(`
-            SELECT
-                users.id AS user_id,
-                users.username,
-                COALESCE(profiles.display_name, users.username) AS display_name,
-                COALESCE(profiles.bio, '') AS bio,
-                profiles.avatar_key,
-                profiles.cover_key,
-                COALESCE(profiles.is_public, 1) AS is_public,
-                users.created_at AS created_at,
-                COALESCE(profiles.updated_at, users.updated_at) AS updated_at
-            FROM users
-            LEFT JOIN profiles ON profiles.user_id = users.id
+            ${PROFILE_SELECT}
             WHERE users.id = ?
         `)
         .bind(userId)
         .first<Profile>();
 }
+
+// Get profile by username
+
+export async function getProfileByUsername(
+    database: D1Database,
+    username: string
+): Promise<Profile | null> {
+    return await database
+        .prepare(`
+            ${PROFILE_SELECT}
+            WHERE users.username = ?
+        `)
+        .bind(username)
+        .first<Profile>();
+}
+
+// Update profile information
 
 export async function updateProfile(
     database: D1Database,
@@ -59,12 +94,7 @@ export async function updateProfile(
     return getProfileByUserId(database, userId);
 }
 
-export const PROFILE_IMAGE_COLUMNS = {
-    avatar: "avatar_key",
-    cover: "cover_key",
-} as const;
-
-export type ProfileImageKind = keyof typeof PROFILE_IMAGE_COLUMNS;
+// Update profile image reference
 
 export async function updateProfileImageKey(
     database: D1Database,
@@ -95,6 +125,8 @@ export async function updateProfileImageKey(
 
     return result.meta.changes > 0;
 }
+
+// Remove profile image reference
 
 export async function removeProfileImageKey(
     database: D1Database,

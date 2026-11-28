@@ -1,12 +1,9 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-
-import {
-    getProfileByUserId,
-    updateProfile,
-} from "../repositories/profile.repository";
-
+import { getProfileByUserId, updateProfile } from "../repositories/profile.repository";
 import { updateProfileSchema } from "../schemas/profile.schema";
+
+import publicProfiles from "./public-profile.routes";
 import profileImages from "./profile-image.routes";
 
 const profile = new Hono<{ Bindings: Env }>();
@@ -75,5 +72,6 @@ profile.put("/me", requireAuth, async (c) => {
 
 // Profile image routes
 profile.route("/me", profileImages);
+profile.route("/users", publicProfiles);
 
 export default profile;
