@@ -1,93 +1,136 @@
-# React + Vite + Hono + Cloudflare Workers
+# Authentication
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/vite-react-template)
+> Branch: `feat/authentication`
 
-> [!NOTE]
-> This template is no longer maintained. For new projects, use [`react-starter-template`](https://github.com/cloudflare/templates/tree/main/react-starter-template) instead.
+This branch implements the authentication module of Artmosphere,
+providing user registration, login, logout, session management
+and security mechanisms using Cloudflare services.
 
-This template provides a minimal setup for building a React application with TypeScript and Vite, designed to run on Cloudflare Workers. It features hot module replacement, ESLint integration, and the flexibility of Workers deployments.
+## Implemented Features
 
-![React + TypeScript + Vite + Cloudflare Workers](https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/fc7b4b62-442b-4769-641b-ad4422d74300/public)
+### User Authentication
 
-<!-- dash-content-start -->
+- User registration with unique usernames and email addresses.
+- User login with email and password.
+- User logout and session invalidation.
+- Persistent authentication across page reloads.
+- Protected routes for authenticated users.
+- Input validation and normalization using Zod.
 
-🚀 Supercharge your web development with this powerful stack:
+### Password Security
 
-- [**React**](https://react.dev/) - A modern UI library for building interactive interfaces
-- [**Vite**](https://vite.dev/) - Lightning-fast build tooling and development server
-- [**Hono**](https://hono.dev/) - Ultralight, modern backend framework
-- [**Cloudflare Workers**](https://developers.cloudflare.com/workers/) - Edge computing platform for global deployment
+- Password hashing using scrypt.
+- Cryptographically secure random salts.
+- Timing-safe password comparison.
+- Dummy hash verification to mitigate account enumeration through timing attacks.
+- Minimum password length of 15 characters during registration.
 
-### ✨ Key Features
+### Session Management
 
-- 🔥 Hot Module Replacement (HMR) for rapid development
-- 📦 TypeScript support out of the box
-- 🛠️ ESLint configuration included
-- ⚡ Zero-config deployment to Cloudflare's global network
-- 🎯 API routes with Hono's elegant routing
-- 🔄 Full-stack development setup
-- 🔎 Built-in Observability to monitor your Worker
+- Cryptographically secure session token generation.
+- SHA-256 hashing of session tokens before database storage.
+- Seven-day session lifetime.
+- HttpOnly and SameSite cookies.
+- Secure cookies over HTTPS.
+- Session validation through reusable authentication middleware.
 
-Get started in minutes with local development or deploy directly via the Cloudflare dashboard. Perfect for building modern, performant web applications at the edge.
+### Cloudflare Turnstile
 
-<!-- dash-content-end -->
+- Bot protection during registration and login.
+- Reusable React Turnstile component.
+- Server-side token validation through the Siteverify API.
+- Automatic token renewal after authentication attempts.
+- Local development using Cloudflare test credentials.
 
-## Getting Started
+### Rate Limiting
 
-To start a new project with this template, run:
+- Reusable rate limiting middleware.
+- Independent rate limiters for registration and login.
+- Registration: 5 requests per minute per IP.
+- Login: 10 requests per minute per IP.
+- HTTP 429 responses when request limits are exceeded.
 
-```bash
-npm create cloudflare@latest -- --template=cloudflare/templates/vite-react-template
-```
+### CSRF Protection
 
-A live deployment of this template is available at:
-[https://react-vite-template.templates.workers.dev](https://react-vite-template.templates.workers.dev)
+- Global CSRF protection middleware for API routes.
+- Same-origin validation for unsafe HTTP methods.
+- Rejection of requests with missing or unauthorized origins.
 
-## Development
+### Automatic Session Cleanup
 
-Install dependencies:
+- Scheduled cleanup using Cloudflare Cron Triggers.
+- Hourly deletion of expired sessions.
+- Preservation of active sessions.
+- Database indexing to support efficient cleanup operations.
 
-```bash
-npm install
-```
+## Database
 
-Start the development server with:
+Two relational tables were implemented using Cloudflare D1:
 
-```bash
-npm run dev
-```
+| Table | Description |
+| --- | --- |
+| `users` | Stores user account information and password hashes. |
+| `sessions` | Stores hashed session tokens and expiration timestamps. |
 
-Your application will be available at [http://localhost:5173](http://localhost:5173).
+The database schema includes primary keys, foreign keys,
+unique constraints, indexes and cascading deletion.
 
-## Production
+## API Endpoints
 
-Build your project for production:
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Register a new user |
+| POST | `/api/auth/login` | Authenticate a user |
+| POST | `/api/auth/logout` | Invalidate the current session |
+| GET | `/api/auth/me` | Retrieve the authenticated user |
 
-```bash
-npm run build
-```
+## Middleware
 
-Preview your build locally:
+| Middleware | Responsibility |
+| --- | --- |
+| `requireAuth` | Validates user sessions |
+| `rateLimit` | Restricts excessive requests |
+| `csrfProtection` | Validates request origins |
 
-```bash
-npm run preview
-```
+## Cloudflare Services
 
-Deploy your project to Cloudflare Workers:
+| Service | Implementation |
+| --- | --- |
+| Workers | Authentication API execution |
+| D1 | User and session storage |
+| Turnstile | Bot protection |
+| Rate Limiting API | Authentication request throttling |
+| Cron Triggers | Automatic session cleanup |
 
-```bash
-npm run build && npm run deploy
-```
+## Technologies
 
-Monitor your workers:
+- TypeScript
+- React
+- Hono
+- Zod
+- SQLite
+- Cloudflare Workers
+- Cloudflare Wrangler
 
-```bash
-npx wrangler tail
-```
+## Testing
 
-## Additional Resources
+The following functionalities were manually tested
+in the local development environment:
 
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
-- [Vite Documentation](https://vitejs.dev/guide/)
-- [React Documentation](https://reactjs.org/)
-- [Hono Documentation](https://hono.dev/)
+- [x] User registration
+- [x] User login and logout
+- [x] Session persistence
+- [x] Authentication middleware
+- [x] Turnstile integration with test credentials
+- [x] Registration rate limiting
+- [x] Login rate limiting
+- [x] CSRF protection
+- [x] Expired session deletion
+- [x] Active session preservation
+- [x] TypeScript compilation
+- [x] ESLint validation
+
+## Status
+
+Authentication module completed for local development.
+Production security configuration and validation are pending.
