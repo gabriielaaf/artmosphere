@@ -59,46 +59,61 @@ export async function updateProfile(
     return getProfileByUserId(database, userId);
 }
 
-export async function updateAvatarKey(
+export const PROFILE_IMAGE_COLUMNS = {
+    avatar: "avatar_key",
+    cover: "cover_key",
+} as const;
+
+export type ProfileImageKind = keyof typeof PROFILE_IMAGE_COLUMNS;
+
+export async function updateProfileImageKey(
     database: D1Database,
     userId: number,
-    avatarKey: string
+    kind: ProfileImageKind,
+    imageKey: string,
+    previousKey: string | null
 ): Promise<boolean> {
+    const column = PROFILE_IMAGE_COLUMNS[kind];
+
     const result = await database
         .prepare(`
             INSERT INTO profiles (
                 user_id,
                 display_name,
-                avatar_key
+                ${column}
             )
             SELECT id, username, ?
             FROM users
             WHERE id = ?
             ON CONFLICT(user_id) DO UPDATE SET
-                avatar_key = excluded.avatar_key,
+                ${column} = excluded.${column},
                 updated_at = unixepoch()
+            WHERE profiles.${column} IS ?
         `)
-        .bind(avatarKey, userId)
+        .bind(imageKey, userId, previousKey)
         .run();
 
     return result.meta.changes > 0;
 }
 
-export async function removeAvatarKey(
+export async function removeProfileImageKey(
     database: D1Database,
     userId: number,
-    avatarKey: string
+    kind: ProfileImageKind,
+    imageKey: string
 ): Promise<boolean> {
+    const column = PROFILE_IMAGE_COLUMNS[kind];
+
     const result = await database
         .prepare(`
             UPDATE profiles
             SET
-                avatar_key = NULL,
+                ${column} = NULL,
                 updated_at = unixepoch()
             WHERE user_id = ?
-            AND avatar_key = ?
+            AND ${column} = ?
         `)
-        .bind(userId, avatarKey)
+        .bind(userId, imageKey)
         .run();
 
     return result.meta.changes > 0;
