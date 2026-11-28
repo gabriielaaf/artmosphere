@@ -24,7 +24,7 @@ export async function getProfileByUserId(
                 profiles.avatar_key,
                 profiles.cover_key,
                 COALESCE(profiles.is_public, 1) AS is_public,
-                COALESCE(profiles.created_at, users.created_at) AS created_at,
+                users.created_at AS created_at,
                 COALESCE(profiles.updated_at, users.updated_at) AS updated_at
             FROM users
             LEFT JOIN profiles ON profiles.user_id = users.id
@@ -32,4 +32,29 @@ export async function getProfileByUserId(
         `)
         .bind(userId)
         .first<Profile>();
+}
+
+export async function updateProfile(
+    database: D1Database,
+    userId: number,
+    displayName: string,
+    bio: string
+): Promise<Profile | null> {
+    await database
+        .prepare(`
+            INSERT INTO profiles (
+                user_id,
+                display_name,
+                bio
+            )
+            VALUES (?, ?, ?)
+            ON CONFLICT(user_id) DO UPDATE SET
+                display_name = excluded.display_name,
+                bio = excluded.bio,
+                updated_at = unixepoch()
+        `)
+        .bind(userId, displayName, bio)
+        .run();
+
+    return getProfileByUserId(database, userId);
 }
