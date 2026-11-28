@@ -54,3 +54,28 @@ export async function updateProfile(
 
     return result.profile;
 }
+
+export async function uploadAvatar(
+    file: File
+): Promise<string | null> {
+    const formData = new FormData();
+
+    formData.append("file", file);
+
+    const response = await fetch("/api/profile/me/avatar", {
+        method: "PUT",
+        body: formData,
+    });
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Unable to upload image");
+    }
+
+    return result.avatar_key;
+}

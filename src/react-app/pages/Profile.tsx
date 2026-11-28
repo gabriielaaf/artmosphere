@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import { useEffect, useState, useRef } from "react";
+import type { FormEvent, ChangeEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { getProfile, updateProfile } from "../services/profile";
+import { getProfile, updateProfile, uploadAvatar } from "../services/profile";
 import type { Profile } from "../services/profile";
 
 function ProfilePage() {
@@ -16,12 +16,64 @@ function ProfilePage() {
     const [displayName, setDisplayName] = useState("");
     const [bio, setBio] = useState("");
 
+    const [uploading, setUploading] = useState(false);
+    const avatarInputRef = useRef<HTMLInputElement>(null);
+
     useEffect(() => {
         getProfile()
             .then(setProfile)
             .catch(() => setError("Unable to load profile"))
             .finally(() => setLoading(false));
     }, []);
+
+    async function handleAvatarUpload(
+        event: ChangeEvent<HTMLInputElement>
+    ) {
+        const file = event.currentTarget.files?.[0];
+
+        event.currentTarget.value = "";
+
+        if (!file) return;
+
+        setError("");
+        setSuccess("");
+
+        if (file.size > 5 * 1024 * 1024) {
+            setError("Image must be smaller than 5 MiB");
+            return;
+        }
+
+        setUploading(true);
+
+        try {
+            const avatarKey = await uploadAvatar(file);
+
+            if (avatarKey === null) {
+                setProfile(null);
+                return;
+            }
+
+            setProfile((current) =>
+                current
+                    ? {
+                        ...current,
+                        avatar_key: avatarKey,
+                    }
+                    : current
+            );
+
+            setSuccess("Profile picture updated successfully");
+
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong"
+            );
+        } finally {
+            setUploading(false);
+        }
+    }
 
     function handleEdit() {
         if (!profile) return;
@@ -100,17 +152,52 @@ function ProfilePage() {
                         {/* Avatar and edit button */}
                         <div className="flex justify-between items-start">
 
-                            <div className="w-24 h-24 -mt-16 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black">
-                                {profile.display_name.charAt(0).toUpperCase()}
+                            <div className="w-24 h-24 -mt-16 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
+
+                                {profile.avatar_key ? (
+                                    <img
+                                        key={profile.avatar_key}
+                                        src="/api/profile/me/avatar"
+                                        alt="Profile picture"
+                                        className="w-full h-full object-cover"
+                                    />
+                                ) : (
+                                    profile.display_name.charAt(0).toUpperCase()
+                                )}
+
                             </div>
 
                             {!editing && (
-                                <button
-                                    onClick={handleEdit}
-                                    className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800"
-                                >
-                                    Edit Profile
-                                </button>
+                                <div className="flex gap-3">
+
+                                    <input
+                                        ref={avatarInputRef}
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        onChange={handleAvatarUpload}
+                                        disabled={uploading}
+                                        hidden
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => avatarInputRef.current?.click()}
+                                        disabled={uploading}
+                                        className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-50"
+                                    >
+                                        {uploading ? "Uploading..." : "Change photo"}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        onClick={handleEdit}
+                                        disabled={uploading}
+                                        className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-50"
+                                    >
+                                        Edit Profile
+                                    </button>
+
+                                </div>
                             )}
 
                         </div>
