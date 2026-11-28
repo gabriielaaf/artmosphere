@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate, Link } from "react-router-dom";
 import { getCurrentUser, logout } from "../services/auth";
 import type { AuthUser } from "../services/auth";
+
 
 function Home() {
     const [user, setUser] = useState<AuthUser | null>(null);
@@ -67,6 +68,13 @@ function Home() {
             <h2 className="text-2xl mt-8">
                 Welcome, {user.username}!
             </h2>
+
+            <Link
+                to="/profile"
+                className="inline-block mt-6 rounded bg-orange-500 px-4 py-2 text-black"
+            >
+                My Profile
+            </Link>
 
             <p className="text-neutral-400 mt-2">
                 Connecting people through culture.
