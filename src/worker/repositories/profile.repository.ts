@@ -161,7 +161,7 @@ export async function removeProfileImageKey(
 
 export interface UserSearchResult {
     username: string;
-    display_name: string | null;
+    display_name: string;
     avatar_key: string | null;
     is_public: number;
 }
@@ -175,19 +175,8 @@ export async function searchUsers(
         .prepare(`
             SELECT
                 users.username,
-
-                CASE
-                    WHEN COALESCE(profiles.is_public, 1) = 1
-                    THEN COALESCE(profiles.display_name, users.username)
-                    ELSE NULL
-                END AS display_name,
-
-                CASE
-                    WHEN COALESCE(profiles.is_public, 1) = 1
-                    THEN profiles.avatar_key
-                    ELSE NULL
-                END AS avatar_key,
-
+                COALESCE(profiles.display_name, users.username) AS display_name,
+                profiles.avatar_key,
                 COALESCE(profiles.is_public, 1) AS is_public
 
             FROM users
@@ -197,13 +186,10 @@ export async function searchUsers(
             WHERE users.id != ?2
             AND (
                 INSTR(LOWER(users.username), LOWER(?1)) > 0
-                OR (
-                    COALESCE(profiles.is_public, 1) = 1
-                    AND INSTR(
-                        LOWER(COALESCE(profiles.display_name, users.username)),
-                        LOWER(?1)
-                    ) > 0
-                )
+                OR INSTR(
+                    LOWER(COALESCE(profiles.display_name, users.username)),
+                    LOWER(?1)
+                ) > 0
             )
 
             ORDER BY

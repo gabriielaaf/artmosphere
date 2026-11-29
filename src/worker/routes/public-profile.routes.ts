@@ -1,15 +1,13 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-
 import { getProfileByUsername, PROFILE_IMAGE_COLUMNS } from "../repositories/profile.repository";
-
 import type { Profile } from "../repositories/profile.repository";
 import { getStoredImage } from "../utils/image";
 
 const publicProfiles = new Hono<{ Bindings: Env }>();
 
-// Check profile visibility
-function canViewProfile(
+// Check protected content permissions
+function canViewProfileContent(
     profile: Profile,
     viewerId: number
 ): boolean {
@@ -33,10 +31,6 @@ publicProfiles.get("/:username", requireAuth, async (c) => {
         return c.json({ error: "Profile not found" }, 404);
     }
 
-    if (!canViewProfile(profile, viewer.id)) {
-        return c.json({ error: "This profile is private" }, 403);
-    }
-
     return c.json({
         profile: {
             username: profile.username,
@@ -47,7 +41,13 @@ publicProfiles.get("/:username", requireAuth, async (c) => {
             is_public: profile.is_public,
             created_at: profile.created_at,
         },
+
         is_owner: profile.user_id === viewer.id,
+
+        can_view_content: canViewProfileContent(
+            profile,
+            viewer.id
+        ),
     });
 });
 
@@ -56,7 +56,6 @@ publicProfiles.get(
     "/:username/:kind",
     requireAuth,
     async (c) => {
-        const viewer = c.get("user");
         const username = c.req.param("username");
         const kind = c.req.param("kind");
 
@@ -71,10 +70,6 @@ publicProfiles.get(
 
         if (!profile) {
             return c.json({ error: "Profile not found" }, 404);
-        }
-
-        if (!canViewProfile(profile, viewer.id)) {
-            return c.json({ error: "This profile is private" }, 403);
         }
 
         const column = PROFILE_IMAGE_COLUMNS[kind];
