@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useLocation } from "react-router-dom";
-import ProfileImageActions from "../components/ProfileImageActions";
 import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS, } from "../services/profile";
+
 import type { FormEvent } from "react";
 import type { PublicProfile, ProfileImageKind } from "../services/profile";
+
+import FollowButton from "../components/FollowButton";
+import ProfileImageActions from "../components/ProfileImageActions";
 
 interface ImageOperation {
     kind: ProfileImageKind;
@@ -381,6 +384,16 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     onRemove={() =>
                                         handleImageRemove("cover")
                                     }
+                                />
+                            </div>
+                        )}
+
+                        {/* Follow actions */}
+                        {!isOwner && (
+                            <div className="ml-auto flex justify-end">
+                                <FollowButton
+                                    key={profile.username}
+                                    username={profile.username}
                                 />
                             </div>
                         )}
