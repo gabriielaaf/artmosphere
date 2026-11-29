@@ -45,3 +45,31 @@ export async function unfollowUser(
 ): Promise<RelationshipStatus | null> {
     return followRequest(username, "DELETE");
 }
+
+export interface FollowRequest {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    created_at: number;
+}
+
+export async function getFollowRequests(
+    signal?: AbortSignal
+): Promise<FollowRequest[] | null> {
+    const response = await fetch("/api/users/follow-requests", {
+        signal,
+        cache: "no-store",
+    });
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    const result = await response.json();
+
+    if (!response.ok) {
+        throw new Error(result.error || "Unable to load follow requests");
+    }
+
+    return result.requests;
+}

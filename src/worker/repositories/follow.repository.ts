@@ -76,3 +76,36 @@ export async function removeFollow(
         .bind(followerId, followingId)
         .run();
 }
+
+export interface FollowRequest {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    created_at: number;
+}
+
+export async function getFollowRequests(
+    database: D1Database,
+    userId: number
+): Promise<FollowRequest[]> {
+    const result = await database
+        .prepare(`
+            SELECT
+                users.username,
+                COALESCE(profiles.display_name, users.username) AS display_name,
+                profiles.avatar_key,
+                follows.created_at
+            FROM follows
+            JOIN users
+                ON users.id = follows.follower_id
+            LEFT JOIN profiles
+                ON profiles.user_id = users.id
+            WHERE follows.following_id = ?
+            AND follows.status = 'pending'
+            ORDER BY follows.created_at DESC, follows.follower_id DESC
+        `)
+        .bind(userId)
+        .all<FollowRequest>();
+
+    return result.results;
+}

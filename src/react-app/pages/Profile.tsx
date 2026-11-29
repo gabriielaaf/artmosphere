@@ -34,7 +34,8 @@ function ProfileContent({ username }: ProfileContentProps) {
         typeof from === "string" &&
             (
                 from === "/discover/people" ||
-                from.startsWith("/discover/people?")
+                from.startsWith("/discover/people?") ||
+                from === "/requests"
             )
             ? from
             : "/";
@@ -42,7 +43,9 @@ function ProfileContent({ username }: ProfileContentProps) {
     const backLabel =
         backPath === "/"
             ? "Back to home"
-            : "Back to search";
+            : backPath === "/requests"
+                ? "Back to requests"
+                : "Back to search";
 
     // Profile state
     const [profile, setProfile] = useState<PublicProfile | null>(null);

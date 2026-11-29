@@ -9,6 +9,7 @@ import Login from "./pages/Login";
 import Home from "./pages/Home";
 import ProfilePage from "./pages/Profile";
 import DiscoverPeople from "./pages/DiscoverPeople";
+import FollowRequests from "./pages/FollowRequests";
 
 function App() {
     return (
@@ -20,6 +21,7 @@ function App() {
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/profile/:username" element={<ProfilePage />} />
                 <Route path="/discover/people" element={<DiscoverPeople />} />
+                <Route path="/requests" element={<FollowRequests />} />
             </Routes>
         </BrowserRouter>
     );

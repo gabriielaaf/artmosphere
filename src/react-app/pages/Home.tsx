@@ -77,6 +77,10 @@ function Home() {
                 Discover People
             </Link>
 
+            <Link to="/requests" className="text-orange-500">
+                Follow Requests
+            </Link>
+
             <p className="text-neutral-400 mt-2">
                 Connecting people through culture.
             </p>

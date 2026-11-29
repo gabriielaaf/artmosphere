@@ -2,10 +2,22 @@ import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
 import { getProfileByUsername } from "../repositories/profile.repository";
-
-import { getFollowStatus, createFollow, removeFollow } from "../repositories/follow.repository";
+import { getFollowStatus, createFollow, removeFollow, getFollowRequests } from "../repositories/follow.repository";
 
 const follows = new Hono<{ Bindings: Env }>();
+
+// Get received follow requests
+
+follows.get("/follow-requests", requireAuth, async (c) => {
+    const viewer = c.get("user");
+
+    const requests = await getFollowRequests(
+        c.env.database,
+        viewer.id
+    );
+
+    return c.json({ requests });
+});
 
 // Get relationship status
 
