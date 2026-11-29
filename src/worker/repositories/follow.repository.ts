@@ -109,3 +109,45 @@ export async function getFollowRequests(
 
     return result.results;
 }
+
+// Accept a follow request
+
+export async function acceptFollowRequest(
+    database: D1Database,
+    followerId: number,
+    followingId: number
+): Promise<boolean> {
+    const result = await database
+        .prepare(`
+            UPDATE follows
+            SET status = 'accepted',
+                updated_at = unixepoch()
+            WHERE follower_id = ?
+            AND following_id = ?
+            AND status = 'pending'
+        `)
+        .bind(followerId, followingId)
+        .run();
+
+    return result.meta.changes > 0;
+}
+
+// Decline a follow request
+
+export async function declineFollowRequest(
+    database: D1Database,
+    followerId: number,
+    followingId: number
+): Promise<boolean> {
+    const result = await database
+        .prepare(`
+            DELETE FROM follows
+            WHERE follower_id = ?
+            AND following_id = ?
+            AND status = 'pending'
+        `)
+        .bind(followerId, followingId)
+        .run();
+
+    return result.meta.changes > 0;
+}

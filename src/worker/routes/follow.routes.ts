@@ -2,7 +2,7 @@ import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
 import { getProfileByUsername } from "../repositories/profile.repository";
-import { getFollowStatus, createFollow, removeFollow, getFollowRequests } from "../repositories/follow.repository";
+import { getFollowStatus, createFollow, removeFollow, getFollowRequests, acceptFollowRequest, declineFollowRequest } from "../repositories/follow.repository";
 
 const follows = new Hono<{ Bindings: Env }>();
 
@@ -17,6 +17,70 @@ follows.get("/follow-requests", requireAuth, async (c) => {
     );
 
     return c.json({ requests });
+});
+
+// Accept a follow request
+
+follows.patch("/follow-requests/:username", requireAuth, async (c) => {
+    const viewer = c.get("user");
+    const username = c.req.param("username");
+
+    const requester = await getProfileByUsername(
+        c.env.database,
+        username
+    );
+
+    if (!requester) {
+        return c.json({ error: "User not found" }, 404);
+    }
+
+    const accepted = await acceptFollowRequest(
+        c.env.database,
+        requester.user_id,
+        viewer.id
+    );
+
+    if (!accepted) {
+        return c.json({
+            error: "Follow request not found",
+        }, 404);
+    }
+
+    return c.json({
+        message: "Follow request accepted",
+    });
+});
+
+// Decline a follow request
+
+follows.delete("/follow-requests/:username", requireAuth, async (c) => {
+    const viewer = c.get("user");
+    const username = c.req.param("username");
+
+    const requester = await getProfileByUsername(
+        c.env.database,
+        username
+    );
+
+    if (!requester) {
+        return c.json({ error: "User not found" }, 404);
+    }
+
+    const declined = await declineFollowRequest(
+        c.env.database,
+        requester.user_id,
+        viewer.id
+    );
+
+    if (!declined) {
+        return c.json({
+            error: "Follow request not found",
+        }, 404);
+    }
+
+    return c.json({
+        message: "Follow request declined",
+    });
 });
 
 // Get relationship status

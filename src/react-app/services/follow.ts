@@ -73,3 +73,45 @@ export async function getFollowRequests(
 
     return result.requests;
 }
+
+type FollowRequestResult = "success" | "not-found" | "unauthenticated";
+
+async function manageFollowRequest(
+    username: string,
+    method: "PATCH" | "DELETE"
+): Promise<FollowRequestResult> {
+    const response = await fetch(
+        `/api/users/follow-requests/${encodeURIComponent(username)}`,
+        { method }
+    );
+
+    if (response.status === 401) {
+        return "unauthenticated";
+    }
+
+    if (response.status === 404) {
+        return "not-found";
+    }
+
+    if (!response.ok) {
+        const result = await response.json();
+
+        throw new Error(
+            result.error || "Unable to manage follow request"
+        );
+    }
+
+    return "success";
+}
+
+export async function acceptFollowRequest(
+    username: string
+): Promise<FollowRequestResult> {
+    return manageFollowRequest(username, "PATCH");
+}
+
+export async function declineFollowRequest(
+    username: string
+): Promise<FollowRequestResult> {
+    return manageFollowRequest(username, "DELETE");
+}

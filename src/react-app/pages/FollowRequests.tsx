@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { getFollowRequests } from "../services/follow";
+import { getFollowRequests, acceptFollowRequest, declineFollowRequest } from "../services/follow";
 import { getProfileImageUrl } from "../services/profile";
 import type { FollowRequest } from "../services/follow";
 
@@ -8,7 +8,9 @@ function FollowRequests() {
     const [requests, setRequests] = useState<FollowRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+    const [actionError, setActionError] = useState("");
     const [unauthenticated, setUnauthenticated] = useState(false);
+    const [busyUsername, setBusyUsername] = useState<string | null>(null);
 
     // Load received follow requests
     useEffect(() => {
@@ -48,6 +50,50 @@ function FollowRequests() {
         return () => controller.abort();
     }, []);
 
+    // Accept or decline a follow request
+    async function handleRequest(
+        username: string,
+        action: "accept" | "decline"
+    ) {
+        if (busyUsername !== null) return;
+
+        setBusyUsername(username);
+        setActionError("");
+
+        try {
+            const result =
+                action === "accept"
+                    ? await acceptFollowRequest(username)
+                    : await declineFollowRequest(username);
+
+            if (result === "unauthenticated") {
+                setUnauthenticated(true);
+                return;
+            }
+
+            // Remove request from the list
+            setRequests((current) =>
+                current.filter(
+                    (request) => request.username !== username
+                )
+            );
+
+            if (result === "not-found") {
+                setActionError(
+                    "This follow request is no longer available."
+                );
+            }
+        } catch (error) {
+            setActionError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong"
+            );
+        } finally {
+            setBusyUsername(null);
+        }
+    }
+
     if (unauthenticated) {
         return <Navigate to="/login" replace />;
     }
@@ -68,6 +114,12 @@ function FollowRequests() {
                     Manage the people who want to follow you.
                 </p>
 
+                {actionError && (
+                    <p role="alert" className="mt-4 text-sm text-red-400">
+                        {actionError}
+                    </p>
+                )}
+
                 {loading ? (
                     <p role="status" className="mt-8 text-neutral-400">
                         Loading requests...
@@ -78,6 +130,7 @@ function FollowRequests() {
                     </p>
                 ) : requests.length === 0 ? (
                     <div className="mt-8 rounded-lg border border-neutral-800 p-8 text-center">
+
                         <h2 className="font-medium">
                             No follow requests
                         </h2>
@@ -85,6 +138,7 @@ function FollowRequests() {
                         <p className="mt-2 text-sm text-neutral-400">
                             New follow requests will appear here.
                         </p>
+
                     </div>
                 ) : (
                     <div className="mt-8 space-y-3">
@@ -92,13 +146,16 @@ function FollowRequests() {
                         {requests.map((request) => (
                             <div
                                 key={request.username}
-                                className="flex items-center gap-4 rounded-lg border border-neutral-800 p-4"
+                                className="flex flex-wrap items-center gap-4 rounded-lg border border-neutral-800 p-4"
                             >
+
+                                {/* User information */}
                                 <Link
                                     to={`/profile/${encodeURIComponent(request.username)}`}
                                     state={{ from: "/requests" }}
                                     className="flex items-center gap-4"
                                 >
+
                                     <div className="w-12 h-12 shrink-0 rounded-full bg-orange-500 flex items-center justify-center font-bold text-black overflow-hidden">
 
                                         {request.avatar_key ? (
@@ -128,11 +185,49 @@ function FollowRequests() {
                                             @{request.username}
                                         </p>
                                     </div>
+
                                 </Link>
 
-                                <span className="ml-auto text-sm text-neutral-400">
-                                    Pending
-                                </span>
+                                {/* Request actions */}
+                                <div className="ml-auto flex gap-2">
+
+                                    {busyUsername === request.username ? (
+                                        <p role="status" className="text-sm text-neutral-400">
+                                            Updating...
+                                        </p>
+                                    ) : (
+                                        <>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRequest(
+                                                        request.username,
+                                                        "accept"
+                                                    )
+                                                }
+                                                disabled={busyUsername !== null}
+                                                className="rounded bg-orange-500 px-4 py-2 text-sm font-medium text-black hover:bg-orange-400 disabled:opacity-50"
+                                            >
+                                                Accept
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRequest(
+                                                        request.username,
+                                                        "decline"
+                                                    )
+                                                }
+                                                disabled={busyUsername !== null}
+                                                className="rounded border border-neutral-700 px-4 py-2 text-sm hover:bg-neutral-800 disabled:opacity-50"
+                                            >
+                                                Decline
+                                            </button>
+                                        </>
+                                    )}
+
+                                </div>
 
                             </div>
                         ))}
