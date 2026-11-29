@@ -2,6 +2,22 @@ export type FollowStatus = "pending" | "accepted";
 
 export type RelationshipStatus = FollowStatus | "none";
 
+export interface FollowRequest {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    created_at: number;
+}
+
+export type ConnectionType = "followers" | "following";
+
+export interface Connection {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    is_public: number;
+}
+
 // Get relationship status
 
 export async function getFollowStatus(
@@ -77,13 +93,6 @@ export async function removeFollow(
         .run();
 }
 
-export interface FollowRequest {
-    username: string;
-    display_name: string;
-    avatar_key: string | null;
-    created_at: number;
-}
-
 export async function getFollowRequests(
     database: D1Database,
     userId: number
@@ -150,4 +159,39 @@ export async function declineFollowRequest(
         .run();
 
     return result.meta.changes > 0;
+}
+
+// Get followers or following
+
+export async function getConnections(
+    database: D1Database,
+    userId: number,
+    type: ConnectionType
+): Promise<Connection[]> {
+    const userColumn =
+        type === "followers" ? "follower_id" : "following_id";
+
+    const filterColumn =
+        type === "followers" ? "following_id" : "follower_id";
+
+    const result = await database
+        .prepare(`
+            SELECT
+                users.username,
+                COALESCE(profiles.display_name, users.username) AS display_name,
+                profiles.avatar_key,
+                COALESCE(profiles.is_public, 1) AS is_public
+            FROM follows
+            JOIN users
+                ON users.id = follows.${userColumn}
+            LEFT JOIN profiles
+                ON profiles.user_id = users.id
+            WHERE follows.${filterColumn} = ?
+            AND follows.status = 'accepted'
+            ORDER BY users.username ASC
+        `)
+        .bind(userId)
+        .all<Connection>();
+
+    return result.results;
 }

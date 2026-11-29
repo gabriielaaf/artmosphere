@@ -2,7 +2,8 @@ import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
 import { getProfileByUsername } from "../repositories/profile.repository";
-import { getFollowStatus, createFollow, removeFollow, getFollowRequests, acceptFollowRequest, declineFollowRequest } from "../repositories/follow.repository";
+import { getFollowStatus, createFollow, removeFollow, getFollowRequests, acceptFollowRequest, declineFollowRequest, getConnections } from "../repositories/follow.repository";
+import { canViewProfileContent } from "../utils/profile-access";
 
 const follows = new Hono<{ Bindings: Env }>();
 
@@ -180,5 +181,43 @@ follows.delete("/:username/follow", requireAuth, async (c) => {
         status: "none",
     });
 });
+
+// Get followers and following
+
+for (const type of ["followers", "following"] as const) {
+    follows.get(`/:username/${type}`, requireAuth, async (c) => {
+        const viewer = c.get("user");
+        const username = c.req.param("username");
+
+        const profile = await getProfileByUsername(
+            c.env.database,
+            username
+        );
+
+        if (!profile) {
+            return c.json({ error: "User not found" }, 404);
+        }
+
+        const allowed = await canViewProfileContent(
+            c.env.database,
+            profile,
+            viewer.id
+        );
+
+        if (!allowed) {
+            return c.json({
+                error: "This profile is private",
+            }, 403);
+        }
+
+        const connections = await getConnections(
+            c.env.database,
+            profile.user_id,
+            type
+        );
+
+        return c.json({ connections });
+    });
+}
 
 export default follows;

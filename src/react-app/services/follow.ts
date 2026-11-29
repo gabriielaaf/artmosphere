@@ -115,3 +115,55 @@ export async function declineFollowRequest(
 ): Promise<FollowRequestResult> {
     return manageFollowRequest(username, "DELETE");
 }
+
+export type ConnectionType = "followers" | "following";
+
+export interface Connection {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    is_public: number;
+}
+
+export type ConnectionsResult =
+    | { status: "ok"; connections: Connection[] }
+    | { status: "unauthenticated" }
+    | { status: "private" }
+    | { status: "not-found" };
+
+export async function getConnections(
+    username: string,
+    type: ConnectionType,
+    signal?: AbortSignal
+): Promise<ConnectionsResult> {
+    const response = await fetch(
+        `/api/users/${encodeURIComponent(username)}/${type}`,
+        {
+            signal,
+            cache: "no-store",
+        }
+    );
+
+    if (response.status === 401) {
+        return { status: "unauthenticated" };
+    }
+
+    if (response.status === 403) {
+        return { status: "private" };
+    }
+
+    if (response.status === 404) {
+        return { status: "not-found" };
+    }
+
+    if (!response.ok) {
+        throw new Error("Unable to load connections");
+    }
+
+    const result = await response.json();
+
+    return {
+        status: "ok",
+        connections: result.connections,
+    };
+}

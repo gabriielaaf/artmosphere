@@ -35,7 +35,8 @@ function ProfileContent({ username }: ProfileContentProps) {
             (
                 from === "/discover/people" ||
                 from.startsWith("/discover/people?") ||
-                from === "/requests"
+                from === "/requests" ||
+                /^\/profile\/[a-zA-Z0-9_]+\/connections\/(followers|following)$/.test(from)
             )
             ? from
             : "/";
@@ -45,7 +46,9 @@ function ProfileContent({ username }: ProfileContentProps) {
             ? "Back to home"
             : backPath === "/requests"
                 ? "Back to requests"
-                : "Back to search";
+                : backPath.startsWith("/profile/")
+                    ? "Back to connections"
+                    : "Back to search";
 
     // Profile state
     const [profile, setProfile] = useState<PublicProfile | null>(null);
@@ -625,6 +628,29 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             ? "Public profile"
                                             : "Private profile"}
                                     </span>
+                                )}
+
+                                {/* Social connections */}
+                                {canViewContent && (
+                                    <div className="mt-4 flex gap-6">
+
+                                        <Link
+                                            to={`/profile/${encodeURIComponent(profile.username)}/connections/followers`}
+                                            state={{ from: backPath }}
+                                            className="text-sm hover:text-orange-500"
+                                        >
+                                            Followers
+                                        </Link>
+
+                                        <Link
+                                            to={`/profile/${encodeURIComponent(profile.username)}/connections/following`}
+                                            state={{ from: backPath }}
+                                            className="text-sm hover:text-orange-500"
+                                        >
+                                            Following
+                                        </Link>
+
+                                    </div>
                                 )}
 
                                 <p className="mt-4 whitespace-pre-wrap break-words">
