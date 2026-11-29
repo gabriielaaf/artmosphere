@@ -34,7 +34,7 @@ function FollowButton({ username, onStatusChange }: FollowButtonProps) {
 
                 setStatus(result);
                 await onStatusChange?.(result);
-                
+
             } catch (error) {
                 if (controller.signal.aborted) return;
 
@@ -70,6 +70,7 @@ function FollowButton({ username, onStatusChange }: FollowButtonProps) {
             }
 
             setStatus(result);
+
         } catch (error) {
             setError(
                 error instanceof Error

@@ -4,6 +4,7 @@ import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removePr
 
 import type { FormEvent } from "react";
 import type { PublicProfile, ProfileImageKind } from "../services/profile";
+import type { RelationshipStatus } from "../services/follow";
 
 import FollowButton from "../components/FollowButton";
 import ProfileImageActions from "../components/ProfileImageActions";
@@ -289,6 +290,37 @@ function ProfileContent({ username }: ProfileContentProps) {
         }
     }
 
+    async function handleFollowStatusChange(relationshipStatus: RelationshipStatus) {
+
+        if (!profile) return;
+
+        // Immediately update content visibility
+        setCanViewContent(
+            profile.is_public === 1 || relationshipStatus === "accepted"
+        );
+
+        setError("");
+
+        try {
+            const result = await getUserProfile(profile.username);
+
+            if (result.status === "unauthenticated") {
+                setStatus("unauthenticated");
+                return;
+            }
+
+            if (result.status === "not-found") {
+                setStatus("not-found");
+                return;
+            }
+
+            setProfile(result.profile);
+            setCanViewContent(result.can_view_content);
+        } catch {
+            setError("Unable to refresh profile information");
+        }
+    }
+
     // Authentication and owner redirection
     if (status === "unauthenticated") {
         return <Navigate to="/login" replace />;
@@ -400,34 +432,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 <FollowButton
                                     key={profile.username}
                                     username={profile.username}
-                                    onStatusChange={async (status) => {
-                                        setCanViewContent(
-                                            profile.is_public === 1 || status === "accepted"
-                                        );
-
-                                        setError("");
-
-                                        try {
-                                            const result = await getUserProfile(profile.username);
-
-                                            if (result.status === "unauthenticated") {
-                                                setStatus("unauthenticated");
-                                                return;
-                                            }
-
-                                            if (result.status === "not-found") {
-                                                setStatus("not-found");
-                                                return;
-                                            }
-
-                                            setProfile(result.profile);
-                                            setCanViewContent(result.can_view_content);
-                                        } catch {
-                                            setError(
-                                                "Relationship updated, but unable to refresh profile."
-                                            );
-                                        }
-                                    }}
+                                    onStatusChange={handleFollowStatusChange}
                                 />
                             </div>
                         )}
