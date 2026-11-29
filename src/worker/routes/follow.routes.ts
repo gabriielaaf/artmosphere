@@ -1,0 +1,108 @@
+import { Hono } from "hono";
+
+import { requireAuth } from "../middleware/auth.middleware";
+import { getProfileByUsername } from "../repositories/profile.repository";
+
+import { getFollowStatus, createFollow, removeFollow } from "../repositories/follow.repository";
+
+const follows = new Hono<{ Bindings: Env }>();
+
+// Get relationship status
+
+follows.get("/:username/follow", requireAuth, async (c) => {
+    const viewer = c.get("user");
+    const username = c.req.param("username");
+
+    const target = await getProfileByUsername(
+        c.env.database,
+        username
+    );
+
+    if (!target) {
+        return c.json({ error: "User not found" }, 404);
+    }
+
+    if (viewer.id === target.user_id) {
+        return c.json({
+            error: "You cannot follow yourself",
+        }, 400);
+    }
+
+    const status = await getFollowStatus(
+        c.env.database,
+        viewer.id,
+        target.user_id
+    );
+
+    return c.json({ status });
+});
+
+// Follow a user or send a follow request
+
+follows.post("/:username/follow", requireAuth, async (c) => {
+    const viewer = c.get("user");
+    const username = c.req.param("username");
+
+    const target = await getProfileByUsername(
+        c.env.database,
+        username
+    );
+
+    if (!target) {
+        return c.json({ error: "User not found" }, 404);
+    }
+
+    if (viewer.id === target.user_id) {
+        return c.json({
+            error: "You cannot follow yourself",
+        }, 400);
+    }
+
+    const status = await createFollow(
+        c.env.database,
+        viewer.id,
+        target.user_id
+    );
+
+    if (status === "none") {
+        return c.json({
+            error: "Unable to establish relationship. Please try again.",
+        }, 409);
+    }
+
+    return c.json({ status });
+});
+
+// Unfollow a user or cancel a follow request
+
+follows.delete("/:username/follow", requireAuth, async (c) => {
+    const viewer = c.get("user");
+    const username = c.req.param("username");
+
+    const target = await getProfileByUsername(
+        c.env.database,
+        username
+    );
+
+    if (!target) {
+        return c.json({ error: "User not found" }, 404);
+    }
+
+    if (viewer.id === target.user_id) {
+        return c.json({
+            error: "You cannot follow yourself",
+        }, 400);
+    }
+
+    await removeFollow(
+        c.env.database,
+        viewer.id,
+        target.user_id
+    );
+
+    return c.json({
+        status: "none",
+    });
+});
+
+export default follows;

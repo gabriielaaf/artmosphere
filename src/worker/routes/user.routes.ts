@@ -4,6 +4,8 @@ import { requireAuth } from "../middleware/auth.middleware";
 import { searchUsers } from "../repositories/profile.repository";
 import { searchUsersSchema } from "../schemas/user.schema";
 
+import follows from "./follow.routes";
+
 const users = new Hono<{ Bindings: Env }>();
 
 // Search users
@@ -30,5 +32,7 @@ users.get("/search", requireAuth, async (c) => {
         users: results,
     });
 });
+
+users.route("/", follows);
 
 export default users;
