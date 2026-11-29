@@ -69,11 +69,12 @@ function Home() {
                 Welcome, {user.username}!
             </h2>
 
-            <Link
-                to="/profile"
-                className="inline-block mt-6 rounded bg-orange-500 px-4 py-2 text-black"
-            >
+            <Link to="/profile" className="inline-block mt-6 rounded bg-orange-500 px-4 py-2 text-black" >
                 My Profile
+            </Link>
+
+            <Link to="/discover/people" className="text-orange-500 hover:underline" >
+                Discover People
             </Link>
 
             <p className="text-neutral-400 mt-2">
