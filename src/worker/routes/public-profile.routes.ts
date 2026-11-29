@@ -28,11 +28,11 @@ publicProfiles.get("/:username", requireAuth, async (c) => {
             avatar_key: profile.avatar_key,
             cover_key: profile.cover_key,
             is_public: profile.is_public,
+            followers_count: profile.followers_count,
+            following_count: profile.following_count,
             created_at: profile.created_at,
         },
-
         is_owner: profile.user_id === viewer.id,
-
         can_view_content: await canViewProfileContent(
             c.env.database,
             profile,

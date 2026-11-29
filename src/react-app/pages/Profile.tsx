@@ -400,10 +400,33 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 <FollowButton
                                     key={profile.username}
                                     username={profile.username}
-                                    onStatusChange={(status) => {
+                                    onStatusChange={async (status) => {
                                         setCanViewContent(
                                             profile.is_public === 1 || status === "accepted"
                                         );
+
+                                        setError("");
+
+                                        try {
+                                            const result = await getUserProfile(profile.username);
+
+                                            if (result.status === "unauthenticated") {
+                                                setStatus("unauthenticated");
+                                                return;
+                                            }
+
+                                            if (result.status === "not-found") {
+                                                setStatus("not-found");
+                                                return;
+                                            }
+
+                                            setProfile(result.profile);
+                                            setCanViewContent(result.can_view_content);
+                                        } catch {
+                                            setError(
+                                                "Relationship updated, but unable to refresh profile."
+                                            );
+                                        }
                                     }}
                                 />
                             </div>
@@ -631,27 +654,39 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 )}
 
                                 {/* Social connections */}
-                                {canViewContent && (
-                                    <div className="mt-4 flex gap-6">
+                                <div className="mt-4 flex gap-6">
 
-                                        <Link
-                                            to={`/profile/${encodeURIComponent(profile.username)}/connections/followers`}
-                                            state={{ from: backPath }}
-                                            className="text-sm hover:text-orange-500"
-                                        >
-                                            Followers
-                                        </Link>
+                                    {canViewContent ? (
+                                        <>
+                                            <Link
+                                                to={`/profile/${encodeURIComponent(profile.username)}/connections/followers`}
+                                                state={{ from: backPath }}
+                                                className="text-sm hover:text-orange-500"
+                                            >
+                                                <strong>{profile.followers_count}</strong> Followers
+                                            </Link>
 
-                                        <Link
-                                            to={`/profile/${encodeURIComponent(profile.username)}/connections/following`}
-                                            state={{ from: backPath }}
-                                            className="text-sm hover:text-orange-500"
-                                        >
-                                            Following
-                                        </Link>
+                                            <Link
+                                                to={`/profile/${encodeURIComponent(profile.username)}/connections/following`}
+                                                state={{ from: backPath }}
+                                                className="text-sm hover:text-orange-500"
+                                            >
+                                                <strong>{profile.following_count}</strong> Following
+                                            </Link>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <span className="text-sm">
+                                                <strong>{profile.followers_count}</strong> Followers
+                                            </span>
 
-                                    </div>
-                                )}
+                                            <span className="text-sm">
+                                                <strong>{profile.following_count}</strong> Following
+                                            </span>
+                                        </>
+                                    )}
+
+                                </div>
 
                                 <p className="mt-4 whitespace-pre-wrap break-words">
                                     {profile.bio || "No biography yet."}

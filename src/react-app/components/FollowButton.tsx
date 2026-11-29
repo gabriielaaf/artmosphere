@@ -5,7 +5,7 @@ import type { RelationshipStatus } from "../services/follow";
 
 interface FollowButtonProps {
     username: string;
-    onStatusChange?: (status: RelationshipStatus) => void;
+    onStatusChange?: (status: RelationshipStatus) => void | Promise<void>;
 }
 
 function FollowButton({ username, onStatusChange }: FollowButtonProps) {
@@ -33,7 +33,8 @@ function FollowButton({ username, onStatusChange }: FollowButtonProps) {
                 }
 
                 setStatus(result);
-                onStatusChange?.(result);
+                await onStatusChange?.(result);
+                
             } catch (error) {
                 if (controller.signal.aborted) return;
 
@@ -103,10 +104,9 @@ function FollowButton({ username, onStatusChange }: FollowButtonProps) {
                 disabled={status === null || busy}
                 className={`rounded px-4 py-2 font-medium transition-colors
                     disabled:opacity-50 disabled:cursor-not-allowed
-                    ${
-                        status === "none"
-                            ? "bg-orange-500 text-black hover:bg-orange-400"
-                            : "border border-neutral-700 text-white hover:bg-neutral-800"
+                    ${status === "none"
+                        ? "bg-orange-500 text-black hover:bg-orange-400"
+                        : "border border-neutral-700 text-white hover:bg-neutral-800"
                     }`}
             >
                 {label}

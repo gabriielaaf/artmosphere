@@ -8,6 +8,8 @@ export interface Profile {
     is_public: number;
     created_at: number;
     updated_at: number;
+    followers_count: number;
+    following_count: number;
 }
 
 // Profile image types
@@ -30,6 +32,21 @@ const PROFILE_SELECT = `
         profiles.avatar_key,
         profiles.cover_key,
         COALESCE(profiles.is_public, 1) AS is_public,
+
+        (
+            SELECT COUNT(*)
+            FROM follows
+            WHERE follows.following_id = users.id
+            AND follows.status = 'accepted'
+        ) AS followers_count,
+
+        (
+            SELECT COUNT(*)
+            FROM follows
+            WHERE follows.follower_id = users.id
+            AND follows.status = 'accepted'
+        ) AS following_count,
+
         users.created_at AS created_at,
         COALESCE(profiles.updated_at, users.updated_at) AS updated_at
     FROM users

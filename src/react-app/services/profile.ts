@@ -8,6 +8,8 @@ export interface Profile {
     is_public: number;
     created_at: number;
     updated_at: number;
+    followers_count: number;
+    following_count: number;
 }
 
 export async function getProfile(): Promise<Profile | null> {
