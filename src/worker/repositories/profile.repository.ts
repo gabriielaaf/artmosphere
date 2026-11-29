@@ -76,7 +76,7 @@ export async function updateProfile(
     bio: string,
     isPublic: boolean
 ): Promise<Profile | null> {
-    await database
+    const updateProfileStatement = database
         .prepare(`
             INSERT INTO profiles (
                 user_id,
@@ -91,13 +91,26 @@ export async function updateProfile(
                 is_public = excluded.is_public,
                 updated_at = unixepoch()
         `)
-        .bind(
-            userId,
-            displayName,
-            bio,
-            isPublic ? 1 : 0
-        )
-        .run();
+        .bind(userId, displayName, bio, isPublic ? 1 : 0);
+
+    if (isPublic) {
+        const acceptRequestsStatement = database
+            .prepare(`
+                UPDATE follows
+                SET status = 'accepted',
+                    updated_at = unixepoch()
+                WHERE following_id = ?
+                AND status = 'pending'
+            `)
+            .bind(userId);
+
+        await database.batch([
+            updateProfileStatement,
+            acceptRequestsStatement,
+        ]);
+    } else {
+        await updateProfileStatement.run();
+    }
 
     return getProfileByUserId(database, userId);
 }

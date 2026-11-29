@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
-import { getProfileByUsername } from "../repositories/profile.repository";
+import { getProfileByUsername, getProfileByUserId } from "../repositories/profile.repository";
 import { getFollowStatus, createFollow, removeFollow, getFollowRequests, acceptFollowRequest, declineFollowRequest, getConnections } from "../repositories/follow.repository";
 import { canViewProfileContent } from "../utils/profile-access";
 
@@ -11,6 +11,21 @@ const follows = new Hono<{ Bindings: Env }>();
 
 follows.get("/follow-requests", requireAuth, async (c) => {
     const viewer = c.get("user");
+
+    const profile = await getProfileByUserId(
+        c.env.database,
+        viewer.id
+    );
+
+    if (!profile) {
+        return c.json({ error: "Profile not found" }, 404);
+    }
+
+    if (profile.is_public === 1) {
+        return c.json({
+            error: "Follow requests are only available for private profiles",
+        }, 403);
+    }
 
     const requests = await getFollowRequests(
         c.env.database,

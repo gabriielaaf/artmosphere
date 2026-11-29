@@ -11,6 +11,7 @@ function FollowRequests() {
     const [actionError, setActionError] = useState("");
     const [unauthenticated, setUnauthenticated] = useState(false);
     const [busyUsername, setBusyUsername] = useState<string | null>(null);
+    const [publicProfile, setPublicProfile] = useState(false);
 
     // Load received follow requests
     useEffect(() => {
@@ -26,6 +27,11 @@ function FollowRequests() {
 
                 if (result === null) {
                     setUnauthenticated(true);
+                    return;
+                }
+
+                if (result === "public-profile") {
+                    setPublicProfile(true);
                     return;
                 }
 
@@ -96,6 +102,10 @@ function FollowRequests() {
 
     if (unauthenticated) {
         return <Navigate to="/login" replace />;
+    }
+
+    if (publicProfile) {
+        return <Navigate to="/" replace />;
     }
 
     return (

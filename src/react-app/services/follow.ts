@@ -55,7 +55,7 @@ export interface FollowRequest {
 
 export async function getFollowRequests(
     signal?: AbortSignal
-): Promise<FollowRequest[] | null> {
+): Promise<FollowRequest[] | null | "public-profile"> {
     const response = await fetch("/api/users/follow-requests", {
         signal,
         cache: "no-store",
@@ -63,6 +63,10 @@ export async function getFollowRequests(
 
     if (response.status === 401) {
         return null;
+    }
+
+    if (response.status === 403) {
+        return "public-profile";
     }
 
     const result = await response.json();
