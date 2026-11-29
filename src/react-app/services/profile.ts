@@ -129,8 +129,8 @@ export type UserProfileResult =
         status: "ok";
         profile: PublicProfile;
         is_owner: boolean;
+        can_view_content: boolean;
     }
-    | { status: "private" }
     | { status: "not-found" }
     | { status: "unauthenticated" };
 
@@ -144,10 +144,6 @@ export async function getUserProfile(
 
     if (response.status === 401) {
         return { status: "unauthenticated" };
-    }
-
-    if (response.status === 403) {
-        return { status: "private" };
     }
 
     if (response.status === 404) {
@@ -164,5 +160,6 @@ export async function getUserProfile(
         status: "ok",
         profile: result.profile,
         is_owner: result.is_owner,
+        can_view_content: result.can_view_content,
     };
 }

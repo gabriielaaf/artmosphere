@@ -1,23 +1,9 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
-
+import { Link, Navigate, useParams, useLocation } from "react-router-dom";
 import ProfileImageActions from "../components/ProfileImageActions";
-
-import {
-    getProfile,
-    getUserProfile,
-    updateProfile,
-    uploadProfileImage,
-    removeProfileImage,
-    getProfileImageUrl,
-    PROFILE_IMAGE_KEYS,
-} from "../services/profile";
-
-import type {
-    PublicProfile,
-    ProfileImageKind,
-} from "../services/profile";
+import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS, } from "../services/profile";
+import type { FormEvent } from "react";
+import type { PublicProfile, ProfileImageKind } from "../services/profile";
 
 interface ImageOperation {
     kind: ProfileImageKind;
@@ -27,7 +13,6 @@ interface ImageOperation {
 type ProfileStatus =
     | "loading"
     | "ready"
-    | "private"
     | "not-found"
     | "unauthenticated"
     | "own-profile"
@@ -38,11 +23,30 @@ interface ProfileContentProps {
 }
 
 function ProfileContent({ username }: ProfileContentProps) {
+    // Navigation
+    const location = useLocation();
+    const from = location.state?.from;
+
+    const backPath =
+        typeof from === "string" &&
+            (
+                from === "/discover/people" ||
+                from.startsWith("/discover/people?")
+            )
+            ? from
+            : "/";
+
+    const backLabel =
+        backPath === "/"
+            ? "Back to home"
+            : "Back to search";
+
     // Profile state
     const [profile, setProfile] = useState<PublicProfile | null>(null);
     const [status, setStatus] = useState<ProfileStatus>("loading");
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
+    const [canViewContent, setCanViewContent] = useState(false);
 
     // Profile editing
     const [editing, setEditing] = useState(false);
@@ -75,6 +79,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                     }
 
                     setProfile(result);
+                    setCanViewContent(true);
                     setStatus("ready");
                     return;
                 }
@@ -94,7 +99,9 @@ function ProfileContent({ username }: ProfileContentProps) {
                 }
 
                 setProfile(result.profile);
+                setCanViewContent(result.can_view_content);
                 setStatus("ready");
+
             } catch {
                 if (cancelled) return;
 
@@ -261,6 +268,7 @@ function ProfileContent({ username }: ProfileContentProps) {
             setProfile(updatedProfile);
             setEditing(false);
             setSuccess("Profile updated successfully");
+
         } catch (error) {
             setError(
                 error instanceof Error
@@ -278,7 +286,13 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     if (status === "own-profile") {
-        return <Navigate to="/profile" replace />;
+        return (
+            <Navigate
+                to="/profile"
+                state={location.state}
+                replace
+            />
+        );
     }
 
     // Loading state
@@ -293,24 +307,21 @@ function ProfileContent({ username }: ProfileContentProps) {
     // Unavailable profiles
     if (status !== "ready" || !profile) {
         const title =
-            status === "private"
-                ? "This profile is private"
-                : status === "not-found"
-                    ? "Profile not found"
-                    : "Unable to load profile";
+            status === "not-found"
+                ? "Profile not found"
+                : "Unable to load profile";
 
         const description =
-            status === "private"
-                ? "You do not have permission to view this profile."
-                : status === "not-found"
-                    ? "The requested user does not exist."
-                    : error || "Something went wrong.";
+            status === "not-found"
+                ? "The requested user does not exist."
+                : error || "Something went wrong.";
 
         return (
             <main className="min-h-screen bg-neutral-950 text-white">
                 <div className="max-w-3xl mx-auto p-8">
-                    <Link to="/" className="text-orange-500">
-                        Back to home
+
+                    <Link to={backPath} className="text-orange-500">
+                        {backLabel}
                     </Link>
 
                     <div className="mt-8 rounded-lg border border-neutral-800 p-12 text-center">
@@ -322,6 +333,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                             {description}
                         </p>
                     </div>
+
                 </div>
             </main>
         );
@@ -331,8 +343,9 @@ function ProfileContent({ username }: ProfileContentProps) {
         <main className="min-h-screen bg-neutral-950 text-white">
             <div className="max-w-3xl mx-auto p-8">
 
-                <Link to="/" className="text-orange-500">
-                    Back to home
+                {/* Back navigation */}
+                <Link to={backPath} className="text-orange-500">
+                    {backLabel}
                 </Link>
 
                 <div className="mt-8 rounded-lg border border-neutral-800 overflow-hidden">
@@ -380,6 +393,7 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                             {/* Avatar */}
                             <div className="relative w-24 h-24 -mt-16 shrink-0 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
+
                                 {profile.avatar_key ? (
                                     <img
                                         src={getProfileImageUrl(
@@ -395,6 +409,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         .charAt(0)
                                         .toUpperCase()
                                 )}
+
                             </div>
 
                             {/* Owner actions */}
@@ -429,6 +444,7 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                                 </div>
                             )}
+
                         </div>
 
                         {isOwner && editing ? (
@@ -438,6 +454,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 onSubmit={handleSave}
                                 className="mt-6 space-y-4"
                             >
+
                                 {/* Display name */}
                                 <div>
                                     <label htmlFor="display-name">
@@ -490,6 +507,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     </legend>
 
                                     <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+
                                         <input
                                             type="radio"
                                             name="visibility"
@@ -505,13 +523,16 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             </span>
 
                                             <span className="block text-sm text-neutral-400">
-                                                Other Artmosphere users can
-                                                view your profile.
+                                                Other Artmosphere users can view
+                                                your profile and shared cultural
+                                                content.
                                             </span>
                                         </span>
+
                                     </label>
 
                                     <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+
                                         <input
                                             type="radio"
                                             name="visibility"
@@ -527,14 +548,18 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             </span>
 
                                             <span className="block text-sm text-neutral-400">
-                                                Only you can view your profile.
+                                                Your basic profile information
+                                                remains visible, but access to
+                                                your cultural content is restricted.
                                             </span>
                                         </span>
+
                                     </label>
                                 </fieldset>
 
                                 {/* Form buttons */}
                                 <div className="flex justify-end gap-3">
+
                                     <button
                                         type="button"
                                         onClick={handleCancel}
@@ -555,12 +580,14 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             ? "Saving..."
                                             : "Save changes"}
                                     </button>
+
                                 </div>
+
                             </form>
 
                         ) : (
 
-                            /* Profile information */
+                            /* Basic profile information */
                             <>
                                 <h1 className="text-2xl font-bold mt-4">
                                     {profile.display_name}
@@ -583,6 +610,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     {profile.bio || "No biography yet."}
                                 </p>
                             </>
+
                         )}
 
                         {/* Membership date */}
@@ -595,6 +623,28 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 year: "numeric",
                             })}
                         </p>
+
+                        {/* Protected profile content */}
+                        {!canViewContent && (
+                            <section className="mt-8 border-t border-neutral-800 pt-8 pb-4 text-center">
+
+                                <div
+                                    className="text-3xl mb-4"
+                                    aria-hidden="true"
+                                >
+                                    🔒
+                                </div>
+
+                                <h2 className="text-xl font-bold">
+                                    This profile is private
+                                </h2>
+
+                                <p className="mt-3 text-sm text-neutral-400">
+                                    This user's cultural content is private.
+                                </p>
+
+                            </section>
+                        )}
 
                         {/* Feedback messages */}
                         {error && (

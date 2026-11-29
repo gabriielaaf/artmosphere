@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
-
+import { Link, Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { getCurrentUser } from "../services/auth";
 import { searchUsers } from "../services/users";
 import { getProfileImageUrl } from "../services/profile";
@@ -16,6 +15,7 @@ function SearchResults({ query }: SearchResultsProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [unauthenticated, setUnauthenticated] = useState(false);
+    const location = useLocation();
 
     useEffect(() => {
         const controller = new AbortController();
@@ -100,6 +100,9 @@ function SearchResults({ query }: SearchResultsProps) {
                 <Link
                     key={user.username}
                     to={`/profile/${encodeURIComponent(user.username)}`}
+                    state={{
+                        from: location.pathname + location.search,
+                    }}
                     className="flex items-center gap-4 rounded-lg border border-neutral-800 p-4 hover:bg-neutral-900 transition-colors"
                 >
                     {/* Avatar */}
@@ -145,7 +148,26 @@ function SearchResults({ query }: SearchResultsProps) {
 }
 
 function DiscoverPeople() {
-    const [query, setQuery] = useState("");
+    const [searchParams, setSearchParams] = useSearchParams();
+
+    const query = searchParams.get("q") ?? "";
+
+    function setQuery(value: string) {
+        setSearchParams(
+            (current) => {
+                const params = new URLSearchParams(current);
+
+                if (value) {
+                    params.set("q", value);
+                } else {
+                    params.delete("q");
+                }
+
+                return params;
+            },
+            { replace: true }
+        );
+    }
 
     const [authStatus, setAuthStatus] = useState<
         "loading" | "authenticated" | "unauthenticated" | "error"
