@@ -1,21 +1,10 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
 import { getProfileByUsername, PROFILE_IMAGE_COLUMNS } from "../repositories/profile.repository";
-import type { Profile } from "../repositories/profile.repository";
 import { getStoredImage } from "../utils/image";
+import { canViewProfileContent } from "../utils/profile-access";
 
 const publicProfiles = new Hono<{ Bindings: Env }>();
-
-// Check protected content permissions
-function canViewProfileContent(
-    profile: Profile,
-    viewerId: number
-): boolean {
-    return (
-        profile.user_id === viewerId ||
-        profile.is_public === 1
-    );
-}
 
 // Get profile by username
 publicProfiles.get("/:username", requireAuth, async (c) => {
@@ -44,7 +33,8 @@ publicProfiles.get("/:username", requireAuth, async (c) => {
 
         is_owner: profile.user_id === viewer.id,
 
-        can_view_content: canViewProfileContent(
+        can_view_content: await canViewProfileContent(
+            c.env.database,
             profile,
             viewer.id
         ),

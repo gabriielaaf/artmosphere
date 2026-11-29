@@ -5,9 +5,10 @@ import type { RelationshipStatus } from "../services/follow";
 
 interface FollowButtonProps {
     username: string;
+    onStatusChange?: (status: RelationshipStatus) => void;
 }
 
-function FollowButton({ username }: FollowButtonProps) {
+function FollowButton({ username, onStatusChange }: FollowButtonProps) {
     const [status, setStatus] = useState<RelationshipStatus | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
@@ -32,6 +33,7 @@ function FollowButton({ username }: FollowButtonProps) {
                 }
 
                 setStatus(result);
+                onStatusChange?.(result);
             } catch (error) {
                 if (controller.signal.aborted) return;
 

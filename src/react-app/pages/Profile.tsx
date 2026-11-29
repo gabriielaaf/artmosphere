@@ -397,6 +397,11 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 <FollowButton
                                     key={profile.username}
                                     username={profile.username}
+                                    onStatusChange={(status) => {
+                                        setCanViewContent(
+                                            profile.is_public === 1 || status === "accepted"
+                                        );
+                                    }}
                                 />
                             </div>
                         )}
