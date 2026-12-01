@@ -1,3 +1,5 @@
+import type { TMDBMovieSearchResponse, TMDBGenreResponse } from "../types/tmdb.types";
+
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 
 export async function tmdbGet<T>(
@@ -24,4 +26,25 @@ export async function tmdbGet<T>(
     }
 
     return await response.json() as T;
+}
+
+export async function searchTMDBMovies(
+    env: Env,
+    query: string,
+    page: number = 1
+): Promise<TMDBMovieSearchResponse> {
+    return tmdbGet<TMDBMovieSearchResponse>(env, "/search/movie", {
+        query,
+        page: String(page),
+        language: "en-US",
+        include_adult: "false",
+    });
+}
+
+export async function getTMDBMovieGenres(
+    env: Env
+): Promise<TMDBGenreResponse> {
+    return tmdbGet<TMDBGenreResponse>(env, "/genre/movie/list", {
+        language: "en-US",
+    });
 }

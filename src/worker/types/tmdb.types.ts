@@ -13,3 +13,24 @@ export interface TMDBMovieDetails {
     runtime: number | null;
     genres: TMDBGenre[];
 }
+
+export interface TMDBMovieSummary {
+    id: number;
+    title: string;
+    overview: string | null;
+    poster_path: string | null;
+    backdrop_path: string | null;
+    release_date: string | null;
+    genre_ids: number[];
+}
+
+export interface TMDBMovieSearchResponse {
+    page: number;
+    results: TMDBMovieSummary[];
+    total_pages: number;
+    total_results: number;
+}
+
+export interface TMDBGenreResponse {
+    genres: TMDBGenre[];
+}

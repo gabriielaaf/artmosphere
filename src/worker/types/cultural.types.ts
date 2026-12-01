@@ -11,3 +11,13 @@ export interface Movie extends CulturalItem {
     runtime: number | null;
     backdrop_url: string | null;
 }
+
+export interface ExternalReference {
+    external_id: string;
+    external_type: string;
+    source: string;
+}
+
+export interface MovieSearchResult extends Omit<Movie, "runtime"> {
+    external_reference: ExternalReference;
+}
