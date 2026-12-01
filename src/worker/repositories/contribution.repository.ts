@@ -1,4 +1,5 @@
-import type { ContributionInput, StoredContributor, StoredMovieContribution } from "../types/cultural.types";
+import type { ContributionInput, StoredContributor } from "../types/cultural.types";
+import type { StoredMovieContribution } from "../types/movie.types";
 
 export async function saveContributions(
     database: D1Database,

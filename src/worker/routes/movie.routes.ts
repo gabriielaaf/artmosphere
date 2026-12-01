@@ -1,10 +1,11 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-import { TMDBRequestError, searchTMDBMovies, getTMDBMovieGenres, getTMDBMovieDetails, getTMDBMovieCredits, getTMDBTrendingMovies, getTMDBPopularMovies, getTMDBTopRatedMovies, discoverTMDBMovies } from "../clients/tmdb.client";
-import { mapTMDBMovie, mapTMDBMovieSummary, mapTMDBMovieCredits } from "../mappers/tmdb.mapper";
+import { TMDBRequestError } from "../clients/tmdb.client";
+import { searchTMDBMovies, getTMDBMovieGenres, getTMDBMovieDetails, getTMDBMovieCredits, getTMDBTrendingMovies, getTMDBPopularMovies, getTMDBTopRatedMovies, discoverTMDBMovies } from "../clients/tmdb-movie.client";
+import { mapTMDBMovie, mapTMDBMovieSummary, mapTMDBMovieCredits } from "../mappers/tmdb-movie.mapper";
 import { movieIdSchema, movieSearchSchema, moviePaginationSchema, movieTrendingSchema, movieDiscoverSchema } from "../schemas/movie.schemas";
-import type { MovieDetails, MovieSearchResult, MovieContribution } from "../types/cultural.types";
-import type { TMDBMovieListResponse } from "../types/tmdb.types";
+import type { MovieDetails, MovieSearchResult, MovieContribution } from "../types/movie.types";
+import type { TMDBMovieListResponse } from "../types/tmdb-movie.types";
 
 const movies = new Hono<{
     Bindings: Env;

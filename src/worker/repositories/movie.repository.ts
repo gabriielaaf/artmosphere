@@ -1,4 +1,5 @@
-import type { MovieDetails, Movie, StoredMovie, ExternalReference } from "../types/cultural.types";
+import type { MovieDetails, Movie, StoredMovie } from "../types/movie.types";
+import type { ExternalReference } from "../types/cultural.types";
 
 const MOVIE_ID_QUERY = `
     SELECT cultural_item_id
