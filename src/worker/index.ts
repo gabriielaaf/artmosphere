@@ -5,6 +5,7 @@ import { cleanupExpiredSessions } from "./jobs/session-cleanup.job";
 import profile from "./routes/profile.routes";
 import auth from "./routes/auth.routes";
 import users from "./routes/user.routes";
+import movies from "./routes/movie.routes";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -25,6 +26,7 @@ app.get("/api/health/database", async (c) => {
 app.route("/api/auth", auth);
 app.route("/api/profile", profile);
 app.route("/api/users", users);
+app.route("/api/movies", movies);
 
 export default {
     fetch: app.fetch,

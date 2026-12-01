@@ -12,19 +12,27 @@ export async function tmdbGet<T>(
         url.searchParams.set(key, value);
     }
 
-    const response = await fetch(url.toString(), {
-        method: "GET",
-        headers: {
-            Authorization: `Bearer ${env.TMDB_ACCESS_TOKEN}`,
-            Accept: "application/json",
-        },
-    });
+    try {
+        const response = await fetch(url.toString(), {
+            method: "GET",
+            headers: {
+                Authorization: `Bearer ${env.TMDB_ACCESS_TOKEN}`,
+                Accept: "application/json",
+            },
+        });
 
-    if (!response.ok) {
-        throw new Error(`TMDB request failed: ${response.status}`);
+        if (!response.ok) {
+            throw new TMDBRequestError(response.status);
+        }
+
+        return await response.json() as T;
+    } catch (error) {
+        if (error instanceof TMDBRequestError) {
+            throw error;
+        }
+
+        throw new TMDBRequestError(null);
     }
-
-    return await response.json() as T;
 }
 
 export async function searchTMDBMovies(
@@ -129,4 +137,16 @@ export async function discoverTMDBMovies(
         "/discover/movie",
         params
     );
+}
+
+export class TMDBRequestError extends Error {
+    constructor(public readonly status: number | null) {
+        super(
+            status === null
+                ? "TMDB connection or response failure"
+                : `TMDB request failed: ${status}`
+        );
+
+        this.name = "TMDBRequestError";
+    }
 }
