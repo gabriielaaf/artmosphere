@@ -1,0 +1,64 @@
+import type { CulturalItem, Contributor, ExternalReference } from "./cultural.types";
+
+// Artists
+
+export interface Artist extends Contributor {
+    country: string | null;
+    disambiguation: string | null;
+    genres: string[];
+}
+
+export interface MusicContribution {
+    contributor: Contributor;
+    role: "artist";
+    credited_name: string;
+    join_phrase: string;
+}
+
+// Albums
+
+export type AlbumType = "album" | "single" | "ep" | "other";
+
+export interface Album extends CulturalItem {
+    type: "album";
+    album_type: AlbumType | null;
+}
+
+export interface AlbumDetails extends Album {
+    external_reference: ExternalReference;
+    artists: MusicContribution[];
+}
+
+export type AlbumSearchResult = AlbumDetails;
+
+export interface StoredAlbum extends Album {
+    id: number;
+    external_references: ExternalReference[];
+}
+
+// Tracks
+
+export interface Track extends CulturalItem {
+    type: "track";
+    duration: number | null;
+    version: string | null;
+}
+
+export interface TrackAlbumReference {
+    external_reference: ExternalReference;
+    title: string;
+    image_url: string | null;
+}
+
+export interface TrackDetails extends Track {
+    external_reference: ExternalReference;
+    artists: MusicContribution[];
+    albums: TrackAlbumReference[];
+}
+
+export type TrackSearchResult = TrackDetails;
+
+export interface StoredTrack extends Track {
+    id: number;
+    external_references: ExternalReference[];
+}
