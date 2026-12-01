@@ -1,5 +1,6 @@
 import type { ContributionInput, StoredContributor } from "../types/cultural.types";
 import type { StoredMovieContribution } from "../types/movie.types";
+import type { StoredSeriesContribution } from "../types/series.types";
 
 export async function saveContributions(
     database: D1Database,
@@ -43,13 +44,36 @@ export async function getMovieContributions(
             c.type,
             co.role
         FROM contributions co
-        JOIN contributors c
-            ON c.id = co.contributor_id
-        JOIN movies m
-            ON m.id = co.cultural_item_id
+        JOIN contributors c ON c.id = co.contributor_id
+        JOIN movies m ON m.id = co.cultural_item_id
         WHERE co.cultural_item_id = ?
         ORDER BY c.name COLLATE NOCASE, co.role
     `).bind(movieId).all<StoredContributor & { role: string }>();
+
+    return result.results.map(({ role, ...contributor }) => ({
+        contributor,
+        role,
+    }));
+}
+
+export async function getSeriesContributions(
+    database: D1Database,
+    seriesId: number
+): Promise<StoredSeriesContribution[]> {
+    const result = await database.prepare(`
+        SELECT
+            c.id,
+            c.name,
+            c.description,
+            c.image_url,
+            c.type,
+            co.role
+        FROM contributions co
+        JOIN contributors c ON c.id = co.contributor_id
+        JOIN tv_shows s ON s.id = co.cultural_item_id
+        WHERE co.cultural_item_id = ?
+        ORDER BY c.name COLLATE NOCASE, co.role
+    `).bind(seriesId).all<StoredContributor & { role: string }>();
 
     return result.results.map(({ role, ...contributor }) => ({
         contributor,
