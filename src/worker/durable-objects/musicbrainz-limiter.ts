@@ -113,6 +113,12 @@ export class MusicBrainzLimiter extends DurableObject<Env> {
             });
 
             if (response.status === 429 || response.status === 503) {
+                console.warn("MusicBrainz upstream rate limit or unavailable", {
+                    status: response.status,
+                    retryAfter: response.headers.get("Retry-After"),
+                    path: url.pathname,
+                });
+
                 this.applyBackoff(response);
             }
 

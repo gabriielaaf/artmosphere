@@ -2,6 +2,13 @@ import type { MusicBrainzArtist, MusicBrainzArtistSearchResponse, MusicBrainzAlb
 
 const MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2";
 const DEFAULT_PAGE_SIZE = 20;
+const SEARCH_CACHE_TTL = 15 * 60;
+const DETAILS_CACHE_TTL = 24 * 60 * 60;
+const CACHE_VERSION = "v1";
+
+const MAX_RETRIES = 1;
+const MIN_RETRY_DELAY = 5500;
+const MAX_RETRY_DELAY = 10000;
 
 export class MusicBrainzRequestError extends Error {
     constructor(public readonly status: number | null) {
@@ -15,12 +22,76 @@ export class MusicBrainzRequestError extends Error {
     }
 }
 
+async function buildCacheKey(url: URL): Promise<string> {
+    const encoded = new TextEncoder().encode(url.toString());
+    const hash = await crypto.subtle.digest("SHA-256", encoded);
+
+    const hex = Array.from(new Uint8Array(hash))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+
+    return `musicbrainz:${CACHE_VERSION}:${hex}`;
+}
+
+async function fetchWithRetry(
+    env: Env,
+    url: URL
+): Promise<Response> {
+    const id = env.MUSICBRAINZ_LIMITER.idFromName("musicbrainz-global");
+    const limiter = env.MUSICBRAINZ_LIMITER.get(id);
+
+    for (let attempt = 0; ; attempt++) {
+        const response = await limiter.fetch(url.toString(), {
+            method: "GET",
+        });
+
+        const retryable =
+            response.status === 429 ||
+            response.status === 503;
+
+        if (!retryable || attempt >= MAX_RETRIES) {
+            return response;
+        }
+
+        const retryAfter = response.headers.get("Retry-After");
+
+        let delay = MIN_RETRY_DELAY;
+
+        if (retryAfter) {
+            const retryTime = /^\d+$/.test(retryAfter)
+                ? Number(retryAfter) * 1000
+                : Date.parse(retryAfter) - Date.now();
+
+            if (Number.isFinite(retryTime)) {
+                delay = Math.max(delay, retryTime);
+            }
+        }
+
+        if (delay > MAX_RETRY_DELAY) {
+            return response;
+        }
+
+        console.warn("Retrying MusicBrainz request", {
+            status: response.status,
+            delay,
+            path: url.pathname,
+        });
+
+        await response.body?.cancel();
+
+        await new Promise<void>((resolve) => {
+            setTimeout(resolve, delay);
+        });
+    }
+}
+
 // Shared HTTP client
 
 export async function musicbrainzGet<T>(
     env: Env,
     path: string,
-    params: Record<string, string> = {}
+    params: Record<string, string> = {},
+    cacheTtl?: number
 ): Promise<T> {
     const url = new URL(`${MUSICBRAINZ_BASE_URL}${path}`);
 
@@ -29,23 +100,57 @@ export async function musicbrainzGet<T>(
     }
 
     url.searchParams.set("fmt", "json");
+    url.searchParams.sort();
 
+    const cacheKey = await buildCacheKey(url);
+
+    const ttl = cacheTtl ?? (
+        url.searchParams.has("query")
+            ? SEARCH_CACHE_TTL
+            : DETAILS_CACHE_TTL
+    );
+
+    // Read from cache
     try {
-        const id = env.MUSICBRAINZ_LIMITER.idFromName(
-            "musicbrainz-global"
+        const cached = await env.CULTURAL_CACHE.get<T>(
+            cacheKey,
+            "json"
         );
 
-        const limiter = env.MUSICBRAINZ_LIMITER.get(id);
+        if (cached !== null) {
+            console.log("MusicBrainz cache HIT:", path);
+            return cached;
+        }
 
-        const response = await limiter.fetch(url.toString(), {
-            method: "GET",
-        });
+        console.log("MusicBrainz cache MISS:", path);
+    } catch (error) {
+        console.warn("MusicBrainz cache read failed:", error);
+    }
 
+    // Request external data through the Durable Object
+    try {
+        const response = await fetchWithRetry(env, url);
+        
         if (!response.ok) {
             throw new MusicBrainzRequestError(response.status);
         }
 
-        return await response.json() as T;
+        const data = await response.json() as T;
+
+        // Cache successful responses
+        try {
+            await env.CULTURAL_CACHE.put(
+                cacheKey,
+                JSON.stringify(data),
+                {
+                    expirationTtl: ttl,
+                }
+            );
+        } catch (error) {
+            console.warn("MusicBrainz cache write failed:", error);
+        }
+
+        return data;
     } catch (error) {
         if (error instanceof MusicBrainzRequestError) {
             throw error;
@@ -135,7 +240,8 @@ export function getMusicBrainzArtistTracks(
         {
             query: `arid:${escapeSearchQuery(artistId)} AND status:official`,
             ...getPaginationParams(page, limit),
-        }
+        },
+        DETAILS_CACHE_TTL
     );
 }
 

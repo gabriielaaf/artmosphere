@@ -78,6 +78,12 @@
 				"MusicBrainzLimiter"
 			]
 		}
+	],
+	"kv_namespaces": [
+		{
+			"binding": "CULTURAL_CACHE",
+			"id": "3d041c0321a14ab4a7a24df5fa9d2467"
+		}
 	]
 	/**
 	 * Smart Placement
