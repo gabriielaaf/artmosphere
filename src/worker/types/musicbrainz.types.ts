@@ -90,3 +90,9 @@ export interface MusicBrainzRecording {
 export interface MusicBrainzTrackSearchResponse extends MusicBrainzSearchResponse {
     recordings: MusicBrainzRecording[];
 }
+
+export interface MusicBrainzAlbumBrowseResponse {
+    "release-group-count": number;
+    "release-group-offset": number;
+    "release-groups": MusicBrainzReleaseGroup[];
+}

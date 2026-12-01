@@ -1,7 +1,11 @@
+import type { MusicBrainzArtist, MusicBrainzArtistSearchResponse, MusicBrainzAlbumBrowseResponse, MusicBrainzTrackSearchResponse } from "../types/musicbrainz.types";
+
 const MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2";
 
 const MUSICBRAINZ_USER_AGENT =
     "Artmosphere/0.1.0 (https://github.com/gabriielaaf/artmosphere)";
+
+const DEFAULT_PAGE_SIZE = 20;
 
 export class MusicBrainzRequestError extends Error {
     constructor(public readonly status: number | null) {
@@ -14,6 +18,8 @@ export class MusicBrainzRequestError extends Error {
         this.name = "MusicBrainzRequestError";
     }
 }
+
+// Shared HTTP client
 
 export async function musicbrainzGet<T>(
     path: string,
@@ -49,4 +55,80 @@ export async function musicbrainzGet<T>(
 
         throw new MusicBrainzRequestError(null);
     }
+}
+
+// Shared helpers
+
+function getPaginationParams(
+    page: number,
+    limit: number
+): Record<string, string> {
+    return {
+        limit: String(limit),
+        offset: String((page - 1) * limit),
+    };
+}
+
+function escapeSearchQuery(query: string): string {
+    return query.trim().replace(
+        /[+\-&|!(){}\[\]^"~*?:\\/]/g,
+        "\\$&"
+    );
+}
+
+// Artists
+
+export function searchMusicBrainzArtists(
+    query: string,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE
+): Promise<MusicBrainzArtistSearchResponse> {
+    return musicbrainzGet<MusicBrainzArtistSearchResponse>(
+        "/artist",
+        {
+            query: escapeSearchQuery(query),
+            ...getPaginationParams(page, limit),
+        }
+    );
+}
+
+export function getMusicBrainzArtistDetails(
+    artistId: string
+): Promise<MusicBrainzArtist> {
+    return musicbrainzGet<MusicBrainzArtist>(
+        `/artist/${encodeURIComponent(artistId)}`,
+        {
+            inc: "genres",
+        }
+    );
+}
+
+export function getMusicBrainzArtistAlbums(
+    artistId: string,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE
+): Promise<MusicBrainzAlbumBrowseResponse> {
+    return musicbrainzGet<MusicBrainzAlbumBrowseResponse>(
+        "/release-group",
+        {
+            artist: artistId,
+            type: "album|single|ep",
+            inc: "artist-credits+genres",
+            ...getPaginationParams(page, limit),
+        }
+    );
+}
+
+export function getMusicBrainzArtistTracks(
+    artistId: string,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE
+): Promise<MusicBrainzTrackSearchResponse> {
+    return musicbrainzGet<MusicBrainzTrackSearchResponse>(
+        "/recording",
+        {
+            query: `arid:${escapeSearchQuery(artistId)} AND status:official`,
+            ...getPaginationParams(page, limit),
+        }
+    );
 }
