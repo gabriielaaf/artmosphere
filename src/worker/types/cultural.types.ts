@@ -58,3 +58,36 @@ export interface StoredMovieContribution {
     contributor: StoredContributor;
     role: string;
 }
+
+export interface TVShow extends CulturalItem {
+    type: "tv_show";
+    runtime: number | null;
+    seasons: number | null;
+    episodes: number | null;
+    status: string | null;
+    backdrop_url: string | null;
+}
+
+export interface TVShowSearchResult extends Omit<TVShow, "runtime" | "seasons" | "episodes" | "status"> {
+    external_reference: ExternalReference;
+}
+
+export interface TVShowDetails extends TVShow {
+    external_reference: ExternalReference;
+}
+
+export interface TVShowContribution {
+    contributor: Contributor;
+    role: "actor" | "creator";
+    character: string | null;
+}
+
+export interface StoredTVShow extends TVShow {
+    id: number;
+    external_references: ExternalReference[];
+}
+
+export interface StoredTVShowContribution {
+    contributor: StoredContributor;
+    role: string;
+}
