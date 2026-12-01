@@ -14,6 +14,7 @@ import Connections from "./pages/Connections";
 import Movies from "./pages/Movies";
 import MovieDetails from "./pages/MovieDetails";
 import Series from "./pages/Series";
+import SeriesDetails from "./pages/SeriesDetails";
 
 function App() {
     return (
@@ -30,6 +31,7 @@ function App() {
                 <Route path="/discover/movies" element={<Movies />} />
                 <Route path="/movies/:id" element={<MovieDetails />} />
                 <Route path="/discover/series" element={<Series />} />
+                <Route path="/series/:id" element={<SeriesDetails />} />
             </Routes>
         </BrowserRouter>
     );
