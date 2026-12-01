@@ -11,6 +11,7 @@ import ProfilePage from "./pages/Profile";
 import DiscoverPeople from "./pages/DiscoverPeople";
 import FollowRequests from "./pages/FollowRequests";
 import Connections from "./pages/Connections";
+import Movies from "./pages/Movies";
 
 function App() {
     return (
@@ -24,6 +25,7 @@ function App() {
                 <Route path="/discover/people" element={<DiscoverPeople />} />
                 <Route path="/requests" element={<FollowRequests />} />
                 <Route path="/profile/:username/connections/:type" element={<Connections />} />
+                <Route path="/discover/movies" element={<Movies />} />
             </Routes>
         </BrowserRouter>
     );
