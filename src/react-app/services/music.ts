@@ -19,6 +19,7 @@ export interface ArtistSummary extends MusicContributor {
     country: string | null;
     disambiguation: string | null;
     genres: string[];
+    image_credit?: ArtistImageCredit | null;
 }
 
 export interface MusicItemSummary {
@@ -129,4 +130,12 @@ export function formatTrackDuration(
     const seconds = totalSeconds % 60;
 
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+export interface ArtistImageCredit {
+    url: string;
+    credit: string;
+    license: string;
+    license_url: string;
+    source_url: string;
 }

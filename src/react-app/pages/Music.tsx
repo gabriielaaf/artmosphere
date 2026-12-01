@@ -41,6 +41,8 @@ function MusicCard({ item }: { item: MusicSearchItem }) {
 
     return (
         <article className="min-w-0">
+            {/* Image */}
+
             <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
                 <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
                     {isArtist ? "No artist image" : "No cover available"}
@@ -52,13 +54,17 @@ function MusicCard({ item }: { item: MusicSearchItem }) {
                         src={item.image_url}
                         alt={title}
                         loading="lazy"
-                        className="absolute inset-0 h-full w-full object-cover"
+                        className={`absolute inset-0 h-full w-full ${
+                            isArtist ? "object-contain" : "object-cover"
+                        }`}
                         onError={event => {
                             event.currentTarget.style.display = "none";
                         }}
                     />
                 )}
             </div>
+
+            {/* Information */}
 
             <div className="mt-3">
                 <h3 className="truncate font-semibold text-white">
@@ -82,6 +88,33 @@ function MusicCard({ item }: { item: MusicSearchItem }) {
                 {!isArtist && item.type === "track" && item.version && (
                     <p className="mt-1 text-xs text-neutral-500">
                         {item.version}
+                    </p>
+                )}
+
+                {/* Artist image attribution */}
+
+                {isArtist && item.image_credit && (
+                    <p className="mt-2 text-[10px] text-neutral-500">
+                        Photo:{" "}
+                        <a
+                            href={item.image_credit.source_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-neutral-300 hover:underline"
+                        >
+                            {item.image_credit.credit}
+                        </a>
+
+                        {" · "}
+
+                        <a
+                            href={item.image_credit.license_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="hover:text-neutral-300 hover:underline"
+                        >
+                            {item.image_credit.license}
+                        </a>
                     </p>
                 )}
             </div>
@@ -111,6 +144,8 @@ export default function Music() {
 
     const results = currentResult?.data;
     const loading = canSearch && !currentResult;
+
+    // Live search
 
     useEffect(() => {
         if (!canSearch) return;
@@ -152,10 +187,15 @@ export default function Music() {
         };
     }, [category, searchQuery, page, canSearch, requestKey]);
 
+    // Event handlers
+
     function handleQueryChange(value: string) {
         setQuery(value);
-        setPage(1);
-        setResult(null);
+
+        if (value.trim() !== searchQuery) {
+            setPage(1);
+            setResult(null);
+        }
     }
 
     function handleCategoryChange(value: MusicCategory) {
@@ -186,6 +226,9 @@ export default function Music() {
 
     return (
         <main className="min-h-screen bg-neutral-950 text-white">
+
+            {/* Header */}
+
             <header className="border-b border-neutral-800">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
                     <Link to="/" className="text-xl font-bold">
@@ -202,6 +245,9 @@ export default function Music() {
             </header>
 
             <div className="mx-auto max-w-7xl px-6 py-10">
+
+                {/* Page introduction */}
+
                 <p className="text-sm font-semibold uppercase tracking-widest text-orange-500">
                     Discover
                 </p>
@@ -259,11 +305,16 @@ export default function Music() {
                 {/* Results */}
 
                 <section className="mt-10">
+
+                    {/* Initial state */}
+
                     {!canSearch && (
                         <div className="rounded-lg border border-neutral-800 py-16 text-center text-neutral-500">
                             Enter at least two characters to discover {category}.
                         </div>
                     )}
+
+                    {/* Loading state */}
 
                     {loading && (
                         <p role="status" className="text-neutral-400">
@@ -271,8 +322,13 @@ export default function Music() {
                         </p>
                     )}
 
+                    {/* Error state */}
+
                     {canSearch && currentResult?.error && (
-                        <div role="alert" className="rounded-lg border border-neutral-800 bg-neutral-900 p-6">
+                        <div
+                            role="alert"
+                            className="rounded-lg border border-neutral-800 bg-neutral-900 p-6"
+                        >
                             <p className="text-red-400">
                                 {currentResult.error}
                             </p>
@@ -286,6 +342,8 @@ export default function Music() {
                             </button>
                         </div>
                     )}
+
+                    {/* Search results */}
 
                     {canSearch && results && (
                         <>
@@ -313,6 +371,8 @@ export default function Music() {
                                     ))}
                                 </div>
                             )}
+
+                            {/* Pagination */}
 
                             {results.total_pages > 1 && (
                                 <div className="mt-10 flex items-center justify-center gap-5">
