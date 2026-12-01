@@ -88,6 +88,7 @@ export class MusicBrainzLimiter extends DurableObject<Env> {
         }
 
         if (this.pendingRequests >= MAX_PENDING_REQUESTS) {
+            console.warn("MusicBrainz limiter: too many pending requests");
             return this.unavailable();
         }
 
@@ -97,6 +98,7 @@ export class MusicBrainzLimiter extends DurableObject<Env> {
             const allowed = await this.waitForSlot();
 
             if (!allowed) {
+                console.warn("MusicBrainz limiter: waiting time exceeded");
                 return this.unavailable();
             }
 
