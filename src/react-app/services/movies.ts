@@ -16,10 +16,26 @@ export interface MovieListResponse {
     results: MovieSummary[];
 }
 
-async function fetchMovies(
+export interface MovieGenre {
+    id: number;
+    name: string;
+}
+
+export type MovieSortBy =
+    | "popularity.desc"
+    | "vote_average.desc"
+    | "primary_release_date.desc";
+
+export interface MovieFilters {
+    genreId?: number;
+    year?: number;
+    sortBy?: MovieSortBy;
+}
+
+async function fetchMovieData<T>(
     path: string,
     signal?: AbortSignal
-): Promise<MovieListResponse> {
+): Promise<T> {
     const response = await fetch(`/api/movies${path}`, {
         credentials: "same-origin",
         signal,
@@ -30,20 +46,70 @@ async function fetchMovies(
     }
 
     if (!response.ok) {
-        throw new Error("Failed to load movies.");
+        throw new Error("Failed to load movie data.");
     }
 
     return response.json();
 }
 
 export function getTrendingMovies(signal?: AbortSignal) {
-    return fetchMovies("/trending", signal);
+    return fetchMovieData<MovieListResponse>("/trending", signal);
 }
 
 export function getPopularMovies(signal?: AbortSignal) {
-    return fetchMovies("/popular", signal);
+    return fetchMovieData<MovieListResponse>("/popular", signal);
 }
 
 export function getTopRatedMovies(signal?: AbortSignal) {
-    return fetchMovies("/top-rated", signal);
+    return fetchMovieData<MovieListResponse>("/top-rated", signal);
+}
+
+export function searchMovies(
+    query: string,
+    page = 1,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        query,
+        page: String(page),
+    });
+
+    return fetchMovieData<MovieListResponse>(
+        `/search?${params}`,
+        signal
+    );
+}
+
+export function discoverMovies(
+    filters: MovieFilters,
+    page = 1,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        page: String(page),
+        sortBy: filters.sortBy ?? "popularity.desc",
+    });
+
+    if (filters.genreId !== undefined) {
+        params.set("genreId", String(filters.genreId));
+    }
+
+    if (filters.year !== undefined) {
+        params.set("year", String(filters.year));
+    }
+
+    return fetchMovieData<MovieListResponse>(
+        `/discover?${params}`,
+        signal
+    );
+}
+
+export async function getMovieGenres(
+    signal?: AbortSignal
+): Promise<MovieGenre[]> {
+    const response = await fetchMovieData<{
+        genres: MovieGenre[];
+    }>("/genres", signal);
+
+    return response.genres;
 }
