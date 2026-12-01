@@ -6,6 +6,7 @@ import profile from "./routes/profile.routes";
 import auth from "./routes/auth.routes";
 import users from "./routes/user.routes";
 import movies from "./routes/movie.routes";
+import series from "./routes/series.routes";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -27,6 +28,7 @@ app.route("/api/auth", auth);
 app.route("/api/profile", profile);
 app.route("/api/users", users);
 app.route("/api/movies", movies);
+app.route("/api/series", series);
 
 export default {
     fetch: app.fetch,
