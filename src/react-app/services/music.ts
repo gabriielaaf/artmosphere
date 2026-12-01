@@ -127,3 +127,32 @@ export function formatTrackDuration(
 
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
+
+// Artist details
+
+export function getArtistDetails(
+    id: string,
+    signal?: AbortSignal
+): Promise<ArtistSummary> {
+    return fetchMusicData<ArtistSummary>(
+        `/artists/${encodeURIComponent(id)}`,
+        signal
+    );
+}
+
+// Artist discography
+
+export function getArtistAlbums(
+    id: string,
+    page = 1,
+    signal?: AbortSignal
+): Promise<MusicListResponse<AlbumSummary>> {
+    const params = new URLSearchParams({
+        page: String(page),
+    });
+
+    return fetchMusicData<MusicListResponse<AlbumSummary>>(
+        `/artists/${encodeURIComponent(id)}/albums?${params}`,
+        signal
+    );
+}
