@@ -1,4 +1,4 @@
-import type { MusicBrainzArtist, MusicBrainzArtistSearchResponse, MusicBrainzAlbumBrowseResponse, MusicBrainzTrackSearchResponse, MusicBrainzAlbumSearchResponse, MusicBrainzReleaseGroup, MusicBrainzReleaseDetails } from "../types/musicbrainz.types";
+import type { MusicBrainzArtist, MusicBrainzArtistSearchResponse, MusicBrainzAlbumBrowseResponse, MusicBrainzTrackSearchResponse, MusicBrainzAlbumSearchResponse, MusicBrainzReleaseGroup, MusicBrainzReleaseDetails, MusicBrainzRecording } from "../types/musicbrainz.types";
 
 const MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2";
 
@@ -168,6 +168,47 @@ export function getMusicBrainzReleaseDetails(
         `/release/${encodeURIComponent(releaseId)}`,
         {
             inc: "recordings+artist-credits",
+        }
+    );
+}
+
+// Tracks
+
+export function searchMusicBrainzTracks(
+    query: string,
+    page = 1,
+    limit = DEFAULT_PAGE_SIZE,
+    artist?: string
+): Promise<MusicBrainzTrackSearchResponse> {
+    const conditions = [
+        `recording:"${escapeSearchQuery(query)}"`,
+        "status:official",
+        "video:false",
+    ];
+
+    if (artist?.trim()) {
+        conditions.push(
+            `artist:"${escapeSearchQuery(artist)}"`
+        );
+    }
+
+    return musicbrainzGet<MusicBrainzTrackSearchResponse>(
+        "/recording",
+        {
+            query: conditions.join(" AND "),
+            ...getPaginationParams(page, limit),
+        }
+    );
+}
+
+export function getMusicBrainzTrackDetails(
+    trackId: string
+): Promise<MusicBrainzRecording> {
+    return musicbrainzGet<MusicBrainzRecording>(
+        `/recording/${encodeURIComponent(trackId)}`,
+        {
+            inc: "artist-credits+genres+releases+release-groups",
+            status: "official",
         }
     );
 }
