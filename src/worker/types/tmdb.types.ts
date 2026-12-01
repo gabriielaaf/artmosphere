@@ -24,12 +24,14 @@ export interface TMDBMovieSummary {
     genre_ids: number[];
 }
 
-export interface TMDBMovieSearchResponse {
+export interface TMDBMovieListResponse {
     page: number;
     results: TMDBMovieSummary[];
     total_pages: number;
     total_results: number;
 }
+
+export type TMDBMovieSearchResponse = TMDBMovieListResponse;
 
 export interface TMDBGenreResponse {
     genres: TMDBGenre[];
@@ -55,4 +57,12 @@ export interface TMDBMovieCredits {
     id: number;
     cast: TMDBCastMember[];
     crew: TMDBCrewMember[];
+}
+
+export type TMDBTrendingTimeWindow = "day" | "week";
+
+export interface TMDBMovieDiscoverFilters {
+    genreId?: number;
+    year?: number;
+    sortBy?: "popularity.desc" | "vote_average.desc" | "primary_release_date.desc";
 }
