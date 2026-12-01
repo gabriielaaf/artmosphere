@@ -58,6 +58,7 @@ export interface MusicBrainzReleaseGroup extends MusicBrainzReleaseGroupReferenc
     disambiguation?: string;
     "artist-credit"?: MusicBrainzArtistCredit[];
     genres?: MusicBrainzGenre[];
+    releases?: MusicBrainzReleaseSummary[];
     score?: number;
 }
 
@@ -95,4 +96,36 @@ export interface MusicBrainzAlbumBrowseResponse {
     "release-group-count": number;
     "release-group-offset": number;
     "release-groups": MusicBrainzReleaseGroup[];
+}
+
+// Releases and tracklists
+
+export interface MusicBrainzReleaseSummary {
+    id: string;
+    title: string;
+    date?: string | null;
+    status?: string | null;
+    country?: string | null;
+    disambiguation?: string;
+}
+
+export interface MusicBrainzReleaseTrack {
+    id: string;
+    number: string;
+    position: number;
+    title?: string;
+    length?: number | null;
+    "artist-credit"?: MusicBrainzArtistCredit[];
+    recording: MusicBrainzRecording;
+}
+
+export interface MusicBrainzMedium {
+    position: number;
+    format?: string | null;
+    "track-count": number;
+    tracks?: MusicBrainzReleaseTrack[];
+}
+
+export interface MusicBrainzReleaseDetails extends MusicBrainzReleaseSummary {
+    media?: MusicBrainzMedium[];
 }

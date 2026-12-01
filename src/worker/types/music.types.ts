@@ -62,3 +62,19 @@ export interface StoredTrack extends Track {
     id: number;
     external_references: ExternalReference[];
 }
+
+export interface AlbumTrack {
+    release_track_id: string;
+    external_reference: ExternalReference;
+    title: string;
+    duration: number | null;
+    disc_number: number;
+    position: number;
+    number: string;
+    artists: MusicContribution[];
+}
+
+export interface AlbumTracklist {
+    release_id: string;
+    tracks: AlbumTrack[];
+}

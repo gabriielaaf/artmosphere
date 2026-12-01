@@ -1,6 +1,6 @@
 import type { Contributor, ExternalReference } from "../types/cultural.types";
-import type { Artist, MusicContribution, AlbumDetails, AlbumType, TrackDetails, TrackAlbumReference } from "../types/music.types";
-import type { MusicBrainzArtistReference, MusicBrainzArtistCredit, MusicBrainzGenre, MusicBrainzArtist, MusicBrainzReleaseGroup, MusicBrainzRecording, MusicBrainzRecordingRelease } from "../types/musicbrainz.types";
+import type { Artist, MusicContribution, AlbumDetails, AlbumType, TrackDetails, TrackAlbumReference, AlbumTracklist } from "../types/music.types";
+import type { MusicBrainzArtistReference, MusicBrainzArtistCredit, MusicBrainzGenre, MusicBrainzArtist, MusicBrainzReleaseGroup, MusicBrainzRecording, MusicBrainzRecordingRelease, MusicBrainzReleaseSummary, MusicBrainzReleaseDetails } from "../types/musicbrainz.types";
 import { getAlbumCoverUrl, getReleaseCoverUrl } from "../clients/cover-art-archive.client";
 
 // Shared helpers
@@ -215,5 +215,62 @@ export function mapMusicBrainzTrack(track: MusicBrainzRecording): TrackDetails {
         external_reference: mapMusicBrainzReference(track.id, "recording"),
         artists: mapMusicBrainzArtistCredits(track["artist-credit"]),
         albums: mapAssociatedAlbums(track.releases),
+    };
+}
+
+export function selectMusicBrainzAlbumRelease(
+    album: MusicBrainzReleaseGroup
+): MusicBrainzReleaseSummary | null {
+    const releases = album.releases ?? [];
+
+    const officialReleases = releases.filter(
+        (release) => release.status?.toLowerCase() === "official"
+    );
+
+    if (officialReleases.length === 0) {
+        return null;
+    }
+
+    return officialReleases.sort((a, b) => {
+        const dateA = mapMusicBrainzDate(a.date) ?? "9999";
+        const dateB = mapMusicBrainzDate(b.date) ?? "9999";
+
+        return dateA.localeCompare(dateB) || a.id.localeCompare(b.id);
+    })[0];
+}
+
+export function mapMusicBrainzAlbumTracklist(
+    release: MusicBrainzReleaseDetails
+): AlbumTracklist {
+    const media = [...(release.media ?? [])].sort(
+        (a, b) => a.position - b.position
+    );
+
+    const tracks = media.flatMap((medium) => {
+        const mediumTracks = [...(medium.tracks ?? [])].sort(
+            (a, b) => a.position - b.position
+        );
+
+        return mediumTracks.map((track) => ({
+            release_track_id: track.id,
+            external_reference: mapMusicBrainzReference(
+                track.recording.id,
+                "recording"
+            ),
+            title: track.title || track.recording.title,
+            duration: mapDuration(track.length)
+                ?? mapDuration(track.recording.length),
+            disc_number: medium.position,
+            position: track.position,
+            number: track.number,
+            artists: mapMusicBrainzArtistCredits(
+                track["artist-credit"] ?? track.recording["artist-credit"]
+            ),
+        }));
+    });
+
+    return {
+        release_id: release.id,
+        tracks,
     };
 }
