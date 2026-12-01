@@ -30,7 +30,8 @@
 	],
 	"secrets": {
 		"required": [
-			"TURNSTILE_SECRET_KEY"
+			"TURNSTILE_SECRET_KEY",
+			"TMDB_ACCESS_TOKEN"
 		]
 	},
 	"ratelimits": [
