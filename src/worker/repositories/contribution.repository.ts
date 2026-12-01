@@ -1,4 +1,4 @@
-import type { ContributionInput } from "../types/cultural.types";
+import type { ContributionInput, StoredContributor, StoredMovieContribution } from "../types/cultural.types";
 
 export async function saveContributions(
     database: D1Database,
@@ -27,4 +27,31 @@ export async function saveContributions(
     );
 
     await database.batch(statements);
+}
+
+export async function getMovieContributions(
+    database: D1Database,
+    movieId: number
+): Promise<StoredMovieContribution[]> {
+    const result = await database.prepare(`
+        SELECT
+            c.id,
+            c.name,
+            c.description,
+            c.image_url,
+            c.type,
+            co.role
+        FROM contributions co
+        JOIN contributors c
+            ON c.id = co.contributor_id
+        JOIN movies m
+            ON m.id = co.cultural_item_id
+        WHERE co.cultural_item_id = ?
+        ORDER BY c.name COLLATE NOCASE, co.role
+    `).bind(movieId).all<StoredContributor & { role: string }>();
+
+    return result.results.map(({ role, ...contributor }) => ({
+        contributor,
+        role,
+    }));
 }

@@ -1,4 +1,4 @@
-import type { MovieDetails } from "../types/cultural.types";
+import type { MovieDetails, Movie, StoredMovie, ExternalReference } from "../types/cultural.types";
 
 const MOVIE_ID_QUERY = `
     SELECT cultural_item_id
@@ -117,4 +117,90 @@ export async function saveMovie(
     }
 
     return result.cultural_item_id;
+}
+
+export async function findMovieIdByExternalReference(
+    database: D1Database,
+    reference: ExternalReference
+): Promise<number | null> {
+    const result = await database.prepare(`
+        SELECT e.cultural_item_id
+        FROM external_references e
+        JOIN movies m ON m.id = e.cultural_item_id
+        WHERE e.source = ?
+            AND e.external_type = ?
+            AND e.external_id = ?
+    `).bind(
+        reference.source,
+        reference.external_type,
+        reference.external_id
+    ).first<{ cultural_item_id: number }>();
+
+    return result?.cultural_item_id ?? null;
+}
+
+export async function getMovieById(
+    database: D1Database,
+    movieId: number
+): Promise<StoredMovie | null> {
+    const movie = await database.prepare(`
+        SELECT
+            c.id,
+            c.type,
+            c.title,
+            c.description,
+            c.image_url,
+            c.release_date,
+            m.runtime,
+            m.backdrop_url
+        FROM cultural_items c
+        JOIN movies m ON m.id = c.id
+        WHERE c.id = ?
+            AND c.type = 'movie'
+    `).bind(movieId).first<Omit<Movie, "genres"> & { id: number }>();
+
+    if (!movie) {
+        return null;
+    }
+
+    const [genres, references] = await Promise.all([
+        database.prepare(`
+            SELECT genre
+            FROM cultural_item_genres
+            WHERE cultural_item_id = ?
+            ORDER BY genre COLLATE NOCASE
+        `).bind(movieId).all<{ genre: string }>(),
+
+        database.prepare(`
+            SELECT
+                external_id,
+                external_type,
+                source
+            FROM external_references
+            WHERE cultural_item_id = ?
+            ORDER BY source, external_type, external_id
+        `).bind(movieId).all<ExternalReference>(),
+    ]);
+
+    return {
+        ...movie,
+        genres: genres.results.map((item) => item.genre),
+        external_references: references.results,
+    };
+}
+
+export async function getMovieByExternalReference(
+    database: D1Database,
+    reference: ExternalReference
+): Promise<StoredMovie | null> {
+    const movieId = await findMovieIdByExternalReference(
+        database,
+        reference
+    );
+
+    if (movieId === null) {
+        return null;
+    }
+
+    return getMovieById(database, movieId);
 }

@@ -44,3 +44,17 @@ export interface ContributionInput {
     contributor_id: number;
     role: string;
 }
+
+export interface StoredMovie extends Movie {
+    id: number;
+    external_references: ExternalReference[];
+}
+
+export interface StoredContributor extends Omit<Contributor, "external_reference"> {
+    id: number;
+}
+
+export interface StoredMovieContribution {
+    contributor: StoredContributor;
+    role: string;
+}
