@@ -1,10 +1,8 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-import { searchMusicBrainzArtists, getMusicBrainzArtistDetails, getMusicBrainzArtistAlbums, getMusicBrainzArtistTracks, searchMusicBrainzAlbums, getMusicBrainzAlbumDetails, getMusicBrainzReleaseDetails, searchMusicBrainzTracks, getMusicBrainzTrackDetails, MusicBrainzRequestError } from "../clients/musicbrainz.client";
-import { getArtistImages } from "../clients/wikidata.client";
-import { mapMusicBrainzArtist, mapMusicBrainzAlbum, mapMusicBrainzTrack, selectMusicBrainzAlbumRelease, mapMusicBrainzAlbumTracklist } from "../mappers/musicbrainz.mapper";
-import { musicIdSchema, musicPaginationSchema, musicSearchSchema, trackSearchSchema } from "../schemas/music.schemas";
-import type { Artist, AlbumDetails, TrackDetails, MusicContribution, AlbumTracklist } from "../types/music.types";
+import { searchSpotify, getSpotifyArtistDetails, getSpotifyArtistAlbums, getSpotifyAlbumDetails, getSpotifyAlbumTracks, getSpotifyTrackDetails, SpotifyRequestError } from "../clients/spotify.client";
+import { mapSpotifyArtist, mapSpotifyAlbum, mapSpotifyTrack, mapSpotifyTrackReference, mapSpotifyPage } from "../mappers/spotify.mapper";
+import { musicIdSchema, musicCategorySchema, musicPaginationSchema, musicSearchSchema } from "../schemas/music.schemas";
 
 const music = new Hono<{
     Bindings: Env;
@@ -17,132 +15,74 @@ const music = new Hono<{
     };
 }>();
 
-const PAGE_SIZE = 20;
-const MAX_PAGE = 500;
-
 music.use("*", requireAuth);
 
-// Response helpers
+// Search
 
-function toPublicEntity<T extends {
-    external_reference: {
-        external_id: string;
-    };
-}>(entity: T) {
-    const { external_reference, ...data } = entity;
-
-    return {
-        ...data,
-        id: external_reference.external_id,
-    };
-}
-
-function toContributionResponse(contribution: MusicContribution) {
-    return {
-        ...contribution,
-        contributor: toPublicEntity(contribution.contributor),
-    };
-}
-
-function toAlbumResponse(album: AlbumDetails) {
-    return {
-        ...toPublicEntity(album),
-        artists: album.artists.map(toContributionResponse),
-    };
-}
-
-function toTrackResponse(track: TrackDetails) {
-    return {
-        ...toPublicEntity(track),
-        artists: track.artists.map(toContributionResponse),
-        albums: track.albums.map(toPublicEntity),
-    };
-}
-
-function toTracklistResponse(tracklist: AlbumTracklist) {
-    return tracklist.tracks.map(track => {
-        const { release_track_id, ...data } = track;
-
-        return {
-            ...toPublicEntity(data),
-            entry_id: release_track_id,
-            artists: track.artists.map(toContributionResponse),
-        };
-    });
-}
-
-function buildListResponse<T>(
-    results: T[],
-    count: number,
-    page: number
-) {
-    return {
-        page,
-        total_pages: Math.min(
-            Math.ceil(count / PAGE_SIZE),
-            MAX_PAGE
-        ),
-        total_results: count,
-        results,
-    };
-}
-
-// Artist image enrichment
-
-async function enrichArtists(
-    env: Env,
-    artists: Artist[]
-) {
-    const results = artists.map(toPublicEntity);
-
-    const images = await getArtistImages(
-        env,
-        results.map(artist => artist.id)
+music.get("/:category/search", async c => {
+    const categoryValidation = musicCategorySchema.safeParse(
+        c.req.param("category")
     );
 
-    return results.map(artist => {
-        const image = images.get(artist.id);
-
-        return {
-            ...artist,
-            image_url: image?.url ?? artist.image_url,
-            image_credit: image ?? null,
-        };
-    });
-}
-
-// Artists
-
-music.get("/artists/search", async c => {
-    const validation = musicSearchSchema.safeParse(
+    const queryValidation = musicSearchSchema.safeParse(
         c.req.query()
     );
 
-    if (!validation.success) {
+    if (!categoryValidation.success || !queryValidation.success) {
         return c.json({
             error: "Invalid search parameters.",
         }, 400);
     }
 
-    const { query, page } = validation.data;
+    const category = categoryValidation.data;
+    const { query, page } = queryValidation.data;
 
-    const response = await searchMusicBrainzArtists(
-        c.env,
-        query,
-        page,
-        PAGE_SIZE
-    );
+    switch (category) {
+        case "artists": {
+            const response = await searchSpotify(
+                c.env, query, "artist", page
+            );
 
-    const artists = response.artists.map(
-        mapMusicBrainzArtist
-    );
+            if (!response.artists) {
+                throw new SpotifyRequestError(null);
+            }
 
-    const results = await enrichArtists(c.env, artists);
+            return c.json(
+                mapSpotifyPage(response.artists, mapSpotifyArtist)
+            );
+        }
 
-    return c.json(
-        buildListResponse(results, response.count, page)
-    );
+        case "albums": {
+            const response = await searchSpotify(
+                c.env, query, "album", page
+            );
+
+            if (!response.albums) {
+                throw new SpotifyRequestError(null);
+            }
+
+            return c.json(
+                mapSpotifyPage(response.albums, mapSpotifyAlbum)
+            );
+        }
+
+        case "tracks": {
+            const response = await searchSpotify(
+                c.env, query, "track", page
+            );
+
+            if (!response.tracks) {
+                throw new SpotifyRequestError(null);
+            }
+
+            return c.json(
+                mapSpotifyPage(response.tracks, mapSpotifyTrack)
+            );
+        }
+    }
 });
+
+// Artist details
 
 music.get("/artists/:id", async c => {
     const validation = musicIdSchema.safeParse(
@@ -155,17 +95,15 @@ music.get("/artists/:id", async c => {
         }, 400);
     }
 
-    const response = await getMusicBrainzArtistDetails(
+    const artist = await getSpotifyArtistDetails(
         c.env,
         validation.data
     );
 
-    const artist = mapMusicBrainzArtist(response);
-
-    const [result] = await enrichArtists(c.env, [artist]);
-
-    return c.json(result);
+    return c.json(mapSpotifyArtist(artist));
 });
+
+// Artist albums
 
 music.get("/artists/:id/albums", async c => {
     const idValidation = musicIdSchema.safeParse(
@@ -182,29 +120,41 @@ music.get("/artists/:id/albums", async c => {
         }, 400);
     }
 
-    const { page } = queryValidation.data;
-
-    const response = await getMusicBrainzArtistAlbums(
+    const albums = await getSpotifyArtistAlbums(
         c.env,
         idValidation.data,
-        page,
-        PAGE_SIZE
+        queryValidation.data.page
     );
 
-    const results = response["release-groups"]
-        .map(mapMusicBrainzAlbum)
-        .map(toAlbumResponse);
-
     return c.json(
-        buildListResponse(
-            results,
-            response["release-group-count"],
-            page
-        )
+        mapSpotifyPage(albums, mapSpotifyAlbum)
     );
 });
 
-music.get("/artists/:id/tracks", async c => {
+// Album details
+
+music.get("/albums/:id", async c => {
+    const validation = musicIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid album identifier.",
+        }, 400);
+    }
+
+    const album = await getSpotifyAlbumDetails(
+        c.env,
+        validation.data
+    );
+
+    return c.json(mapSpotifyAlbum(album));
+});
+
+// Album tracks
+
+music.get("/albums/:id/tracks", async c => {
     const idValidation = musicIdSchema.safeParse(
         c.req.param("id")
     );
@@ -219,147 +169,19 @@ music.get("/artists/:id/tracks", async c => {
         }, 400);
     }
 
-    const { page } = queryValidation.data;
-
-    const response = await getMusicBrainzArtistTracks(
+    const tracks = await getSpotifyAlbumTracks(
         c.env,
         idValidation.data,
-        page,
-        PAGE_SIZE
-    );
-
-    const results = response.recordings
-        .map(mapMusicBrainzTrack)
-        .map(toTrackResponse);
-
-    return c.json(
-        buildListResponse(results, response.count, page)
-    );
-});
-
-// Albums
-
-music.get("/albums/search", async c => {
-    const validation = musicSearchSchema.safeParse(
-        c.req.query()
-    );
-
-    if (!validation.success) {
-        return c.json({
-            error: "Invalid search parameters.",
-        }, 400);
-    }
-
-    const { query, page } = validation.data;
-
-    const response = await searchMusicBrainzAlbums(
-        c.env,
-        query,
-        page,
-        PAGE_SIZE
-    );
-
-    const results = response["release-groups"]
-        .map(mapMusicBrainzAlbum)
-        .map(toAlbumResponse);
-
-    return c.json(
-        buildListResponse(results, response.count, page)
-    );
-});
-
-music.get("/albums/:id", async c => {
-    const validation = musicIdSchema.safeParse(
-        c.req.param("id")
-    );
-
-    if (!validation.success) {
-        return c.json({
-            error: "Invalid album identifier.",
-        }, 400);
-    }
-
-    const response = await getMusicBrainzAlbumDetails(
-        c.env,
-        validation.data
-    );
-
-    const album = mapMusicBrainzAlbum(response);
-
-    return c.json(toAlbumResponse(album));
-});
-
-music.get("/albums/:id/tracks", async c => {
-    const validation = musicIdSchema.safeParse(
-        c.req.param("id")
-    );
-
-    if (!validation.success) {
-        return c.json({
-            error: "Invalid album identifier.",
-        }, 400);
-    }
-
-    const album = await getMusicBrainzAlbumDetails(
-        c.env,
-        validation.data
-    );
-
-    const release = selectMusicBrainzAlbumRelease(album);
-
-    if (!release) {
-        return c.json({
-            id: album.id,
-            tracks: [],
-        });
-    }
-
-    const releaseDetails = await getMusicBrainzReleaseDetails(
-        c.env,
-        release.id
-    );
-
-    const tracklist = mapMusicBrainzAlbumTracklist(
-        releaseDetails
+        queryValidation.data.page
     );
 
     return c.json({
-        id: album.id,
-        tracks: toTracklistResponse(tracklist),
+        id: idValidation.data,
+        ...mapSpotifyPage(tracks, mapSpotifyTrackReference),
     });
 });
 
-// Tracks
-
-music.get("/tracks/search", async c => {
-    const validation = trackSearchSchema.safeParse(
-        c.req.query()
-    );
-
-    if (!validation.success) {
-        return c.json({
-            error: "Invalid search parameters.",
-        }, 400);
-    }
-
-    const { query, page, artist } = validation.data;
-
-    const response = await searchMusicBrainzTracks(
-        c.env,
-        query,
-        page,
-        PAGE_SIZE,
-        artist
-    );
-
-    const results = response.recordings
-        .map(mapMusicBrainzTrack)
-        .map(toTrackResponse);
-
-    return c.json(
-        buildListResponse(results, response.count, page)
-    );
-});
+// Track details
 
 music.get("/tracks/:id", async c => {
     const validation = musicIdSchema.safeParse(
@@ -372,14 +194,12 @@ music.get("/tracks/:id", async c => {
         }, 400);
     }
 
-    const response = await getMusicBrainzTrackDetails(
+    const track = await getSpotifyTrackDetails(
         c.env,
         validation.data
     );
 
-    const track = mapMusicBrainzTrack(response);
-
-    return c.json(toTrackResponse(track));
+    return c.json(mapSpotifyTrack(track));
 });
 
 // Error handling
@@ -387,16 +207,25 @@ music.get("/tracks/:id", async c => {
 music.onError((error, c) => {
     console.error("Music API error:", error);
 
-    if (error instanceof MusicBrainzRequestError) {
+    if (error instanceof SpotifyRequestError) {
         if (error.status === 404) {
             return c.json({
                 error: "Resource not found.",
             }, 404);
         }
 
-        if (error.status === 429 || error.status === 503) {
+        if (error.status === 429) {
             return c.json({
-                error: "Music service temporarily unavailable. Please try again later.",
+                error: "Too many requests. Please try again later.",
+            }, 429);
+        }
+
+        if (
+            error.status === 503 ||
+            error.status === null
+        ) {
+            return c.json({
+                error: "Music service temporarily unavailable.",
             }, 503);
         }
 
