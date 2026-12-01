@@ -21,3 +21,7 @@ export interface ExternalReference {
 export interface MovieSearchResult extends Omit<Movie, "runtime"> {
     external_reference: ExternalReference;
 }
+
+export interface MovieDetails extends Movie {
+    external_reference: ExternalReference;
+}

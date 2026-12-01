@@ -1,5 +1,5 @@
 import type { TMDBMovieDetails, TMDBMovieSummary, TMDBGenre } from "../types/tmdb.types";
-import type { Movie, MovieSearchResult } from "../types/cultural.types";
+import type { MovieDetails, MovieSearchResult } from "../types/cultural.types";
 
 const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
 
@@ -11,7 +11,7 @@ function buildImageUrl(path: string | null, size: string): string | null {
     return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
 }
 
-export function mapTMDBMovie(movie: TMDBMovieDetails): Movie {
+export function mapTMDBMovie(movie: TMDBMovieDetails): MovieDetails {
     return {
         type: "movie",
         title: movie.title,
@@ -21,6 +21,11 @@ export function mapTMDBMovie(movie: TMDBMovieDetails): Movie {
         release_date: movie.release_date || null,
         runtime: movie.runtime && movie.runtime > 0 ? movie.runtime : null,
         genres: movie.genres.map((genre) => genre.name),
+        external_reference: {
+            external_id: String(movie.id),
+            external_type: "movie",
+            source: "tmdb",
+        },
     };
 }
 
