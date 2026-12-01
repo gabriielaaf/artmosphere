@@ -1,5 +1,5 @@
-import type { TMDBMovieDetails, TMDBMovieSummary, TMDBGenre } from "../types/tmdb.types";
-import type { MovieDetails, MovieSearchResult } from "../types/cultural.types";
+import type { TMDBMovieDetails, TMDBMovieSummary, TMDBGenre, TMDBPerson, TMDBMovieCredits } from "../types/tmdb.types";
+import type { MovieDetails, MovieSearchResult, Contributor, MovieContribution } from "../types/cultural.types";
 
 const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p";
 
@@ -49,4 +49,56 @@ export function mapTMDBMovieSummary(
             source: "tmdb",
         },
     };
+}
+
+export function mapTMDBPerson(person: TMDBPerson): Contributor {
+    return {
+        name: person.name,
+        description: null,
+        image_url: buildImageUrl(person.profile_path, "w185"),
+        type: "person",
+        external_reference: {
+            external_id: String(person.id),
+            external_type: "person",
+            source: "tmdb",
+        },
+    };
+}
+
+export function mapTMDBMovieCredits(
+    credits: TMDBMovieCredits
+): MovieContribution[] {
+    const contributions: MovieContribution[] = [];
+
+    const cast = [...credits.cast].sort(
+        (a, b) => a.order - b.order
+    );
+
+    for (const actor of cast) {
+        contributions.push({
+            contributor: mapTMDBPerson(actor),
+            role: "actor",
+            character: actor.character || null,
+        });
+    }
+
+    for (const member of credits.crew) {
+        if (member.job === "Director") {
+            contributions.push({
+                contributor: mapTMDBPerson(member),
+                role: "director",
+                character: null,
+            });
+        }
+
+        if (["Writer", "Screenplay", "Story", "Co-Writer"].includes(member.job)) {
+            contributions.push({
+                contributor: mapTMDBPerson(member),
+                role: "writer",
+                character: null,
+            });
+        }
+    }
+
+    return contributions;
 }

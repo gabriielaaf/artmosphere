@@ -34,3 +34,25 @@ export interface TMDBMovieSearchResponse {
 export interface TMDBGenreResponse {
     genres: TMDBGenre[];
 }
+
+export interface TMDBPerson {
+    id: number;
+    name: string;
+    profile_path: string | null;
+}
+
+export interface TMDBCastMember extends TMDBPerson {
+    character: string;
+    order: number;
+}
+
+export interface TMDBCrewMember extends TMDBPerson {
+    department: string;
+    job: string;
+}
+
+export interface TMDBMovieCredits {
+    id: number;
+    cast: TMDBCastMember[];
+    crew: TMDBCrewMember[];
+}

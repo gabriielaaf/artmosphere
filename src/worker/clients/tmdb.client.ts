@@ -1,4 +1,4 @@
-import type { TMDBMovieSearchResponse, TMDBGenreResponse, TMDBMovieDetails } from "../types/tmdb.types";
+import type { TMDBMovieSearchResponse, TMDBGenreResponse, TMDBMovieDetails, TMDBMovieCredits } from "../types/tmdb.types";
 
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 
@@ -54,6 +54,15 @@ export async function getTMDBMovieDetails(
     id: number
 ): Promise<TMDBMovieDetails> {
     return tmdbGet<TMDBMovieDetails>(env, `/movie/${id}`, {
+        language: "en-US",
+    });
+}
+
+export async function getTMDBMovieCredits(
+    env: Env,
+    id: number
+): Promise<TMDBMovieCredits> {
+    return tmdbGet<TMDBMovieCredits>(env, `/movie/${id}/credits`, {
         language: "en-US",
     });
 }

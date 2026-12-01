@@ -25,3 +25,17 @@ export interface MovieSearchResult extends Omit<Movie, "runtime"> {
 export interface MovieDetails extends Movie {
     external_reference: ExternalReference;
 }
+
+export interface Contributor {
+    name: string;
+    description: string | null;
+    image_url: string | null;
+    type: "person" | "group" | "other";
+    external_reference: ExternalReference;
+}
+
+export interface MovieContribution {
+    contributor: Contributor;
+    role: "actor" | "director" | "writer";
+    character: string | null;
+}
