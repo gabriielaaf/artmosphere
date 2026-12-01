@@ -39,3 +39,8 @@ export interface MovieContribution {
     role: "actor" | "director" | "writer";
     character: string | null;
 }
+
+export interface ContributionInput {
+    contributor_id: number;
+    role: string;
+}
