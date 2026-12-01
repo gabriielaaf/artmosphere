@@ -62,6 +62,22 @@
 			"binding": "media",
 			"bucket_name": "artmosphere-media"
 		}
+	],
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "MUSICBRAINZ_LIMITER",
+				"class_name": "MusicBrainzLimiter"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"MusicBrainzLimiter"
+			]
+		}
 	]
 	/**
 	 * Smart Placement

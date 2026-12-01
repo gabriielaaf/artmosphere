@@ -1,10 +1,6 @@
 import type { MusicBrainzArtist, MusicBrainzArtistSearchResponse, MusicBrainzAlbumBrowseResponse, MusicBrainzTrackSearchResponse, MusicBrainzAlbumSearchResponse, MusicBrainzReleaseGroup, MusicBrainzReleaseDetails, MusicBrainzRecording } from "../types/musicbrainz.types";
 
 const MUSICBRAINZ_BASE_URL = "https://musicbrainz.org/ws/2";
-
-const MUSICBRAINZ_USER_AGENT =
-    "Artmosphere/0.1.0 (https://github.com/gabriielaaf/artmosphere)";
-
 const DEFAULT_PAGE_SIZE = 20;
 
 export class MusicBrainzRequestError extends Error {
@@ -22,6 +18,7 @@ export class MusicBrainzRequestError extends Error {
 // Shared HTTP client
 
 export async function musicbrainzGet<T>(
+    env: Env,
     path: string,
     params: Record<string, string> = {}
 ): Promise<T> {
@@ -34,13 +31,14 @@ export async function musicbrainzGet<T>(
     url.searchParams.set("fmt", "json");
 
     try {
-        const response = await fetch(url.toString(), {
+        const id = env.MUSICBRAINZ_LIMITER.idFromName(
+            "musicbrainz-global"
+        );
+
+        const limiter = env.MUSICBRAINZ_LIMITER.get(id);
+
+        const response = await limiter.fetch(url.toString(), {
             method: "GET",
-            headers: {
-                "User-Agent": MUSICBRAINZ_USER_AGENT,
-                Accept: "application/json",
-            },
-            signal: AbortSignal.timeout(10000),
         });
 
         if (!response.ok) {
@@ -79,11 +77,13 @@ function escapeSearchQuery(query: string): string {
 // Artists
 
 export function searchMusicBrainzArtists(
+    env: Env,
     query: string,
     page = 1,
     limit = DEFAULT_PAGE_SIZE
 ): Promise<MusicBrainzArtistSearchResponse> {
     return musicbrainzGet<MusicBrainzArtistSearchResponse>(
+        env,
         "/artist",
         {
             query: escapeSearchQuery(query),
@@ -93,9 +93,11 @@ export function searchMusicBrainzArtists(
 }
 
 export function getMusicBrainzArtistDetails(
+    env: Env,
     artistId: string
 ): Promise<MusicBrainzArtist> {
     return musicbrainzGet<MusicBrainzArtist>(
+        env,
         `/artist/${encodeURIComponent(artistId)}`,
         {
             inc: "genres",
@@ -104,11 +106,13 @@ export function getMusicBrainzArtistDetails(
 }
 
 export function getMusicBrainzArtistAlbums(
+    env: Env,
     artistId: string,
     page = 1,
     limit = DEFAULT_PAGE_SIZE
 ): Promise<MusicBrainzAlbumBrowseResponse> {
     return musicbrainzGet<MusicBrainzAlbumBrowseResponse>(
+        env,
         "/release-group",
         {
             artist: artistId,
@@ -120,11 +124,13 @@ export function getMusicBrainzArtistAlbums(
 }
 
 export function getMusicBrainzArtistTracks(
+    env: Env,
     artistId: string,
     page = 1,
     limit = DEFAULT_PAGE_SIZE
 ): Promise<MusicBrainzTrackSearchResponse> {
     return musicbrainzGet<MusicBrainzTrackSearchResponse>(
+        env,
         "/recording",
         {
             query: `arid:${escapeSearchQuery(artistId)} AND status:official`,
@@ -136,11 +142,13 @@ export function getMusicBrainzArtistTracks(
 // Albums
 
 export function searchMusicBrainzAlbums(
+    env: Env,
     query: string,
     page = 1,
     limit = DEFAULT_PAGE_SIZE
 ): Promise<MusicBrainzAlbumSearchResponse> {
     return musicbrainzGet<MusicBrainzAlbumSearchResponse>(
+        env,
         "/release-group",
         {
             query: `releasegroup:"${escapeSearchQuery(query)}" AND (primarytype:album OR primarytype:single OR primarytype:ep) AND status:official`,
@@ -150,9 +158,11 @@ export function searchMusicBrainzAlbums(
 }
 
 export function getMusicBrainzAlbumDetails(
+    env: Env,
     albumId: string
 ): Promise<MusicBrainzReleaseGroup> {
     return musicbrainzGet<MusicBrainzReleaseGroup>(
+        env,
         `/release-group/${encodeURIComponent(albumId)}`,
         {
             inc: "artist-credits+genres+releases",
@@ -162,9 +172,11 @@ export function getMusicBrainzAlbumDetails(
 }
 
 export function getMusicBrainzReleaseDetails(
+    env: Env,
     releaseId: string
 ): Promise<MusicBrainzReleaseDetails> {
     return musicbrainzGet<MusicBrainzReleaseDetails>(
+        env,
         `/release/${encodeURIComponent(releaseId)}`,
         {
             inc: "recordings+artist-credits",
@@ -175,6 +187,7 @@ export function getMusicBrainzReleaseDetails(
 // Tracks
 
 export function searchMusicBrainzTracks(
+    env: Env,
     query: string,
     page = 1,
     limit = DEFAULT_PAGE_SIZE,
@@ -193,6 +206,7 @@ export function searchMusicBrainzTracks(
     }
 
     return musicbrainzGet<MusicBrainzTrackSearchResponse>(
+        env,
         "/recording",
         {
             query: conditions.join(" AND "),
@@ -202,9 +216,11 @@ export function searchMusicBrainzTracks(
 }
 
 export function getMusicBrainzTrackDetails(
+    env: Env,
     trackId: string
 ): Promise<MusicBrainzRecording> {
     return musicbrainzGet<MusicBrainzRecording>(
+        env,
         `/recording/${encodeURIComponent(trackId)}`,
         {
             inc: "artist-credits+genres+releases+release-groups",

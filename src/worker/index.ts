@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { csrfProtection } from "./middleware/csrf.middleware";
 import { cleanupExpiredSessions } from "./jobs/session-cleanup.job";
+export { MusicBrainzLimiter } from "./durable-objects/musicbrainz-limiter";
 
 import profile from "./routes/profile.routes";
 import auth from "./routes/auth.routes";
