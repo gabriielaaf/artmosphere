@@ -13,6 +13,7 @@ import FollowRequests from "./pages/FollowRequests";
 import Connections from "./pages/Connections";
 import Movies from "./pages/Movies";
 import MovieDetails from "./pages/MovieDetails";
+import Series from "./pages/Series";
 
 function App() {
     return (
@@ -28,6 +29,7 @@ function App() {
                 <Route path="/profile/:username/connections/:type" element={<Connections />} />
                 <Route path="/discover/movies" element={<Movies />} />
                 <Route path="/movies/:id" element={<MovieDetails />} />
+                <Route path="/discover/series" element={<Series />} />
             </Routes>
         </BrowserRouter>
     );
