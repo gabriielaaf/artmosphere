@@ -1,93 +1,205 @@
-# React + Vite + Hono + Cloudflare Workers
+# Cultural Discovery — Movies & Series
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/cloudflare/templates/tree/main/vite-react-template)
+> Branch: `feat/cultural-discovery`
 
-> [!NOTE]
-> This template is no longer maintained. For new projects, use [`react-starter-template`](https://github.com/cloudflare/templates/tree/main/react-starter-template) instead.
+This branch implements the movie and series discovery module of Artmosphere, allowing users to discover, search and explore cultural content through external API integration, normalized data models and relational persistence using Cloudflare services.
 
-This template provides a minimal setup for building a React application with TypeScript and Vite, designed to run on Cloudflare Workers. It features hot module replacement, ESLint integration, and the flexibility of Workers deployments.
+## Implemented Features
 
-![React + TypeScript + Vite + Cloudflare Workers](https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/fc7b4b62-442b-4769-641b-ad4422d74300/public)
+### External API Integration
 
-<!-- dash-content-start -->
+- Integration with The Movie Database (TMDB).
+- Server-side API authentication using protected credentials.
+- Reusable HTTP client with centralized error handling.
+- Separate API clients for movies and series.
+- Data normalization through dedicated mappers.
+- Poster, backdrop and contributor image integration.
 
-🚀 Supercharge your web development with this powerful stack:
+### Movie Discovery
 
-- [**React**](https://react.dev/) - A modern UI library for building interactive interfaces
-- [**Vite**](https://vite.dev/) - Lightning-fast build tooling and development server
-- [**Hono**](https://hono.dev/) - Ultralight, modern backend framework
-- [**Cloudflare Workers**](https://developers.cloudflare.com/workers/) - Edge computing platform for global deployment
+- Weekly trending movies.
+- Popular and top-rated movies.
+- Automatic search by movie title.
+- Filtering by genre and release year.
+- Sorting by popularity, rating and release date.
+- Paginated search and discovery results.
 
-### ✨ Key Features
+### Series Discovery
 
-- 🔥 Hot Module Replacement (HMR) for rapid development
-- 📦 TypeScript support out of the box
-- 🛠️ ESLint configuration included
-- ⚡ Zero-config deployment to Cloudflare's global network
-- 🎯 API routes with Hono's elegant routing
-- 🔄 Full-stack development setup
-- 🔎 Built-in Observability to monitor your Worker
+- Weekly trending series.
+- Popular and top-rated series.
+- Automatic search by series title.
+- Filtering by genre and first air year.
+- Sorting by popularity, rating and first air date.
+- Paginated search and discovery results.
 
-Get started in minutes with local development or deploy directly via the Cloudflare dashboard. Perfect for building modern, performant web applications at the edge.
+### Movie Details
 
-<!-- dash-content-end -->
+- Dedicated movie details page.
+- Movie posters and backdrops.
+- Overview, release year, runtime and genres.
+- Director and writer information.
+- Cast information with character names.
+- Expandable cast list.
 
-## Getting Started
+### Series Details
 
-To start a new project with this template, run:
+- Dedicated series details page.
+- Series posters and backdrops.
+- Overview, first air year and genres.
+- Representative episode runtime.
+- Number of seasons and episodes.
+- Production status.
+- Series creator information.
+- Aggregated cast information across seasons.
+- Multiple character grouping per actor.
+- Expandable cast list.
 
-```bash
-npm create cloudflare@latest -- --template=cloudflare/templates/vite-react-template
-```
+### Cultural Data Architecture
 
-A live deployment of this template is available at:
-[https://react-vite-template.templates.workers.dev](https://react-vite-template.templates.workers.dev)
+- Shared cultural item representation.
+- Separate movie and series data models.
+- Separation between external API types and internal application types.
+- Dedicated clients, mappers, repositories, schemas and routes.
+- Shared contributor and contribution models.
+- Unique external references for cultural items and contributors.
 
-## Development
+### Cultural Persistence
 
-Install dependencies:
+- Relational persistence using Cloudflare D1.
+- Movie and series creation and updates.
+- Duplicate prevention through unique external references.
+- Transactional cultural item persistence using database batches.
+- Genre association management.
+- Shared contributor persistence across cultural categories.
+- Contributor role association.
+- Cultural item retrieval through internal identifiers and external references.
+- On-demand persistence architecture for future cultural interactions.
 
-```bash
-npm install
-```
+### Search Interface
 
-Start the development server with:
+- Integrated discovery and search pages.
+- Automatic search with a 350 ms debounce.
+- Automatic filter application.
+- Request cancellation using AbortController.
+- Pagination controls.
+- Loading, error and empty result states.
+- Missing image and metadata handling.
 
-```bash
-npm run dev
-```
+## Database
 
-Your application will be available at [http://localhost:5173](http://localhost:5173).
+The cultural database schema was implemented using Cloudflare D1.
 
-## Production
+The following tables support the movie and series integration:
 
-Build your project for production:
+| Table | Description |
+| --- | --- |
+| `cultural_items` | Stores shared cultural item information. |
+| `movies` | Stores movie-specific attributes. |
+| `tv_shows` | Stores series-specific attributes. |
+| `cultural_item_genres` | Associates genres with cultural items. |
+| `contributors` | Stores people and groups associated with cultural items. |
+| `contributions` | Associates contributors with cultural items and their roles. |
+| `external_references` | Stores external cultural item identifiers. |
+| `contributor_external_references` | Stores external contributor identifiers. |
 
-```bash
-npm run build
-```
+The database schema includes primary keys, foreign keys, unique constraints, indexes, cascading deletion and triggers to enforce cultural item specialization.
 
-Preview your build locally:
+Additional tables for albums, tracks and books were created as part of the shared cultural database schema, preparing the application for future integrations.
 
-```bash
-npm run preview
-```
+## API Endpoints
 
-Deploy your project to Cloudflare Workers:
+### Movies
 
-```bash
-npm run build && npm run deploy
-```
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/movies/search` | Search movies by title |
+| GET | `/api/movies/trending` | Retrieve trending movies |
+| GET | `/api/movies/popular` | Retrieve popular movies |
+| GET | `/api/movies/top-rated` | Retrieve top-rated movies |
+| GET | `/api/movies/discover` | Discover movies using filters |
+| GET | `/api/movies/genres` | Retrieve available movie genres |
+| GET | `/api/movies/:id` | Retrieve movie details |
+| GET | `/api/movies/:id/credits` | Retrieve movie contributors |
 
-Monitor your workers:
+### Series
 
-```bash
-npx wrangler tail
-```
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/series/search` | Search series by title |
+| GET | `/api/series/trending` | Retrieve trending series |
+| GET | `/api/series/popular` | Retrieve popular series |
+| GET | `/api/series/top-rated` | Retrieve top-rated series |
+| GET | `/api/series/discover` | Discover series using filters |
+| GET | `/api/series/genres` | Retrieve available series genres |
+| GET | `/api/series/:id` | Retrieve series details |
+| GET | `/api/series/:id/credits` | Retrieve series creators and cast |
 
-## Additional Resources
+## Middleware
 
-- [Cloudflare Workers Documentation](https://developers.cloudflare.com/workers/)
-- [Vite Documentation](https://vitejs.dev/guide/)
-- [React Documentation](https://reactjs.org/)
-- [Hono Documentation](https://hono.dev/)
+| Middleware | Responsibility |
+| --- | --- |
+| `requireAuth` | Restricts cultural API access to authenticated users |
+| `csrfProtection` | Validates request origins for unsafe HTTP methods |
+
+## External Services
+
+| Service | Implementation |
+| --- | --- |
+| TMDB API | Movie and series metadata, discovery, search and credits |
+| TMDB Image API | Posters, backdrops and contributor images |
+
+## Cloudflare Services
+
+| Service | Implementation |
+| --- | --- |
+| Workers | Cultural API execution and external API communication |
+| D1 | Cultural items, contributors and external reference persistence |
+| Worker Secrets | Secure external API credential configuration |
+
+## Technologies
+
+- TypeScript
+- React
+- React Router
+- Tailwind CSS
+- Hono
+- Zod
+- SQLite
+- Fetch API
+- TMDB API
+- Cloudflare Workers
+- Cloudflare D1
+- Cloudflare Wrangler
+
+## Testing
+
+The following functionalities were implemented and evaluated in the local development environment:
+
+- [x] TMDB API authentication
+- [x] Cultural database schema validation
+- [x] Movie search and discovery
+- [x] Movie details retrieval
+- [x] Movie contributor retrieval
+- [x] Movie persistence and duplicate prevention
+- [x] Contributor and contribution persistence
+- [x] Series search endpoint
+- [x] Series discovery endpoints
+- [x] Series details endpoint
+- [x] Series credits endpoint
+- [x] Series genre retrieval
+- [x] Movie discovery interface
+- [x] TypeScript compilation after integration refactoring
+- [x] ESLint validation after integration refactoring
+- [x] Production build after integration refactoring
+- [x] Final movie and series frontend validation
+- [x] Series persistence runtime validation
+- [x] Final production build
+- [ ] Automated integration tests
+- [ ] External API failure and rate limit testing
+
+## Status
+
+Movie and series discovery integrations implemented for local development. Final integration validation, cultural metadata caching, external API attribution and production configuration are pending.
+
+Music and book integrations will be developed in subsequent branches.
