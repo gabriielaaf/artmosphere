@@ -113,3 +113,46 @@ export async function getMovieGenres(
 
     return response.genres;
 }
+
+export interface MovieDetails extends MovieSummary {
+    runtime: number | null;
+}
+
+export interface MovieContributor {
+    id: number;
+    name: string;
+    description: string | null;
+    image_url: string | null;
+    type: "person" | "group" | "other";
+}
+
+export interface MovieContribution {
+    contributor: MovieContributor;
+    role: "actor" | "director" | "writer";
+    character: string | null;
+}
+
+export interface MovieCreditsResponse {
+    id: number;
+    contributions: MovieContribution[];
+}
+
+export function getMovieDetails(
+    id: number,
+    signal?: AbortSignal
+) {
+    return fetchMovieData<MovieDetails>(
+        `/${id}`,
+        signal
+    );
+}
+
+export function getMovieCredits(
+    id: number,
+    signal?: AbortSignal
+) {
+    return fetchMovieData<MovieCreditsResponse>(
+        `/${id}/credits`,
+        signal
+    );
+}
