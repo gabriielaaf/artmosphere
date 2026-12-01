@@ -1,53 +1,50 @@
 export type MusicCategory = "artists" | "albums" | "tracks";
 
-export interface MusicContributor {
+export interface MusicArtistReference {
     id: string;
     name: string;
-    description: string | null;
+    type: "artist";
+    spotify_url: string;
+}
+
+export interface ArtistSummary extends MusicArtistReference {
     image_url: string | null;
-    type: "person" | "group" | "other";
-}
-
-export interface MusicContribution {
-    contributor: MusicContributor;
-    role: "artist";
-    credited_name: string;
-    join_phrase: string;
-}
-
-export interface ArtistSummary extends MusicContributor {
-    country: string | null;
-    disambiguation: string | null;
     genres: string[];
-    image_credit?: ArtistImageCredit | null;
 }
 
-export interface MusicItemSummary {
+export interface AlbumSummary {
     id: string;
-    title: string;
-    description: string | null;
-    image_url: string | null;
-    release_date: string | null;
-    genres: string[];
-    artists: MusicContribution[];
-}
-
-export interface AlbumSummary extends MusicItemSummary {
     type: "album";
-    album_type: "album" | "single" | "ep" | "other" | null;
+    title: string;
+    album_type: "album" | "single" | "compilation";
+    image_url: string | null;
+    release_date: string;
+    release_date_precision: "year" | "month" | "day";
+    total_tracks: number;
+    artists: MusicArtistReference[];
+    spotify_url: string;
 }
 
 export interface TrackAlbumReference {
     id: string;
     title: string;
     image_url: string | null;
+    spotify_url: string;
 }
 
-export interface TrackSummary extends MusicItemSummary {
+export interface TrackSummary {
+    id: string;
     type: "track";
-    duration: number | null;
-    version: string | null;
-    albums: TrackAlbumReference[];
+    title: string;
+    duration: number;
+    explicit: boolean;
+    disc_number: number;
+    track_number: number;
+    image_url: string | null;
+    release_date: string;
+    artists: MusicArtistReference[];
+    album: TrackAlbumReference;
+    spotify_url: string;
 }
 
 export type MusicSearchItem =
@@ -75,10 +72,12 @@ async function fetchMusicData<T>(
         throw new Error("Please log in to discover music.");
     }
 
-    if (response.status === 503 || response.status === 429) {
-        throw new Error(
-            "Music service temporarily unavailable. Please try again."
-        );
+    if (response.status === 429) {
+        throw new Error("Too many requests. Please try again later.");
+    }
+
+    if (response.status === 503) {
+        throw new Error("Music service temporarily unavailable.");
     }
 
     if (!response.ok) {
@@ -110,12 +109,9 @@ export function searchMusic(
 // Formatting helpers
 
 export function formatArtists(
-    artists: MusicContribution[]
+    artists: MusicArtistReference[]
 ): string {
-    return artists
-        .map(artist => artist.credited_name + artist.join_phrase)
-        .join("")
-        .trim();
+    return artists.map(artist => artist.name).join(", ");
 }
 
 export function formatTrackDuration(
@@ -130,12 +126,4 @@ export function formatTrackDuration(
     const seconds = totalSeconds % 60;
 
     return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
-export interface ArtistImageCredit {
-    url: string;
-    credit: string;
-    license: string;
-    license_url: string;
-    source_url: string;
 }

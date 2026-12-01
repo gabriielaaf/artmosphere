@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { searchMusic, formatArtists, formatTrackDuration } from "../services/music";
 import type { MusicCategory, MusicSearchItem, MusicListResponse } from "../services/music";
 
-const SEARCH_DEBOUNCE = 1000;
+const SEARCH_DEBOUNCE = 500;
 const MIN_QUERY_LENGTH = 2;
 
 const categories: { value: MusicCategory; label: string }[] = [
@@ -19,105 +19,80 @@ interface SearchResult {
 }
 
 function MusicCard({ item }: { item: MusicSearchItem }) {
-    const isArtist = "name" in item;
-    const title = isArtist ? item.name : item.title;
+    const title = item.type === "artist"
+        ? item.name
+        : item.title;
 
-    const subtitle = isArtist
-        ? item.type === "person"
-            ? "Artist"
-            : item.type === "group"
-                ? "Group"
-                : "Other"
+    const subtitle = item.type === "artist"
+        ? "Artist"
         : formatArtists(item.artists);
 
-    const information = isArtist
-        ? item.country ?? ""
+    const information = item.type === "album"
+        ? [
+            item.album_type,
+            item.release_date?.slice(0, 4),
+        ].filter(Boolean).join(" · ")
         : item.type === "track"
             ? formatTrackDuration(item.duration)
-            : [
-                item.album_type,
-                item.release_date?.slice(0, 4),
-            ].filter(Boolean).join(" · ");
+            : "";
 
     return (
         <article className="min-w-0">
-            {/* Image */}
+            <a
+                href={item.spotify_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block"
+            >
+                <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
+                    <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+                        {item.type === "artist"
+                            ? "No artist image"
+                            : "No cover available"}
+                    </div>
 
-            <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
-                    {isArtist ? "No artist image" : "No cover available"}
+                    {item.image_url && (
+                        <img
+                            key={item.image_url}
+                            src={item.image_url}
+                            alt={title}
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-contain"
+                            onError={event => {
+                                event.currentTarget.style.display = "none";
+                            }}
+                        />
+                    )}
                 </div>
 
-                {item.image_url && (
-                    <img
-                        key={item.image_url}
-                        src={item.image_url}
-                        alt={title}
-                        loading="lazy"
-                        className={`absolute inset-0 h-full w-full ${
-                            isArtist ? "object-contain" : "object-cover"
-                        }`}
-                        onError={event => {
-                            event.currentTarget.style.display = "none";
-                        }}
-                    />
-                )}
-            </div>
+                <div className="mt-3">
+                    <h3 className="break-words font-semibold text-white group-hover:text-orange-500">
+                        {title}
+                    </h3>
 
-            {/* Information */}
-
-            <div className="mt-3">
-                <h3 className="truncate font-semibold text-white">
-                    {title}
-                </h3>
-
-                <p className="mt-1 truncate text-sm text-neutral-400">
-                    {subtitle}
-                </p>
-
-                <p className="mt-1 text-xs capitalize text-neutral-500">
-                    {information}
-                </p>
-
-                {isArtist && item.disambiguation && (
-                    <p className="mt-1 text-xs text-neutral-500">
-                        {item.disambiguation}
+                    <p className="mt-1 text-sm text-neutral-400">
+                        {subtitle}
                     </p>
-                )}
 
-                {!isArtist && item.type === "track" && item.version && (
-                    <p className="mt-1 text-xs text-neutral-500">
-                        {item.version}
-                    </p>
-                )}
+                    {information && (
+                        <p className="mt-1 text-xs capitalize text-neutral-500">
+                            {information}
+                        </p>
+                    )}
 
-                {/* Artist image attribution */}
+                    {item.type === "track" && item.explicit && (
+                        <span className="mt-2 inline-block rounded bg-neutral-700 px-1.5 py-0.5 text-xs text-neutral-300">
+                            Explicit
+                        </span>
+                    )}
+                </div>
 
-                {isArtist && item.image_credit && (
-                    <p className="mt-2 text-[10px] text-neutral-500">
-                        Photo:{" "}
-                        <a
-                            href={item.image_credit.source_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-neutral-300 hover:underline"
-                        >
-                            {item.image_credit.credit}
-                        </a>
-
-                        {" · "}
-
-                        <a
-                            href={item.image_credit.license_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="hover:text-neutral-300 hover:underline"
-                        >
-                            {item.image_credit.license}
-                        </a>
-                    </p>
-                )}
-            </div>
+                <div className="mt-3 flex items-center gap-2">
+                    <span className="text-xs text-neutral-400 group-hover:text-white">
+                        Open Spotify ↗
+                    </span>
+                </div>
+            </a>
         </article>
     );
 }
@@ -226,9 +201,6 @@ export default function Music() {
 
     return (
         <main className="min-h-screen bg-neutral-950 text-white">
-
-            {/* Header */}
-
             <header className="border-b border-neutral-800">
                 <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
                     <Link to="/" className="text-xl font-bold">
@@ -246,7 +218,7 @@ export default function Music() {
 
             <div className="mx-auto max-w-7xl px-6 py-10">
 
-                {/* Page introduction */}
+                {/* Introduction */}
 
                 <p className="text-sm font-semibold uppercase tracking-widest text-orange-500">
                     Discover
@@ -290,7 +262,7 @@ export default function Music() {
                         maxLength={200}
                         placeholder={`Search ${category}...`}
                         onChange={event => handleQueryChange(event.target.value)}
-                        className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-3 outline-none focus:border-orange-500"
+                        className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-3 outline-none focus:border-orange-500"
                     />
 
                     <button
@@ -302,27 +274,34 @@ export default function Music() {
                     </button>
                 </div>
 
+                {/* Spotify attribution */}
+
+                <div className="mt-4 flex items-center gap-4">
+                    <span className="text-xs text-neutral-400">
+                        Music content provided by
+                    </span>
+
+                    <img
+                        src="/spotify-logo-white.svg"
+                        alt="Spotify"
+                        className="h-auto w-20"
+                    />
+                </div>
+
                 {/* Results */}
 
                 <section className="mt-10">
-
-                    {/* Initial state */}
-
                     {!canSearch && (
                         <div className="rounded-lg border border-neutral-800 py-16 text-center text-neutral-500">
                             Enter at least two characters to discover {category}.
                         </div>
                     )}
 
-                    {/* Loading state */}
-
                     {loading && (
                         <p role="status" className="text-neutral-400">
                             Searching {category}...
                         </p>
                     )}
-
-                    {/* Error state */}
 
                     {canSearch && currentResult?.error && (
                         <div
@@ -343,8 +322,6 @@ export default function Music() {
                         </div>
                     )}
 
-                    {/* Search results */}
-
                     {canSearch && results && (
                         <>
                             <div className="mb-6">
@@ -362,7 +339,7 @@ export default function Music() {
                                     No results found.
                                 </p>
                             ) : (
-                                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
                                     {results.results.map(item => (
                                         <MusicCard
                                             key={`${category}:${item.id}`}
