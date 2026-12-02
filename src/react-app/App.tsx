@@ -1,8 +1,4 @@
-import {
-    BrowserRouter,
-    Routes,
-    Route,
-} from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Register from "./pages/Register";
 import Login from "./pages/Login";
@@ -18,6 +14,9 @@ import SeriesDetails from "./pages/SeriesDetails";
 import Music from "./pages/Music";
 import ArtistDetails from "./pages/ArtistDetails";
 import AlbumDetails from "./pages/AlbumDetails";
+import Artists from "./pages/Artists";
+import Albums from "./pages/Albums";
+import Tracks from "./pages/Tracks";
 
 function App() {
     return (
@@ -35,7 +34,12 @@ function App() {
                 <Route path="/movies/:id" element={<MovieDetails />} />
                 <Route path="/discover/series" element={<Series />} />
                 <Route path="/series/:id" element={<SeriesDetails />} />
-                <Route path="/discover/music" element={<Music />} />
+                <Route path="/discover/music" element={<Music />}>
+                    <Route index element={<Navigate to="artists" replace />} />
+                    <Route path="artists" element={<Artists />} />
+                    <Route path="albums" element={<Albums />} />
+                    <Route path="tracks" element={<Tracks />} />
+                </Route>
                 <Route path="/music/artists/:id" element={<ArtistDetails />} />
                 <Route path="/music/albums/:id" element={<AlbumDetails />} />
             </Routes>
