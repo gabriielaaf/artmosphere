@@ -16,38 +16,48 @@ interface TracksResult {
 
 function TrackRow({ track }: { track: AlbumTrack }) {
     return (
-        <a
-            href={track.spotify_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group flex items-center gap-5 rounded-lg px-4 py-4 hover:bg-neutral-900"
-        >
-            <span className="w-8 shrink-0 text-center text-sm text-neutral-500">
-                {track.track_number}
-            </span>
+        <div className="flex items-center rounded-lg hover:bg-neutral-900">
 
-            <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                    <h3 className="font-medium text-white group-hover:text-orange-500">
-                        {track.title}
-                    </h3>
+            <Link
+                to={`/music/tracks/${track.id}`}
+                className="group flex min-w-0 flex-1 items-center gap-5 px-4 py-4"
+            >
+                <span className="w-8 shrink-0 text-center text-sm text-neutral-500">
+                    {track.track_number}
+                </span>
 
-                    {track.explicit && (
-                        <span className="rounded bg-neutral-700 px-1.5 py-0.5 text-xs text-neutral-300">
-                            E
-                        </span>
-                    )}
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                        <h3 className="font-medium text-white group-hover:text-orange-500">
+                            {track.title}
+                        </h3>
+
+                        {track.explicit && (
+                            <span className="rounded bg-neutral-700 px-1.5 py-0.5 text-xs text-neutral-300">
+                                E
+                            </span>
+                        )}
+                    </div>
+
+                    <p className="mt-1 text-sm text-neutral-400">
+                        {formatArtists(track.artists)}
+                    </p>
                 </div>
 
-                <p className="mt-1 text-sm text-neutral-400">
-                    {formatArtists(track.artists)}
-                </p>
-            </div>
+                <span className="shrink-0 text-sm text-neutral-400">
+                    {formatTrackDuration(track.duration)}
+                </span>
+            </Link>
 
-            <span className="shrink-0 text-sm text-neutral-400">
-                {formatTrackDuration(track.duration)}
-            </span>
-        </a>
+            <a
+                href={track.spotify_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 px-4 text-xs text-neutral-500 hover:text-white"
+            >
+                Spotify ↗
+            </a>
+        </div>
     );
 }
 

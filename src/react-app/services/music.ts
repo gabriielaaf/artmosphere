@@ -190,3 +190,15 @@ export function getAlbumTracks(
         signal
     );
 }
+
+// Track details
+
+export function getTrackDetails(
+    id: string,
+    signal?: AbortSignal
+): Promise<TrackSummary> {
+    return fetchMusicData<TrackSummary>(
+        `/tracks/${encodeURIComponent(id)}`,
+        signal
+    );
+}
