@@ -17,6 +17,7 @@ import Series from "./pages/Series";
 import SeriesDetails from "./pages/SeriesDetails";
 import Music from "./pages/Music";
 import ArtistDetails from "./pages/ArtistDetails";
+import AlbumDetails from "./pages/AlbumDetails";
 
 function App() {
     return (
@@ -36,6 +37,7 @@ function App() {
                 <Route path="/series/:id" element={<SeriesDetails />} />
                 <Route path="/discover/music" element={<Music />} />
                 <Route path="/music/artists/:id" element={<ArtistDetails />} />
+                <Route path="/music/albums/:id" element={<AlbumDetails />} />
             </Routes>
         </BrowserRouter>
     );

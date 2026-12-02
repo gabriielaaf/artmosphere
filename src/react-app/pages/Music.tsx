@@ -83,14 +83,7 @@ function MusicCard({ item }: { item: MusicSearchItem }) {
 
     return (
         <article className="min-w-0">
-            {item.type === "artist" ? (
-                <Link
-                    to={`/music/artists/${item.id}`}
-                    className="group block"
-                >
-                    {content}
-                </Link>
-            ) : (
+            {item.type === "track" ? (
                 <a
                     href={item.spotify_url}
                     target="_blank"
@@ -99,6 +92,13 @@ function MusicCard({ item }: { item: MusicSearchItem }) {
                 >
                     {content}
                 </a>
+            ) : (
+                <Link
+                    to={`/music/${item.type}s/${item.id}`}
+                    className="group block"
+                >
+                    {content}
+                </Link>
             )}
 
             <a
@@ -257,11 +257,10 @@ export default function Music() {
                             type="button"
                             aria-pressed={category === option.value}
                             onClick={() => handleCategoryChange(option.value)}
-                            className={`rounded-lg px-5 py-2 text-sm font-medium transition-colors ${
-                                category === option.value
+                            className={`rounded-lg px-5 py-2 text-sm font-medium transition-colors ${category === option.value
                                     ? "bg-orange-500 text-black"
                                     : "bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
-                            }`}
+                                }`}
                         >
                             {option.label}
                         </button>

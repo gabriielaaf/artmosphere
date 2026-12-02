@@ -156,3 +156,37 @@ export function getArtistAlbums(
         signal
     );
 }
+
+export type AlbumTrack = Omit<
+    TrackSummary,
+    "image_url" | "release_date" | "album"
+>;
+
+// Album details
+
+export function getAlbumDetails(
+    id: string,
+    signal?: AbortSignal
+): Promise<AlbumSummary> {
+    return fetchMusicData<AlbumSummary>(
+        `/albums/${encodeURIComponent(id)}`,
+        signal
+    );
+}
+
+// Album tracks
+
+export function getAlbumTracks(
+    id: string,
+    page = 1,
+    signal?: AbortSignal
+): Promise<MusicListResponse<AlbumTrack>> {
+    const params = new URLSearchParams({
+        page: String(page),
+    });
+
+    return fetchMusicData<MusicListResponse<AlbumTrack>>(
+        `/albums/${encodeURIComponent(id)}/tracks?${params}`,
+        signal
+    );
+}
