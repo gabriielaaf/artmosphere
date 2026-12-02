@@ -70,7 +70,10 @@
 			"binding": "CULTURAL_CACHE",
 			"id": "3d041c0321a14ab4a7a24df5fa9d2467"
 		}
-	]
+	],
+	"vars": {
+		"OPEN_LIBRARY_CONTACT": "YOUR_CONTACT_EMAIL"
+	},
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
