@@ -1,7 +1,6 @@
 import type { OpenLibrarySearchResponse, OpenLibraryWork, OpenLibraryAuthor, OpenLibraryAuthorSearchResponse, OpenLibraryAuthorWorksResponse, OpenLibrarySubjectResponse } from "../types/openlibrary.types";
 
 const OPEN_LIBRARY_BASE_URL = "https://openlibrary.org";
-const REQUEST_TIMEOUT = 8000;
 
 export class OpenLibraryRequestError extends Error {
     constructor(public readonly status: number | null) {
@@ -26,35 +25,73 @@ export async function openLibraryGet<T>(
         url.searchParams.set(key, value);
     }
 
-    const controller = new AbortController();
+    const cacheKey = await getCacheKey(url);
 
-    const timeout = setTimeout(() => {
-        controller.abort();
-    }, REQUEST_TIMEOUT);
+    // Check the cultural cache.
+    try {
+        const cached = await env.CULTURAL_CACHE.get<T>(
+            cacheKey,
+            "json"
+        );
+
+        if (cached !== null) {
+            return cached;
+        }
+    } catch (error) {
+        console.warn("Open Library cache read failed", error);
+    }
+
+    // Use the shared rate limiter.
+    const limiter = env.OPEN_LIBRARY_LIMITER.get(
+        env.OPEN_LIBRARY_LIMITER.idFromName("global")
+    );
 
     try {
-        const response = await fetch(url.toString(), {
-            method: "GET",
-            headers: {
-                Accept: "application/json",
-                "User-Agent": `Artmosphere (${env.OPEN_LIBRARY_CONTACT})`,
-            },
-            signal: controller.signal,
-        });
+        let response = await limiter.fetch(url.toString());
+
+        const retryMs = Number(
+            response.headers.get("X-Artmosphere-Retry-Ms")
+        );
+
+        // Retry once if a local request slot becomes available shortly.
+        if (
+            response.status === 429 &&
+            retryMs > 0 &&
+            retryMs <= 1200
+        ) {
+            await new Promise<void>((resolve) =>
+                setTimeout(resolve, retryMs + 50)
+            );
+
+            response = await limiter.fetch(url.toString());
+        }
 
         if (!response.ok) {
             throw new OpenLibraryRequestError(response.status);
         }
 
-        return await response.json() as T;
+        const data = await response.json() as T;
+
+        // Cache successful responses only.
+        try {
+            await env.CULTURAL_CACHE.put(
+                cacheKey,
+                JSON.stringify(data),
+                {
+                    expirationTtl: getCacheTTL(path),
+                }
+            );
+        } catch (error) {
+            console.warn("Open Library cache write failed", error);
+        }
+
+        return data;
     } catch (error) {
         if (error instanceof OpenLibraryRequestError) {
             throw error;
         }
 
         throw new OpenLibraryRequestError(null);
-    } finally {
-        clearTimeout(timeout);
     }
 }
 
@@ -183,4 +220,38 @@ export function getOpenLibraryAuthorReferences(
             limit: String(ids.length),
         }
     );
+}
+
+const SEARCH_CACHE_TTL = 15 * 60;
+const SUBJECT_CACHE_TTL = 60 * 60;
+const DETAILS_CACHE_TTL = 24 * 60 * 60;
+
+function getCacheTTL(path: string): number {
+    if (path.startsWith("/search")) {
+        return SEARCH_CACHE_TTL;
+    }
+
+    if (path.startsWith("/subjects/")) {
+        return SUBJECT_CACHE_TTL;
+    }
+
+    return DETAILS_CACHE_TTL;
+}
+
+async function getCacheKey(url: URL): Promise<string> {
+    const normalized = new URL(url.toString());
+
+    normalized.searchParams.sort();
+
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(normalized.toString())
+    );
+
+    const hash = Array.from(
+        new Uint8Array(digest),
+        (byte) => byte.toString(16).padStart(2, "0")
+    ).join("");
+
+    return `openlibrary:v1:${hash}`;
 }

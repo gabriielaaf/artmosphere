@@ -74,6 +74,22 @@
 	"vars": {
 		"OPEN_LIBRARY_CONTACT": "YOUR_CONTACT_EMAIL"
 	},
+	"durable_objects": {
+		"bindings": [
+			{
+				"name": "OPEN_LIBRARY_LIMITER",
+				"class_name": "OpenLibraryLimiter"
+			}
+		]
+	},
+	"migrations": [
+		{
+			"tag": "v1",
+			"new_sqlite_classes": [
+				"OpenLibraryLimiter"
+			]
+		}
+	]
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

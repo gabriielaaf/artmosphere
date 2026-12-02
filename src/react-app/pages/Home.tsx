@@ -154,6 +154,13 @@ function Home() {
                     Discover Music
                 </Link>
 
+                <Link
+                    to="/discover/books"
+                    className="rounded bg-orange-500 px-4 py-2 text-black hover:bg-orange-600"
+                >
+                    Discover Books
+                </Link>
+
                 {showFollowRequests && (
                     <Link
                         to="/requests"
