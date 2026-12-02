@@ -1,6 +1,7 @@
 import type { ContributionInput, StoredContributor } from "../types/cultural.types";
 import type { StoredMovieContribution } from "../types/movie.types";
 import type { StoredSeriesContribution } from "../types/series.types";
+import type { StoredBookContribution } from "../types/book.types";
 
 export async function saveContributions(
     database: D1Database,
@@ -74,6 +75,32 @@ export async function getSeriesContributions(
         WHERE co.cultural_item_id = ?
         ORDER BY c.name COLLATE NOCASE, co.role
     `).bind(seriesId).all<StoredContributor & { role: string }>();
+
+    return result.results.map(({ role, ...contributor }) => ({
+        contributor,
+        role,
+    }));
+}
+
+export async function getBookContributions(
+    database: D1Database,
+    bookId: number
+): Promise<StoredBookContribution[]> {
+    const result = await database.prepare(`
+        SELECT
+            c.id,
+            c.name,
+            c.description,
+            c.image_url,
+            c.type,
+            co.role
+        FROM contributions co
+        JOIN contributors c ON c.id = co.contributor_id
+        JOIN books b ON b.id = co.cultural_item_id
+        WHERE co.cultural_item_id = ?
+            AND co.role = 'author'
+        ORDER BY c.name COLLATE NOCASE
+    `).bind(bookId).all<StoredContributor & { role: string }>();
 
     return result.results.map(({ role, ...contributor }) => ({
         contributor,
