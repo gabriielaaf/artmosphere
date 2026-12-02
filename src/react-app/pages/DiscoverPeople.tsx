@@ -1,60 +1,22 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { getCurrentUser } from "../services/auth";
-import { searchUsers } from "../services/users";
 import { getProfileImageUrl } from "../services/profile";
-
-import type { UserSearchResult } from "../services/users";
+import useUserSearch from "../hooks/useUserSearch";
 
 interface SearchResultsProps {
     query: string;
 }
 
 function SearchResults({ query }: SearchResultsProps) {
-    const [users, setUsers] = useState<UserSearchResult[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [unauthenticated, setUnauthenticated] = useState(false);
+    const {
+        users,
+        loading,
+        error,
+        unauthenticated,
+    } = useUserSearch(query);
+
     const location = useLocation();
-
-    useEffect(() => {
-        const controller = new AbortController();
-
-        const timeout = window.setTimeout(async () => {
-            try {
-                const results = await searchUsers(
-                    query,
-                    controller.signal
-                );
-
-                if (controller.signal.aborted) return;
-
-                if (results === null) {
-                    setUnauthenticated(true);
-                    return;
-                }
-
-                setUsers(results);
-            } catch (error) {
-                if (controller.signal.aborted) return;
-
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : "Something went wrong"
-                );
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
-            }
-        }, 350);
-
-        return () => {
-            window.clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [query]);
 
     if (unauthenticated) {
         return <Navigate to="/login" replace />;
@@ -96,7 +58,7 @@ function SearchResults({ query }: SearchResultsProps) {
                 {users.length} {users.length === 1 ? "result" : "results"}
             </p>
 
-            {users.map((user) => (
+            {users.map(user => (
                 <Link
                     key={user.username}
                     to={`/profile/${encodeURIComponent(user.username)}`}
@@ -106,6 +68,7 @@ function SearchResults({ query }: SearchResultsProps) {
                     className="flex items-center gap-4 rounded-lg border border-neutral-800 p-4 hover:bg-neutral-900 transition-colors"
                 >
                     {/* Avatar */}
+
                     <div className="w-14 h-14 shrink-0 rounded-full bg-orange-500 flex items-center justify-center overflow-hidden text-xl font-bold text-black">
                         {user.avatar_key ? (
                             <img
@@ -125,6 +88,7 @@ function SearchResults({ query }: SearchResultsProps) {
                     </div>
 
                     {/* User information */}
+
                     <div className="flex-1 min-w-0">
                         <h2 className="font-medium truncate">
                             {user.display_name || user.username}
@@ -136,6 +100,7 @@ function SearchResults({ query }: SearchResultsProps) {
                     </div>
 
                     {/* Profile visibility */}
+
                     {user.is_public === 0 && (
                         <span className="shrink-0 rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
                             Private
@@ -147,14 +112,21 @@ function SearchResults({ query }: SearchResultsProps) {
     );
 }
 
-function DiscoverPeople() {
+export default function DiscoverPeople() {
     const [searchParams, setSearchParams] = useSearchParams();
 
+    const [authStatus, setAuthStatus] = useState<
+        "loading" | "authenticated" | "unauthenticated" | "error"
+    >("loading");
+
     const query = searchParams.get("q") ?? "";
+    const searchQuery = query.trim();
+
+    // Update search parameters
 
     function setQuery(value: string) {
         setSearchParams(
-            (current) => {
+            current => {
                 const params = new URLSearchParams(current);
 
                 if (value) {
@@ -169,18 +141,13 @@ function DiscoverPeople() {
         );
     }
 
-    const [authStatus, setAuthStatus] = useState<
-        "loading" | "authenticated" | "unauthenticated" | "error"
-    >("loading");
-
-    const searchQuery = query.trim();
-
     // Check authentication
+
     useEffect(() => {
         let cancelled = false;
 
         getCurrentUser()
-            .then((user) => {
+            .then(user => {
                 if (cancelled) return;
 
                 setAuthStatus(
@@ -219,6 +186,7 @@ function DiscoverPeople() {
                 </Link>
 
                 {/* Page heading */}
+
                 <header className="mt-8">
                     <h1 className="text-3xl font-bold">
                         Discover People
@@ -230,6 +198,7 @@ function DiscoverPeople() {
                 </header>
 
                 {/* Search input */}
+
                 <div className="mt-8">
                     <label
                         htmlFor="user-search"
@@ -242,9 +211,7 @@ function DiscoverPeople() {
                         id="user-search"
                         type="search"
                         value={query}
-                        onChange={(event) =>
-                            setQuery(event.target.value)
-                        }
+                        onChange={event => setQuery(event.target.value)}
                         placeholder="Search by username or display name..."
                         maxLength={50}
                         autoComplete="off"
@@ -253,13 +220,14 @@ function DiscoverPeople() {
                 </div>
 
                 {/* Search results */}
+
                 <section
                     className="mt-8"
                     aria-label="Search results"
                 >
-                    {searchQuery.length < 2 ? (
+                    {searchQuery.length < 1 ? (
                         <p className="text-sm text-neutral-400">
-                            Enter at least 2 characters to find users.
+                            Start typing to discover people.
                         </p>
                     ) : (
                         <SearchResults
@@ -268,10 +236,7 @@ function DiscoverPeople() {
                         />
                     )}
                 </section>
-
             </div>
         </main>
     );
 }
-
-export default DiscoverPeople;
