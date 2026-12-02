@@ -1,9 +1,7 @@
 import { Hono } from "hono";
-
 import { requireAuth } from "../middleware/auth.middleware";
 import { searchUsers } from "../repositories/profile.repository";
 import { searchUsersSchema } from "../schemas/user.schema";
-
 import follows from "./follow.routes";
 
 const users = new Hono<{ Bindings: Env }>();
@@ -18,7 +16,7 @@ users.get("/search", requireAuth, async (c) => {
 
     if (!validation.success) {
         return c.json({
-            error: "Search query must contain between 2 and 50 characters",
+            error: "Search query must contain between 1 and 50 characters",
         }, 400);
     }
 

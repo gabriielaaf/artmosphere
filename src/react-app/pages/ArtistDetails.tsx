@@ -16,43 +16,52 @@ interface AlbumsResult {
 
 function AlbumCard({ album }: { album: AlbumSummary }) {
     return (
-        <a
-            href={album.spotify_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group block min-w-0"
-        >
-            <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
-                    No cover available
+        <article className="min-w-0">
+            <Link
+                to={`/music/albums/${album.id}`}
+                className="group block"
+            >
+                <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
+                    <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+                        No cover available
+                    </div>
+
+                    {album.image_url && (
+                        <img
+                            key={album.image_url}
+                            src={album.image_url}
+                            alt={album.title}
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-contain"
+                            onError={event => {
+                                event.currentTarget.style.display = "none";
+                            }}
+                        />
+                    )}
                 </div>
 
-                {album.image_url && (
-                    <img
-                        key={album.image_url}
-                        src={album.image_url}
-                        alt={album.title}
-                        loading="lazy"
-                        className="absolute inset-0 h-full w-full object-contain"
-                        onError={event => {
-                            event.currentTarget.style.display = "none";
-                        }}
-                    />
-                )}
-            </div>
+                <h3 className="mt-3 font-semibold group-hover:text-orange-500">
+                    {album.title}
+                </h3>
 
-            <h3 className="mt-3 font-semibold group-hover:text-orange-500">
-                {album.title}
-            </h3>
+                <p className="mt-1 text-sm capitalize text-neutral-400">
+                    {album.album_type} · {album.release_date?.slice(0, 4)}
+                </p>
 
-            <p className="mt-1 text-sm capitalize text-neutral-400">
-                {album.album_type} · {album.release_date?.slice(0, 4)}
-            </p>
+                <p className="mt-1 text-xs text-neutral-500">
+                    {album.total_tracks} tracks
+                </p>
+            </Link>
 
-            <p className="mt-1 text-xs text-neutral-500">
-                {album.total_tracks} tracks
-            </p>
-        </a>
+            <a
+                href={album.spotify_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
+            >
+                Open Spotify ↗
+            </a>
+        </article>
     );
 }
 

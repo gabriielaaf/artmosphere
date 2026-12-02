@@ -1,18 +1,12 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import MovieCard from "../components/MovieCard";
+import useMediaDiscovery from "../hooks/useMediaDiscovery";
 import { getTrendingMovies, getPopularMovies, getTopRatedMovies, searchMovies, discoverMovies, getMovieGenres } from "../services/movies";
-import type { MovieSummary, MovieGenre, MovieSortBy, MovieListResponse } from "../services/movies";
+import type { MovieSummary, MovieSortBy } from "../services/movies";
 
 interface MovieSectionProps {
     title: string;
     movies: MovieSummary[];
-}
-
-interface MovieResult {
-    key: string;
-    data: MovieListResponse | null;
-    error: string;
 }
 
 const inputStyle =
@@ -31,7 +25,7 @@ function MovieSection({ title, movies }: MovieSectionProps) {
                 </p>
             ) : (
                 <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                    {movies.map((movie) => (
+                    {movies.map(movie => (
                         <MovieCard key={movie.id} movie={movie} />
                     ))}
                 </div>
@@ -41,175 +35,44 @@ function MovieSection({ title, movies }: MovieSectionProps) {
 }
 
 export default function Movies() {
-    // Initial discovery sections.
-    const [trending, setTrending] = useState<MovieSummary[]>([]);
-    const [popular, setPopular] = useState<MovieSummary[]>([]);
-    const [topRated, setTopRated] = useState<MovieSummary[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    // Search and filters.
-    const [query, setQuery] = useState("");
-    const [genres, setGenres] = useState<MovieGenre[]>([]);
-    const [genreError, setGenreError] = useState("");
-    const [genreId, setGenreId] = useState("");
-    const [year, setYear] = useState("");
-    const [sortBy, setSortBy] = useState<MovieSortBy>("popularity.desc");
-    const [page, setPage] = useState(1);
-
-    // Search results.
-    const [result, setResult] = useState<MovieResult | null>(null);
-
-    const searchQuery = query.trim();
-    const isTitleSearch = searchQuery.length > 0;
-
-    const activeGenre = !isTitleSearch && genreId
-        ? Number(genreId)
-        : undefined;
-
-    const activeYear = !isTitleSearch && /^\d{4}$/.test(year) && Number(year) > 0
-        ? Number(year)
-        : undefined;
-
-    const activeSort = isTitleSearch
-        ? "popularity.desc"
-        : sortBy;
-
-    const showResults =
-        isTitleSearch ||
-        activeGenre !== undefined ||
-        activeYear !== undefined ||
-        activeSort !== "popularity.desc";
-
-    const requestKey = JSON.stringify([
-        searchQuery,
-        activeGenre,
-        activeYear,
-        activeSort,
+    const {
+        trending,
+        popular,
+        topRated,
+        loading,
+        error,
+        query,
+        genres,
+        genreError,
+        genreId,
+        year,
+        sortBy,
         page,
-    ]);
+        searchQuery,
+        isTitleSearch,
+        activeYear,
+        showResults,
+        currentResult,
+        results,
+        changeQuery,
+        changeGenre,
+        changeYear,
+        changeSort,
+        handleClear,
+        changePage,
+    } = useMediaDiscovery<MovieSummary, MovieSortBy>({
+        defaultSort: "popularity.desc",
+        errorMessage: "Failed to load movies.",
+        getTrending: getTrendingMovies,
+        getPopular: getPopularMovies,
+        getTopRated: getTopRatedMovies,
+        getGenres: getMovieGenres,
+        search: searchMovies,
+        discover: discoverMovies,
+    });
 
-    const currentResult = result?.key === requestKey ? result : null;
-    const results = currentResult?.data;
-
-    // Load initial discovery sections.
-    useEffect(() => {
-        const controller = new AbortController();
-
-        async function loadMovies() {
-            try {
-                const [trendingData, popularData, topRatedData] = await Promise.all([
-                    getTrendingMovies(controller.signal),
-                    getPopularMovies(controller.signal),
-                    getTopRatedMovies(controller.signal),
-                ]);
-
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setTrending(trendingData.results.slice(0, 6));
-                setPopular(popularData.results.slice(0, 6));
-                setTopRated(topRatedData.results.slice(0, 6));
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setError(
-                        error instanceof Error
-                            ? error.message
-                            : "Failed to load movies."
-                    );
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        void loadMovies();
-
-        getMovieGenres(controller.signal)
-            .then((data) => {
-                if (!controller.signal.aborted) {
-                    setGenres(data);
-                }
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) {
-                    setGenreError("Genre filters are unavailable.");
-                }
-            });
-
-        return () => controller.abort();
-    }, []);
-
-    // Search and filter movies automatically.
-    useEffect(() => {
-        if (!showResults) {
-            return;
-        }
-
-        const controller = new AbortController();
-
-        const timeout = setTimeout(async () => {
-            try {
-                const response = searchQuery
-                    ? await searchMovies(
-                        searchQuery,
-                        page,
-                        controller.signal
-                    )
-                    : await discoverMovies(
-                        {
-                            genreId: activeGenre,
-                            year: activeYear,
-                            sortBy: activeSort,
-                        },
-                        page,
-                        controller.signal
-                    );
-
-                if (!controller.signal.aborted) {
-                    setResult({
-                        key: requestKey,
-                        data: response,
-                        error: "",
-                    });
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setResult({
-                        key: requestKey,
-                        data: null,
-                        error: error instanceof Error
-                            ? error.message
-                            : "Failed to load movies.",
-                    });
-                }
-            }
-        }, 350);
-
-        return () => {
-            clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [searchQuery, activeGenre, activeYear, activeSort, page, showResults, requestKey]);
-
-    function handleClear() {
-        setQuery("");
-        setGenreId("");
-        setYear("");
-        setSortBy("popularity.desc");
-        setPage(1);
-        setResult(null);
-    }
-
-    function changePage(nextPage: number) {
-        if (!results || nextPage < 1 || nextPage > results.total_pages) {
-            return;
-        }
-
-        setPage(nextPage);
+    function handlePageChange(nextPage: number) {
+        changePage(nextPage);
 
         window.scrollTo({
             top: 0,
@@ -239,6 +102,7 @@ export default function Movies() {
                 </header>
 
                 {/* Search and filters */}
+
                 <div className="mb-12 space-y-4">
                     <input
                         type="search"
@@ -246,10 +110,7 @@ export default function Movies() {
                         placeholder="Search movies..."
                         value={query}
                         maxLength={200}
-                        onChange={(event) => {
-                            setQuery(event.target.value);
-                            setPage(1);
-                        }}
+                        onChange={event => changeQuery(event.target.value)}
                         className={`${inputStyle} w-full`}
                     />
 
@@ -258,15 +119,14 @@ export default function Movies() {
                             aria-label="Genre"
                             value={genreId}
                             disabled={isTitleSearch || genres.length === 0}
-                            onChange={(event) => {
-                                setGenreId(event.target.value);
-                                setPage(1);
-                            }}
+                            onChange={event => changeGenre(event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">All genres</option>
+                            <option value="">
+                                All genres
+                            </option>
 
-                            {genres.map((genre) => (
+                            {genres.map(genre => (
                                 <option key={genre.id} value={genre.id}>
                                     {genre.name}
                                 </option>
@@ -281,10 +141,7 @@ export default function Movies() {
                             placeholder="Release year"
                             value={year}
                             disabled={isTitleSearch}
-                            onChange={(event) => {
-                                setYear(event.target.value.replace(/\D/g, ""));
-                                setPage(1);
-                            }}
+                            onChange={event => changeYear(event.target.value)}
                             className={inputStyle}
                         />
 
@@ -292,10 +149,7 @@ export default function Movies() {
                             aria-label="Sort movies"
                             value={sortBy}
                             disabled={isTitleSearch}
-                            onChange={(event) => {
-                                setSortBy(event.target.value as MovieSortBy);
-                                setPage(1);
-                            }}
+                            onChange={event => changeSort(event.target.value as MovieSortBy)}
                             className={inputStyle}
                         >
                             <option value="popularity.desc">
@@ -340,6 +194,7 @@ export default function Movies() {
                 </div>
 
                 {/* Search results */}
+
                 {showResults ? (
                     !currentResult ? (
                         <p className="text-neutral-400" role="status">
@@ -364,10 +219,13 @@ export default function Movies() {
                                 movies={results.results}
                             />
 
+                            {/* Pagination */}
+
                             {results.total_pages > 1 && (
                                 <div className="flex items-center justify-center gap-6 pb-10">
                                     <button
-                                        onClick={() => changePage(page - 1)}
+                                        type="button"
+                                        onClick={() => handlePageChange(page - 1)}
                                         disabled={page <= 1}
                                         className="rounded-lg border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-30"
                                     >
@@ -379,7 +237,8 @@ export default function Movies() {
                                     </span>
 
                                     <button
-                                        onClick={() => changePage(page + 1)}
+                                        type="button"
+                                        onClick={() => handlePageChange(page + 1)}
                                         disabled={page >= results.total_pages}
                                         className="rounded-lg border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-30"
                                     >
@@ -391,6 +250,7 @@ export default function Movies() {
                     )
                 ) : (
                     /* Initial discovery sections */
+
                     loading ? (
                         <p className="text-neutral-400">
                             Loading movies...

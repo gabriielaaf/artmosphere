@@ -1,18 +1,12 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SeriesCard from "../components/SeriesCard";
+import useMediaDiscovery from "../hooks/useMediaDiscovery";
 import { getTrendingSeries, getPopularSeries, getTopRatedSeries, searchSeries, discoverSeries, getSeriesGenres } from "../services/series";
-import type { SeriesSummary, SeriesGenre, SeriesSortBy, SeriesListResponse } from "../services/series";
+import type { SeriesSummary, SeriesSortBy } from "../services/series";
 
 interface SeriesSectionProps {
     title: string;
     series: SeriesSummary[];
-}
-
-interface SeriesResult {
-    key: string;
-    data: SeriesListResponse | null;
-    error: string;
 }
 
 const inputStyle =
@@ -31,7 +25,7 @@ function SeriesSection({ title, series }: SeriesSectionProps) {
                 </p>
             ) : (
                 <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                    {series.map((item) => (
+                    {series.map(item => (
                         <SeriesCard key={item.id} series={item} />
                     ))}
                 </div>
@@ -41,175 +35,44 @@ function SeriesSection({ title, series }: SeriesSectionProps) {
 }
 
 export default function Series() {
-    // Initial discovery sections.
-    const [trending, setTrending] = useState<SeriesSummary[]>([]);
-    const [popular, setPopular] = useState<SeriesSummary[]>([]);
-    const [topRated, setTopRated] = useState<SeriesSummary[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-
-    // Search and filters.
-    const [query, setQuery] = useState("");
-    const [genres, setGenres] = useState<SeriesGenre[]>([]);
-    const [genreError, setGenreError] = useState("");
-    const [genreId, setGenreId] = useState("");
-    const [year, setYear] = useState("");
-    const [sortBy, setSortBy] = useState<SeriesSortBy>("popularity.desc");
-    const [page, setPage] = useState(1);
-
-    // Search results.
-    const [result, setResult] = useState<SeriesResult | null>(null);
-
-    const searchQuery = query.trim();
-    const isTitleSearch = searchQuery.length > 0;
-
-    const activeGenre = !isTitleSearch && genreId
-        ? Number(genreId)
-        : undefined;
-
-    const activeYear = !isTitleSearch && /^\d{4}$/.test(year) && Number(year) > 0
-        ? Number(year)
-        : undefined;
-
-    const activeSort = isTitleSearch
-        ? "popularity.desc"
-        : sortBy;
-
-    const showResults =
-        isTitleSearch ||
-        activeGenre !== undefined ||
-        activeYear !== undefined ||
-        activeSort !== "popularity.desc";
-
-    const requestKey = JSON.stringify([
-        searchQuery,
-        activeGenre,
-        activeYear,
-        activeSort,
+    const {
+        trending,
+        popular,
+        topRated,
+        loading,
+        error,
+        query,
+        genres,
+        genreError,
+        genreId,
+        year,
+        sortBy,
         page,
-    ]);
+        searchQuery,
+        isTitleSearch,
+        activeYear,
+        showResults,
+        currentResult,
+        results,
+        changeQuery,
+        changeGenre,
+        changeYear,
+        changeSort,
+        handleClear,
+        changePage,
+    } = useMediaDiscovery<SeriesSummary, SeriesSortBy>({
+        defaultSort: "popularity.desc",
+        errorMessage: "Failed to load series.",
+        getTrending: getTrendingSeries,
+        getPopular: getPopularSeries,
+        getTopRated: getTopRatedSeries,
+        getGenres: getSeriesGenres,
+        search: searchSeries,
+        discover: discoverSeries,
+    });
 
-    const currentResult = result?.key === requestKey ? result : null;
-    const results = currentResult?.data;
-
-    // Load initial discovery sections.
-    useEffect(() => {
-        const controller = new AbortController();
-
-        async function loadSeries() {
-            try {
-                const [trendingData, popularData, topRatedData] = await Promise.all([
-                    getTrendingSeries(controller.signal),
-                    getPopularSeries(controller.signal),
-                    getTopRatedSeries(controller.signal),
-                ]);
-
-                if (controller.signal.aborted) {
-                    return;
-                }
-
-                setTrending(trendingData.results.slice(0, 6));
-                setPopular(popularData.results.slice(0, 6));
-                setTopRated(topRatedData.results.slice(0, 6));
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setError(
-                        error instanceof Error
-                            ? error.message
-                            : "Failed to load series."
-                    );
-                }
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        void loadSeries();
-
-        getSeriesGenres(controller.signal)
-            .then((data) => {
-                if (!controller.signal.aborted) {
-                    setGenres(data);
-                }
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) {
-                    setGenreError("Genre filters are unavailable.");
-                }
-            });
-
-        return () => controller.abort();
-    }, []);
-
-    // Search and filter series automatically.
-    useEffect(() => {
-        if (!showResults) {
-            return;
-        }
-
-        const controller = new AbortController();
-
-        const timeout = setTimeout(async () => {
-            try {
-                const response = searchQuery
-                    ? await searchSeries(
-                        searchQuery,
-                        page,
-                        controller.signal
-                    )
-                    : await discoverSeries(
-                        {
-                            genreId: activeGenre,
-                            year: activeYear,
-                            sortBy: activeSort,
-                        },
-                        page,
-                        controller.signal
-                    );
-
-                if (!controller.signal.aborted) {
-                    setResult({
-                        key: requestKey,
-                        data: response,
-                        error: "",
-                    });
-                }
-            } catch (error) {
-                if (!controller.signal.aborted) {
-                    setResult({
-                        key: requestKey,
-                        data: null,
-                        error: error instanceof Error
-                            ? error.message
-                            : "Failed to load series.",
-                    });
-                }
-            }
-        }, 350);
-
-        return () => {
-            clearTimeout(timeout);
-            controller.abort();
-        };
-    }, [searchQuery, activeGenre, activeYear, activeSort, page, showResults, requestKey]);
-
-    function handleClear() {
-        setQuery("");
-        setGenreId("");
-        setYear("");
-        setSortBy("popularity.desc");
-        setPage(1);
-        setResult(null);
-    }
-
-    function changePage(nextPage: number) {
-        if (!results || nextPage < 1 || nextPage > results.total_pages) {
-            return;
-        }
-
-        setPage(nextPage);
+    function handlePageChange(nextPage: number) {
+        changePage(nextPage);
 
         window.scrollTo({
             top: 0,
@@ -240,6 +103,7 @@ export default function Series() {
                 </header>
 
                 {/* Search and filters */}
+
                 <div className="mb-12 space-y-4">
                     <input
                         type="search"
@@ -247,10 +111,7 @@ export default function Series() {
                         placeholder="Search series..."
                         value={query}
                         maxLength={200}
-                        onChange={(event) => {
-                            setQuery(event.target.value);
-                            setPage(1);
-                        }}
+                        onChange={event => changeQuery(event.target.value)}
                         className={`${inputStyle} w-full`}
                     />
 
@@ -259,15 +120,14 @@ export default function Series() {
                             aria-label="Genre"
                             value={genreId}
                             disabled={isTitleSearch || genres.length === 0}
-                            onChange={(event) => {
-                                setGenreId(event.target.value);
-                                setPage(1);
-                            }}
+                            onChange={event => changeGenre(event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">All genres</option>
+                            <option value="">
+                                All genres
+                            </option>
 
-                            {genres.map((genre) => (
+                            {genres.map(genre => (
                                 <option key={genre.id} value={genre.id}>
                                     {genre.name}
                                 </option>
@@ -282,10 +142,7 @@ export default function Series() {
                             placeholder="First air year"
                             value={year}
                             disabled={isTitleSearch}
-                            onChange={(event) => {
-                                setYear(event.target.value.replace(/\D/g, ""));
-                                setPage(1);
-                            }}
+                            onChange={event => changeYear(event.target.value)}
                             className={inputStyle}
                         />
 
@@ -293,10 +150,7 @@ export default function Series() {
                             aria-label="Sort series"
                             value={sortBy}
                             disabled={isTitleSearch}
-                            onChange={(event) => {
-                                setSortBy(event.target.value as SeriesSortBy);
-                                setPage(1);
-                            }}
+                            onChange={event => changeSort(event.target.value as SeriesSortBy)}
                             className={inputStyle}
                         >
                             <option value="popularity.desc">
@@ -341,10 +195,11 @@ export default function Series() {
                 </div>
 
                 {/* Search and filter results */}
+
                 {showResults ? (
                     <>
                         {!currentResult ? (
-                            <p className="text-neutral-400">
+                            <p role="status" className="text-neutral-400">
                                 Loading results...
                             </p>
                         ) : currentResult.error ? (
@@ -358,19 +213,22 @@ export default function Series() {
                                 </p>
 
                                 <SeriesSection
-                                    title={isTitleSearch
-                                        ? `Results for "${searchQuery}"`
-                                        : "Discover Series"}
+                                    title={
+                                        isTitleSearch
+                                            ? `Results for "${searchQuery}"`
+                                            : "Discover Series"
+                                    }
                                     series={results.results}
                                 />
 
+                                {/* Pagination */}
+
                                 {results.total_pages > 1 && (
                                     <div className="flex items-center justify-center gap-5">
-
                                         <button
                                             type="button"
                                             disabled={page <= 1}
-                                            onClick={() => changePage(page - 1)}
+                                            onClick={() => handlePageChange(page - 1)}
                                             className="rounded bg-neutral-800 px-4 py-2 disabled:opacity-40"
                                         >
                                             Previous
@@ -383,12 +241,11 @@ export default function Series() {
                                         <button
                                             type="button"
                                             disabled={page >= results.total_pages}
-                                            onClick={() => changePage(page + 1)}
+                                            onClick={() => handlePageChange(page + 1)}
                                             className="rounded bg-neutral-800 px-4 py-2 disabled:opacity-40"
                                         >
                                             Next
                                         </button>
-
                                     </div>
                                 )}
                             </>
@@ -403,6 +260,8 @@ export default function Series() {
                         {error}
                     </p>
                 ) : (
+                    /* Initial discovery sections */
+
                     <>
                         <SeriesSection
                             title="Trending This Week"
