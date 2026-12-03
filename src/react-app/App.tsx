@@ -49,7 +49,7 @@ function App() {
                 <Route path="/music/tracks/:id" element={<TrackDetails />} />
                 <Route path="/discover/books" element={<Books />} />
                 <Route path="/books/:id" element={<BookDetails />} />
-                <Route path="/authors/:id" element={<AuthorDetails />} />
+                <Route path="/books/authors/:id" element={<AuthorDetails />} />
             </Routes>
         </BrowserRouter>
     );
