@@ -1,62 +1,7 @@
-// Books
+import { fetchCulturalData } from "./api";
+import type { BookAuthorReference, BookDetails, AuthorSummary, AuthorDetails, BookListResponse, AuthorWorksResponse } from "../../shared/types/cultural.types";
 
-export interface BookAuthorReference {
-    id: string | null;
-    name: string | null;
-}
-
-export interface BookSummary {
-    id: string;
-    type: "book";
-    title: string;
-    subtitle: string | null;
-    description: string | null;
-    image_url: string | null;
-    release_date: string | null;
-    genres: string[];
-    authors: BookAuthorReference[];
-    edition_count: number | null;
-    languages: string[];
-    number_of_pages_median: number | null;
-}
-
-export type BookDetails = BookSummary;
-
-// Authors
-
-export interface AuthorSummary {
-    id: string;
-    name: string;
-    birth_date: string | null;
-    death_date: string | null;
-    top_work: string | null;
-    top_subjects: string[];
-    work_count: number | null;
-}
-
-export interface AuthorDetails {
-    id: string;
-    name: string;
-    description: string | null;
-    image_url: string | null;
-    type: "person" | "group" | "other";
-    birth_date: string | null;
-    death_date: string | null;
-    alternate_names: string[];
-}
-
-// Pagination
-
-export interface BookListResponse<T = BookSummary> {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: T[];
-}
-
-export interface AuthorWorksResponse extends BookListResponse {
-    id: string;
-}
+export type { BookAuthorReference, BookSummary, BookDetails, AuthorSummary, AuthorDetails, BookListResponse, AuthorWorksResponse } from "../../shared/types/cultural.types";
 
 // Filters
 
@@ -66,40 +11,6 @@ export interface BookFilters {
     subject?: string;
     language?: string;
     year?: string;
-}
-
-// Shared HTTP service
-
-async function fetchBookData<T>(
-    path: string,
-    signal?: AbortSignal
-): Promise<T> {
-    const response = await fetch(`/api/books${path}`, {
-        credentials: "same-origin",
-        signal,
-    });
-
-    if (response.status === 401) {
-        throw new Error("Please log in to discover books.");
-    }
-
-    if (response.status === 404) {
-        throw new Error("Resource not found.");
-    }
-
-    if (response.status === 429) {
-        throw new Error("Too many requests. Please try again later.");
-    }
-
-    if (response.status === 503) {
-        throw new Error("Book service temporarily unavailable.");
-    }
-
-    if (!response.ok) {
-        throw new Error("Failed to load book data.");
-    }
-
-    return response.json();
 }
 
 // Book search
@@ -121,7 +32,8 @@ export function searchBooks(
         }
     }
 
-    return fetchBookData<BookListResponse>(
+    return fetchCulturalData<BookListResponse>(
+        "books",
         `/search?${params}`,
         signal
     );
@@ -139,7 +51,8 @@ export function discoverBooks(
         page: String(page),
     });
 
-    return fetchBookData<BookListResponse>(
+    return fetchCulturalData<BookListResponse>(
+        "books",
         `/discover?${params}`,
         signal
     );
@@ -151,7 +64,8 @@ export function getBookDetails(
     id: string,
     signal?: AbortSignal
 ): Promise<BookDetails> {
-    return fetchBookData<BookDetails>(
+    return fetchCulturalData<BookDetails>(
+        "books",
         `/${encodeURIComponent(id)}`,
         signal
     );
@@ -169,7 +83,8 @@ export function searchAuthors(
         page: String(page),
     });
 
-    return fetchBookData<BookListResponse<AuthorSummary>>(
+    return fetchCulturalData<BookListResponse<AuthorSummary>>(
+        "books",
         `/authors/search?${params}`,
         signal
     );
@@ -181,7 +96,8 @@ export function getAuthorDetails(
     id: string,
     signal?: AbortSignal
 ): Promise<AuthorDetails> {
-    return fetchBookData<AuthorDetails>(
+    return fetchCulturalData<AuthorDetails>(
+        "books",
         `/authors/${encodeURIComponent(id)}`,
         signal
     );
@@ -198,7 +114,8 @@ export function getAuthorWorks(
         page: String(page),
     });
 
-    return fetchBookData<AuthorWorksResponse>(
+    return fetchCulturalData<AuthorWorksResponse>(
+        "books",
         `/authors/${encodeURIComponent(id)}/works?${params}`,
         signal
     );

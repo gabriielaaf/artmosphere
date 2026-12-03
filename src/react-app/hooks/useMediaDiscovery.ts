@@ -1,19 +1,8 @@
 import { useEffect, useState } from "react";
+import type { MediaGenre, PaginatedResponse } from "../../shared/types/cultural.types";
 
 const SEARCH_DEBOUNCE = 350;
 const DISCOVERY_LIMIT = 6;
-
-interface MediaGenre {
-    id: number;
-    name: string;
-}
-
-interface MediaListResponse<T> {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: T[];
-}
 
 interface MediaFilters<S extends string> {
     genreId?: number;
@@ -24,17 +13,17 @@ interface MediaFilters<S extends string> {
 interface MediaDiscoveryConfig<T, S extends string> {
     defaultSort: S;
     errorMessage: string;
-    getTrending: (signal?: AbortSignal) => Promise<MediaListResponse<T>>;
-    getPopular: (signal?: AbortSignal) => Promise<MediaListResponse<T>>;
-    getTopRated: (signal?: AbortSignal) => Promise<MediaListResponse<T>>;
+    getTrending: (signal?: AbortSignal) => Promise<PaginatedResponse<T>>;
+    getPopular: (signal?: AbortSignal) => Promise<PaginatedResponse<T>>;
+    getTopRated: (signal?: AbortSignal) => Promise<PaginatedResponse<T>>;
     getGenres: (signal?: AbortSignal) => Promise<MediaGenre[]>;
-    search: (query: string, page: number, signal?: AbortSignal) => Promise<MediaListResponse<T>>;
-    discover: (filters: MediaFilters<S>, page: number, signal?: AbortSignal) => Promise<MediaListResponse<T>>;
+    search: (query: string, page: number, signal?: AbortSignal) => Promise<PaginatedResponse<T>>;
+    discover: (filters: MediaFilters<S>, page: number, signal?: AbortSignal) => Promise<PaginatedResponse<T>>;
 }
 
 interface MediaResult<T> {
     key: string;
-    data: MediaListResponse<T> | null;
+    data: PaginatedResponse<T> | null;
     error: string;
 }
 

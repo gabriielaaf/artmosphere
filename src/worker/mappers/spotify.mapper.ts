@@ -1,4 +1,5 @@
 import type { SpotifyImage, SpotifyArtistReference, SpotifyArtist, SpotifyAlbum, SpotifyTrack, SpotifyTrackReference, SpotifyPaging } from "../types/spotify.types";
+import type { MusicArtistReference, ArtistSummary, AlbumSummary, TrackSummary, AlbumTrack, PaginatedResponse } from "../../shared/types/cultural.types";
 
 // Images
 
@@ -8,9 +9,7 @@ function getImageUrl(images?: SpotifyImage[]): string | null {
 
 // Artists
 
-export function mapSpotifyArtistReference(
-    artist: SpotifyArtistReference
-) {
+export function mapSpotifyArtistReference( artist: SpotifyArtistReference): MusicArtistReference {
     return {
         id: artist.id,
         name: artist.name,
@@ -19,7 +18,7 @@ export function mapSpotifyArtistReference(
     };
 }
 
-export function mapSpotifyArtist(artist: SpotifyArtist) {
+export function mapSpotifyArtist( artist: SpotifyArtist ): ArtistSummary {
     return {
         ...mapSpotifyArtistReference(artist),
         image_url: getImageUrl(artist.images),
@@ -29,7 +28,7 @@ export function mapSpotifyArtist(artist: SpotifyArtist) {
 
 // Albums
 
-export function mapSpotifyAlbum(album: SpotifyAlbum) {
+export function mapSpotifyAlbum( album: SpotifyAlbum ): AlbumSummary {
     return {
         id: album.id,
         type: "album" as const,
@@ -46,9 +45,7 @@ export function mapSpotifyAlbum(album: SpotifyAlbum) {
 
 // Tracks
 
-export function mapSpotifyTrackReference(
-    track: SpotifyTrackReference
-) {
+export function mapSpotifyTrackReference( track: SpotifyTrackReference ): AlbumTrack {
     return {
         id: track.id,
         type: "track" as const,
@@ -62,7 +59,7 @@ export function mapSpotifyTrackReference(
     };
 }
 
-export function mapSpotifyTrack(track: SpotifyTrack) {
+export function mapSpotifyTrack( track: SpotifyTrack ): TrackSummary {
     return {
         ...mapSpotifyTrackReference(track),
         image_url: getImageUrl(track.album.images),
@@ -78,10 +75,7 @@ export function mapSpotifyTrack(track: SpotifyTrack) {
 
 // Pagination
 
-export function mapSpotifyPage<T, R>(
-    response: SpotifyPaging<T>,
-    mapper: (item: T) => R
-) {
+export function mapSpotifyPage<T, R>( response: SpotifyPaging<T>, mapper: (item: T) => R ): PaginatedResponse<R> {
     return {
         page: Math.floor(response.offset / response.limit) + 1,
         total_pages: Math.min(

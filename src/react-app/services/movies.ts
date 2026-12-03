@@ -1,27 +1,7 @@
 import { fetchCulturalData } from "./api";
+import type { MovieListResponse, MovieGenre, MovieDetails, MovieCreditsResponse } from "../../shared/types/cultural.types";
 
-export interface MovieSummary {
-    id: number;
-    type: "movie";
-    title: string;
-    description: string | null;
-    image_url: string | null;
-    backdrop_url: string | null;
-    release_date: string | null;
-    genres: string[];
-}
-
-export interface MovieListResponse {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: MovieSummary[];
-}
-
-export interface MovieGenre {
-    id: number;
-    name: string;
-}
+export type { MovieSummary, MovieListResponse, MovieGenre, MovieDetails, MovieContributor, MovieContribution, MovieCreditsResponse } from "../../shared/types/cultural.types";
 
 export type MovieSortBy =
     | "popularity.desc"
@@ -96,29 +76,6 @@ export async function getMovieGenres(
     }>("movies", "/genres", signal);
 
     return response.genres;
-}
-
-export interface MovieDetails extends MovieSummary {
-    runtime: number | null;
-}
-
-export interface MovieContributor {
-    id: number;
-    name: string;
-    description: string | null;
-    image_url: string | null;
-    type: "person" | "group" | "other";
-}
-
-export interface MovieContribution {
-    contributor: MovieContributor;
-    role: "actor" | "director" | "writer";
-    character: string | null;
-}
-
-export interface MovieCreditsResponse {
-    id: number;
-    contributions: MovieContribution[];
 }
 
 export function getMovieDetails(

@@ -3,7 +3,8 @@ import { requireAuth } from "../middleware/auth.middleware";
 import { OpenLibraryRequestError, BOOK_PAGE_SIZE, BOOK_MAX_PAGES, searchOpenLibraryBooks, getOpenLibraryWork, getOpenLibrarySubject, searchOpenLibraryAuthors, getOpenLibraryAuthor, getOpenLibraryAuthorWorks, getOpenLibraryAuthorReferences } from "../clients/openlibrary.client";
 import { mapOpenLibraryBookSummary, mapOpenLibraryWork, mapOpenLibrarySubjectWork, mapOpenLibraryAuthor, mapOpenLibraryAuthorSummary, mapOpenLibraryPage } from "../mappers/openlibrary.mapper";
 import { bookIdSchema, authorIdSchema, bookPaginationSchema, bookSearchSchema, bookDiscoverSchema, authorSearchSchema } from "../schemas/book.schemas";
-import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/book.types";
+import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/book.types"; import type { BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
+
 
 const books = new Hono<{
     Bindings: Env;
@@ -20,7 +21,7 @@ books.use("*", requireAuth);
 
 // Response helpers
 
-function toBookResponse(book: BookDetails) {
+function toBookResponse(book: BookDetails): BookDetailsResponse {
     const { external_reference, authors, ...data } = book;
 
     return {
@@ -44,12 +45,8 @@ function toAuthorResponse<T extends AuthorDetails | AuthorSearchResult>(
     };
 }
 
-function buildPage<T, R>(
-    items: T[],
-    total: number,
-    page: number,
-    mapper: (item: T) => R | null
-) {
+function buildPage<T, R>(items: T[], total: number, page: number, mapper: (item: T) => R | null): PaginatedResponse<R> {
+
     const result = mapOpenLibraryPage(
         items,
         total,
@@ -186,7 +183,7 @@ books.get("/authors/search", async (c) => {
             (item) => {
                 const author = mapOpenLibraryAuthorSummary(item);
 
-                return author ? toAuthorResponse(author) : null;
+                return author ? toAuthorResponse(author) satisfies AuthorSummary : null;
             }
         )
     );
@@ -216,7 +213,7 @@ books.get("/authors/:id", async (c) => {
         }, 502);
     }
 
-    return c.json(toAuthorResponse(author));
+    return c.json(toAuthorResponse(author) satisfies AuthorDetailsResponse);
 });
 
 // Author bibliography
@@ -251,7 +248,7 @@ books.get("/authors/:id/works", async (c) => {
                 return book ? toBookResponse(book) : null;
             }
         ),
-    });
+    } satisfies AuthorWorksResponse);
 });
 
 // Book details

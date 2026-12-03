@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+
 import { requireAuth } from "../middleware/auth.middleware";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { searchTMDBMovies, getTMDBMovieGenres, getTMDBMovieDetails, getTMDBMovieCredits, getTMDBTrendingMovies, getTMDBPopularMovies, getTMDBTopRatedMovies, discoverTMDBMovies } from "../clients/tmdb-movie.client";
@@ -6,6 +7,7 @@ import { mapTMDBMovie, mapTMDBMovieSummary, mapTMDBMovieCredits } from "../mappe
 import { movieIdSchema, movieSearchSchema, moviePaginationSchema, movieTrendingSchema, movieDiscoverSchema } from "../schemas/movie.schemas";
 import type { MovieDetails, MovieSearchResult, MovieContribution } from "../types/movie.types";
 import type { TMDBMovieListResponse } from "../types/tmdb-movie.types";
+import type { MovieListResponse, MovieDetails as MovieDetailsResponse, MovieContribution as MovieContributionResponse, MovieCreditsResponse } from "../../shared/types/cultural.types";
 
 const movies = new Hono<{
     Bindings: Env;
@@ -31,7 +33,7 @@ function toMovieResponse<T extends MovieDetails | MovieSearchResult>(movie: T) {
 }
 
 // Remove provider-specific metadata from contributor responses.
-function toContributionResponse(contribution: MovieContribution) {
+function toContributionResponse(contribution: MovieContribution): MovieContributionResponse {
     const { external_reference, ...contributor } = contribution.contributor;
 
     return {
@@ -48,7 +50,8 @@ async function buildMovieList(
     env: Env,
     request: Promise<TMDBMovieListResponse>,
     maxPages: number = 500
-) {
+): Promise<MovieListResponse> {
+
     const [list, genres] = await Promise.all([
         request,
         getTMDBMovieGenres(env),
@@ -178,7 +181,7 @@ movies.get("/:id", async (c) => {
     );
 
     return c.json(
-        toMovieResponse(mapTMDBMovie(response))
+        toMovieResponse(mapTMDBMovie(response)) satisfies MovieDetailsResponse
     );
 });
 
@@ -199,7 +202,7 @@ movies.get("/:id/credits", async (c) => {
         id: result.data,
         contributions: mapTMDBMovieCredits(response)
             .map(toContributionResponse),
-    });
+    } satisfies MovieCreditsResponse);
 });
 
 // Handle movie API errors.

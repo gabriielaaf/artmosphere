@@ -1,91 +1,7 @@
-export type MusicCategory = "artists" | "albums" | "tracks";
+import { fetchCulturalData } from "./api";
+import type { MusicCategory, MusicArtistReference, ArtistSummary, AlbumSummary, TrackSummary, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
 
-export interface MusicArtistReference {
-    id: string;
-    name: string;
-    type: "artist";
-    spotify_url: string;
-}
-
-export interface ArtistSummary extends MusicArtistReference {
-    image_url: string | null;
-    genres: string[];
-}
-
-export interface AlbumSummary {
-    id: string;
-    type: "album";
-    title: string;
-    album_type: "album" | "single" | "compilation";
-    image_url: string | null;
-    release_date: string;
-    release_date_precision: "year" | "month" | "day";
-    total_tracks: number;
-    artists: MusicArtistReference[];
-    spotify_url: string;
-}
-
-export interface TrackAlbumReference {
-    id: string;
-    title: string;
-    image_url: string | null;
-    spotify_url: string;
-}
-
-export interface TrackSummary {
-    id: string;
-    type: "track";
-    title: string;
-    duration: number;
-    explicit: boolean;
-    disc_number: number;
-    track_number: number;
-    image_url: string | null;
-    release_date: string;
-    artists: MusicArtistReference[];
-    album: TrackAlbumReference;
-    spotify_url: string;
-}
-
-export type MusicSearchItem =
-    | ArtistSummary
-    | AlbumSummary
-    | TrackSummary;
-
-export interface MusicListResponse<T = MusicSearchItem> {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: T[];
-}
-
-async function fetchMusicData<T>(
-    path: string,
-    signal?: AbortSignal
-): Promise<T> {
-    const response = await fetch(`/api/music${path}`, {
-        credentials: "same-origin",
-        signal,
-    });
-
-    if (response.status === 401) {
-        throw new Error("Please log in to discover music.");
-    }
-
-    if (response.status === 429) {
-        throw new Error("Too many requests. Please try again later.");
-    }
-
-    if (response.status === 503) {
-        throw new Error("Music service temporarily unavailable.");
-    }
-
-    if (!response.ok) {
-        throw new Error("Failed to load music data.");
-    }
-
-    return response.json();
-}
+export type { MusicCategory, MusicArtistReference, ArtistSummary, AlbumSummary, TrackAlbumReference, TrackSummary, MusicSearchItem, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
 
 // Search
 
@@ -100,7 +16,8 @@ export function searchMusic(
         page: String(page),
     });
 
-    return fetchMusicData<MusicListResponse>(
+    return fetchCulturalData<MusicListResponse>(
+        "music",
         `/${category}/search?${params}`,
         signal
     );
@@ -134,7 +51,8 @@ export function getArtistDetails(
     id: string,
     signal?: AbortSignal
 ): Promise<ArtistSummary> {
-    return fetchMusicData<ArtistSummary>(
+    return fetchCulturalData<ArtistSummary>(
+        "music",
         `/artists/${encodeURIComponent(id)}`,
         signal
     );
@@ -151,16 +69,12 @@ export function getArtistAlbums(
         page: String(page),
     });
 
-    return fetchMusicData<MusicListResponse<AlbumSummary>>(
+    return fetchCulturalData<MusicListResponse<AlbumSummary>>(
+        "music",
         `/artists/${encodeURIComponent(id)}/albums?${params}`,
         signal
     );
 }
-
-export type AlbumTrack = Omit<
-    TrackSummary,
-    "image_url" | "release_date" | "album"
->;
 
 // Album details
 
@@ -168,7 +82,8 @@ export function getAlbumDetails(
     id: string,
     signal?: AbortSignal
 ): Promise<AlbumSummary> {
-    return fetchMusicData<AlbumSummary>(
+    return fetchCulturalData<AlbumSummary>(
+        "music",
         `/albums/${encodeURIComponent(id)}`,
         signal
     );
@@ -185,7 +100,8 @@ export function getAlbumTracks(
         page: String(page),
     });
 
-    return fetchMusicData<MusicListResponse<AlbumTrack>>(
+    return fetchCulturalData<MusicListResponse<AlbumTrack>>(
+        "music",
         `/albums/${encodeURIComponent(id)}/tracks?${params}`,
         signal
     );
@@ -197,7 +113,8 @@ export function getTrackDetails(
     id: string,
     signal?: AbortSignal
 ): Promise<TrackSummary> {
-    return fetchMusicData<TrackSummary>(
+    return fetchCulturalData<TrackSummary>(
+        "music",
         `/tracks/${encodeURIComponent(id)}`,
         signal
     );

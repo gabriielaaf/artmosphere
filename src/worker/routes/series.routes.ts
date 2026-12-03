@@ -1,9 +1,11 @@
 import { Hono } from "hono";
+
 import { requireAuth } from "../middleware/auth.middleware";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { searchTMDBSeries, getTMDBSeriesGenres, getTMDBSeriesDetails, getTMDBSeriesCredits, getTMDBTrendingSeries, getTMDBPopularSeries, getTMDBTopRatedSeries, discoverTMDBSeries } from "../clients/tmdb-series.client";
 import { mapTMDBSeries, mapTMDBSeriesSummary, mapTMDBSeriesCreators, mapTMDBSeriesCredits } from "../mappers/tmdb-series.mapper";
 import { seriesIdSchema, seriesSearchSchema, seriesPaginationSchema, seriesTrendingSchema, seriesDiscoverSchema } from "../schemas/series.schemas";
+import type { SeriesListResponse, SeriesDetails as SeriesDetailsResponse, SeriesContribution as SeriesContributionResponse, SeriesCreditsResponse } from "../../shared/types/cultural.types";
 import type { SeriesDetails, SeriesSearchResult, SeriesContribution } from "../types/series.types";
 import type { TMDBSeriesListResponse } from "../types/tmdb-series.types";
 
@@ -31,7 +33,7 @@ function toSeriesResponse<T extends SeriesDetails | SeriesSearchResult>(
     };
 }
 
-function toContributionResponse(contribution: SeriesContribution) {
+function toContributionResponse(contribution: SeriesContribution): SeriesContributionResponse {
     const { external_reference, ...contributor } = contribution.contributor;
 
     return {
@@ -46,8 +48,9 @@ function toContributionResponse(contribution: SeriesContribution) {
 async function buildSeriesList(
     env: Env,
     request: Promise<TMDBSeriesListResponse>,
-    maxPages = 500
-) {
+    maxPages: number = 500
+): Promise<SeriesListResponse> {
+    
     const [list, genres] = await Promise.all([
         request,
         getTMDBSeriesGenres(env),
@@ -191,7 +194,7 @@ series.get("/:id", async (c) => {
     );
 
     return c.json(
-        toSeriesResponse(mapTMDBSeries(response))
+        toSeriesResponse(mapTMDBSeries(response)) satisfies SeriesDetailsResponse
     );
 });
 
@@ -218,7 +221,7 @@ series.get("/:id/credits", async (c) => {
     return c.json({
         id: result.data,
         contributions: contributions.map(toContributionResponse),
-    });
+    } satisfies SeriesCreditsResponse);
 });
 
 
