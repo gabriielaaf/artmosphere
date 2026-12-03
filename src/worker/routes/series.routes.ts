@@ -1,12 +1,11 @@
 import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
-import { TMDBRequestError } from "../clients/tmdb.client";
-import { searchTMDBSeries, getTMDBSeriesGenres, getTMDBSeriesDetails, getTMDBSeriesCredits, getTMDBTrendingSeries, getTMDBPopularSeries, getTMDBTopRatedSeries, discoverTMDBSeries } from "../clients/tmdb-series.client";
+import { TMDBRequestError, searchTMDB, getTMDBGenres, getTMDBDetails, getTMDBCredits, getTMDBTrending, getTMDBPopular, getTMDBTopRated, discoverTMDB } from "../clients/tmdb.client";
+import { toTMDBResponse, toTMDBContributionResponse, mapTMDBList } from "../mappers/tmdb.mapper";
 import { mapTMDBSeries, mapTMDBSeriesSummary, mapTMDBSeriesCreators, mapTMDBSeriesCredits } from "../mappers/tmdb-series.mapper";
-import { seriesIdSchema, seriesSearchSchema, seriesPaginationSchema, seriesTrendingSchema, seriesDiscoverSchema } from "../schemas/series.schemas";
-import type { SeriesListResponse, SeriesDetails as SeriesDetailsResponse, SeriesContribution as SeriesContributionResponse, SeriesCreditsResponse } from "../../shared/types/cultural.types";
-import type { SeriesDetails, SeriesSearchResult, SeriesContribution } from "../types/series.types";
+import { tmdbIdSchema, tmdbSearchSchema, tmdbPaginationSchema, tmdbTrendingSchema, seriesDiscoverSchema } from "../schemas/tmdb.schemas";
+import type { SeriesListResponse, SeriesDetails as SeriesDetailsResponse, SeriesCreditsResponse } from "../../shared/types/cultural.types";
 import type { TMDBSeriesListResponse } from "../types/tmdb-series.types";
 
 const series = new Hono<{
@@ -22,57 +21,28 @@ const series = new Hono<{
 
 series.use("*", requireAuth);
 
-function toSeriesResponse<T extends SeriesDetails | SeriesSearchResult>(
-    series: T
-) {
-    const { external_reference, ...data } = series;
-
-    return {
-        ...data,
-        id: Number(external_reference.external_id),
-    };
-}
-
-function toContributionResponse(contribution: SeriesContribution): SeriesContributionResponse {
-    const { external_reference, ...contributor } = contribution.contributor;
-
-    return {
-        ...contribution,
-        contributor: {
-            ...contributor,
-            id: Number(external_reference.external_id),
-        },
-    };
-}
-
 async function buildSeriesList(
     env: Env,
     request: Promise<TMDBSeriesListResponse>,
-    maxPages: number = 500
+    maxPages = 500
 ): Promise<SeriesListResponse> {
-    
     const [list, genres] = await Promise.all([
         request,
-        getTMDBSeriesGenres(env),
+        getTMDBGenres(env, "tv"),
     ]);
 
-    return {
-        page: list.page,
-        total_pages: Math.min(list.total_pages, maxPages),
-        total_results: list.total_results,
-        results: list.results.map((series) =>
-            toSeriesResponse(
-                mapTMDBSeriesSummary(series, genres.genres)
-            )
-        ),
-    };
+    return mapTMDBList(
+        list,
+        genres.genres,
+        mapTMDBSeriesSummary,
+        maxPages
+    );
 }
-
 
 // Search
 
 series.get("/search", async (c) => {
-    const result = seriesSearchSchema.safeParse(c.req.query());
+    const result = tmdbSearchSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid search parameters" }, 400);
@@ -83,7 +53,7 @@ series.get("/search", async (c) => {
     return c.json(
         await buildSeriesList(
             c.env,
-            searchTMDBSeries(c.env, query, page)
+            searchTMDB(c.env, "tv", query, page)
         )
     );
 });
@@ -92,7 +62,7 @@ series.get("/search", async (c) => {
 // Trending
 
 series.get("/trending", async (c) => {
-    const result = seriesTrendingSchema.safeParse(c.req.query());
+    const result = tmdbTrendingSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid trending parameters" }, 400);
@@ -101,7 +71,7 @@ series.get("/trending", async (c) => {
     return c.json(
         await buildSeriesList(
             c.env,
-            getTMDBTrendingSeries(c.env, result.data.timeWindow),
+            getTMDBTrending(c.env, "tv", result.data.timeWindow),
             1
         )
     );
@@ -111,7 +81,7 @@ series.get("/trending", async (c) => {
 // Popular
 
 series.get("/popular", async (c) => {
-    const result = seriesPaginationSchema.safeParse(c.req.query());
+    const result = tmdbPaginationSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid page" }, 400);
@@ -120,7 +90,7 @@ series.get("/popular", async (c) => {
     return c.json(
         await buildSeriesList(
             c.env,
-            getTMDBPopularSeries(c.env, result.data.page)
+            getTMDBPopular(c.env, "tv", result.data.page)
         )
     );
 });
@@ -129,7 +99,7 @@ series.get("/popular", async (c) => {
 // Top rated
 
 series.get("/top-rated", async (c) => {
-    const result = seriesPaginationSchema.safeParse(c.req.query());
+    const result = tmdbPaginationSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid page" }, 400);
@@ -138,7 +108,7 @@ series.get("/top-rated", async (c) => {
     return c.json(
         await buildSeriesList(
             c.env,
-            getTMDBTopRatedSeries(c.env, result.data.page)
+            getTMDBTopRated(c.env, "tv", result.data.page)
         )
     );
 });
@@ -158,8 +128,9 @@ series.get("/discover", async (c) => {
     return c.json(
         await buildSeriesList(
             c.env,
-            discoverTMDBSeries(
+            discoverTMDB(
                 c.env,
+                "tv",
                 { genreId, year, sortBy },
                 page
             )
@@ -171,7 +142,7 @@ series.get("/discover", async (c) => {
 // Genres
 
 series.get("/genres", async (c) => {
-    const response = await getTMDBSeriesGenres(c.env);
+    const response = await getTMDBGenres(c.env, "tv");
 
     return c.json({
         genres: response.genres,
@@ -182,35 +153,34 @@ series.get("/genres", async (c) => {
 // Details
 
 series.get("/:id", async (c) => {
-    const result = seriesIdSchema.safeParse(c.req.param("id"));
+    const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
     if (!result.success) {
         return c.json({ error: "Invalid series ID" }, 400);
     }
 
-    const response = await getTMDBSeriesDetails(
+    const response = await getTMDBDetails(
         c.env,
+        "tv",
         result.data
     );
 
-    return c.json(
-        toSeriesResponse(mapTMDBSeries(response)) satisfies SeriesDetailsResponse
-    );
+    return c.json(toTMDBResponse(mapTMDBSeries(response)) satisfies SeriesDetailsResponse);
 });
 
 
 // Credits
 
 series.get("/:id/credits", async (c) => {
-    const result = seriesIdSchema.safeParse(c.req.param("id"));
+    const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
     if (!result.success) {
         return c.json({ error: "Invalid series ID" }, 400);
     }
 
     const [details, credits] = await Promise.all([
-        getTMDBSeriesDetails(c.env, result.data),
-        getTMDBSeriesCredits(c.env, result.data),
+        getTMDBDetails(c.env, "tv", result.data),
+        getTMDBCredits(c.env, "tv", result.data),
     ]);
 
     const contributions = [
@@ -220,7 +190,7 @@ series.get("/:id/credits", async (c) => {
 
     return c.json({
         id: result.data,
-        contributions: contributions.map(toContributionResponse),
+        contributions: contributions.map(toTMDBContributionResponse),
     } satisfies SeriesCreditsResponse);
 });
 

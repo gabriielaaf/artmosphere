@@ -1,13 +1,12 @@
 import { Hono } from "hono";
 
 import { requireAuth } from "../middleware/auth.middleware";
-import { TMDBRequestError } from "../clients/tmdb.client";
-import { searchTMDBMovies, getTMDBMovieGenres, getTMDBMovieDetails, getTMDBMovieCredits, getTMDBTrendingMovies, getTMDBPopularMovies, getTMDBTopRatedMovies, discoverTMDBMovies } from "../clients/tmdb-movie.client";
+import { TMDBRequestError, searchTMDB, getTMDBGenres, getTMDBDetails, getTMDBCredits, getTMDBTrending, getTMDBPopular, getTMDBTopRated, discoverTMDB } from "../clients/tmdb.client";
+import { toTMDBResponse, toTMDBContributionResponse, mapTMDBList } from "../mappers/tmdb.mapper";
 import { mapTMDBMovie, mapTMDBMovieSummary, mapTMDBMovieCredits } from "../mappers/tmdb-movie.mapper";
-import { movieIdSchema, movieSearchSchema, moviePaginationSchema, movieTrendingSchema, movieDiscoverSchema } from "../schemas/movie.schemas";
-import type { MovieDetails, MovieSearchResult, MovieContribution } from "../types/movie.types";
+import { tmdbIdSchema, tmdbSearchSchema, tmdbPaginationSchema, tmdbTrendingSchema, movieDiscoverSchema } from "../schemas/tmdb.schemas";
 import type { TMDBMovieListResponse } from "../types/tmdb-movie.types";
-import type { MovieListResponse, MovieDetails as MovieDetailsResponse, MovieContribution as MovieContributionResponse, MovieCreditsResponse } from "../../shared/types/cultural.types";
+import type { MovieListResponse, MovieDetails as MovieDetailsResponse, MovieCreditsResponse } from "../../shared/types/cultural.types";
 
 const movies = new Hono<{
     Bindings: Env;
@@ -22,56 +21,28 @@ const movies = new Hono<{
 
 movies.use("*", requireAuth);
 
-// Remove provider-specific metadata from movie responses.
-function toMovieResponse<T extends MovieDetails | MovieSearchResult>(movie: T) {
-    const { external_reference, ...data } = movie;
-
-    return {
-        ...data,
-        id: Number(external_reference.external_id),
-    };
-}
-
-// Remove provider-specific metadata from contributor responses.
-function toContributionResponse(contribution: MovieContribution): MovieContributionResponse {
-    const { external_reference, ...contributor } = contribution.contributor;
-
-    return {
-        ...contribution,
-        contributor: {
-            ...contributor,
-            id: Number(external_reference.external_id),
-        },
-    };
-}
-
 // Build a normalized paginated movie response.
 async function buildMovieList(
     env: Env,
     request: Promise<TMDBMovieListResponse>,
-    maxPages: number = 500
+    maxPages = 500
 ): Promise<MovieListResponse> {
-
     const [list, genres] = await Promise.all([
         request,
-        getTMDBMovieGenres(env),
+        getTMDBGenres(env, "movie"),
     ]);
 
-    return {
-        page: list.page,
-        total_pages: Math.min(list.total_pages, maxPages),
-        total_results: list.total_results,
-        results: list.results.map((movie) =>
-            toMovieResponse(
-                mapTMDBMovieSummary(movie, genres.genres)
-            )
-        ),
-    };
+    return mapTMDBList(
+        list,
+        genres.genres,
+        mapTMDBMovieSummary,
+        maxPages
+    );
 }
 
 // Search movies.
 movies.get("/search", async (c) => {
-    const result = movieSearchSchema.safeParse(c.req.query());
+    const result = tmdbSearchSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid search parameters" }, 400);
@@ -81,7 +52,7 @@ movies.get("/search", async (c) => {
 
     const response = await buildMovieList(
         c.env,
-        searchTMDBMovies(c.env, query, page)
+        searchTMDB(c.env, "movie", query, page)
     );
 
     return c.json(response);
@@ -89,7 +60,7 @@ movies.get("/search", async (c) => {
 
 // Get trending movies.
 movies.get("/trending", async (c) => {
-    const result = movieTrendingSchema.safeParse(c.req.query());
+    const result = tmdbTrendingSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid trending parameters" }, 400);
@@ -97,7 +68,7 @@ movies.get("/trending", async (c) => {
 
     const response = await buildMovieList(
         c.env,
-        getTMDBTrendingMovies(c.env, result.data.timeWindow),
+        getTMDBTrending(c.env, "movie", result.data.timeWindow),
         1
     );
 
@@ -106,7 +77,7 @@ movies.get("/trending", async (c) => {
 
 // Get popular movies.
 movies.get("/popular", async (c) => {
-    const result = moviePaginationSchema.safeParse(c.req.query());
+    const result = tmdbPaginationSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid page" }, 400);
@@ -114,7 +85,7 @@ movies.get("/popular", async (c) => {
 
     const response = await buildMovieList(
         c.env,
-        getTMDBPopularMovies(c.env, result.data.page)
+        getTMDBPopular(c.env, "movie", result.data.page)
     );
 
     return c.json(response);
@@ -122,7 +93,7 @@ movies.get("/popular", async (c) => {
 
 // Get top-rated movies.
 movies.get("/top-rated", async (c) => {
-    const result = moviePaginationSchema.safeParse(c.req.query());
+    const result = tmdbPaginationSchema.safeParse(c.req.query());
 
     if (!result.success) {
         return c.json({ error: "Invalid page" }, 400);
@@ -130,7 +101,7 @@ movies.get("/top-rated", async (c) => {
 
     const response = await buildMovieList(
         c.env,
-        getTMDBTopRatedMovies(c.env, result.data.page)
+        getTMDBTopRated(c.env, "movie", result.data.page)
     );
 
     return c.json(response);
@@ -148,8 +119,9 @@ movies.get("/discover", async (c) => {
 
     const response = await buildMovieList(
         c.env,
-        discoverTMDBMovies(
+        discoverTMDB(
             c.env,
+            "movie",
             { genreId, year, sortBy },
             page
         )
@@ -160,7 +132,7 @@ movies.get("/discover", async (c) => {
 
 // Get available movie genres.
 movies.get("/genres", async (c) => {
-    const response = await getTMDBMovieGenres(c.env);
+    const response = await getTMDBGenres(c.env, "movie");
 
     return c.json({
         genres: response.genres,
@@ -169,39 +141,39 @@ movies.get("/genres", async (c) => {
 
 // Get movie details.
 movies.get("/:id", async (c) => {
-    const result = movieIdSchema.safeParse(c.req.param("id"));
+    const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
     if (!result.success) {
         return c.json({ error: "Invalid movie ID" }, 400);
     }
 
-    const response = await getTMDBMovieDetails(
+    const response = await getTMDBDetails(
         c.env,
+        "movie",
         result.data
     );
 
-    return c.json(
-        toMovieResponse(mapTMDBMovie(response)) satisfies MovieDetailsResponse
-    );
+    return c.json(toTMDBResponse(mapTMDBMovie(response)) satisfies MovieDetailsResponse);
 });
 
 // Get movie credits.
 movies.get("/:id/credits", async (c) => {
-    const result = movieIdSchema.safeParse(c.req.param("id"));
+    const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
     if (!result.success) {
         return c.json({ error: "Invalid movie ID" }, 400);
     }
 
-    const response = await getTMDBMovieCredits(
+    const response = await getTMDBCredits(
         c.env,
+        "movie",
         result.data
     );
 
     return c.json({
         id: result.data,
         contributions: mapTMDBMovieCredits(response)
-            .map(toContributionResponse),
+            .map(toTMDBContributionResponse),
     } satisfies MovieCreditsResponse);
 });
 

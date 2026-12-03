@@ -1,4 +1,25 @@
+import type { TMDBGenreResponse, TMDBTrendingTimeWindow } from "../types/tmdb.types";
+import type { TMDBMovieDetails, TMDBMovieCredits, TMDBMovieListResponse, TMDBMovieDiscoverFilters } from "../types/tmdb-movie.types";
+import type { TMDBSeriesDetails, TMDBSeriesCredits, TMDBSeriesListResponse, TMDBSeriesDiscoverFilters } from "../types/tmdb-series.types";
+
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+
+type TMDBMediaType = "movie" | "tv";
+
+interface TMDBMediaTypes {
+    movie: {
+        details: TMDBMovieDetails;
+        credits: TMDBMovieCredits;
+        list: TMDBMovieListResponse;
+        filters: TMDBMovieDiscoverFilters;
+    };
+    tv: {
+        details: TMDBSeriesDetails;
+        credits: TMDBSeriesCredits;
+        list: TMDBSeriesListResponse;
+        filters: TMDBSeriesDiscoverFilters;
+    };
+}
 
 export class TMDBRequestError extends Error {
     constructor(public readonly status: number | null) {
@@ -12,12 +33,16 @@ export class TMDBRequestError extends Error {
     }
 }
 
-export async function tmdbGet<T>(
+// HTTP requests
+
+async function tmdbGet<T>(
     env: Env,
     path: string,
     params: Record<string, string> = {}
 ): Promise<T> {
     const url = new URL(`${TMDB_BASE_URL}${path}`);
+
+    url.searchParams.set("language", "en-US");
 
     for (const [key, value] of Object.entries(params)) {
         url.searchParams.set(key, value);
@@ -44,4 +69,126 @@ export async function tmdbGet<T>(
 
         throw new TMDBRequestError(null);
     }
+}
+
+// Search
+
+export function searchTMDB<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    query: string,
+    page = 1
+): Promise<TMDBMediaTypes[T]["list"]> {
+    return tmdbGet(env, `/search/${media}`, {
+        query,
+        page: String(page),
+        include_adult: "false",
+    });
+}
+
+// Genres
+
+export function getTMDBGenres(
+    env: Env,
+    media: TMDBMediaType
+): Promise<TMDBGenreResponse> {
+    return tmdbGet(env, `/genre/${media}/list`);
+}
+
+// Details
+
+export function getTMDBDetails<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    id: number
+): Promise<TMDBMediaTypes[T]["details"]> {
+    return tmdbGet(env, `/${media}/${id}`);
+}
+
+// Credits
+
+export function getTMDBCredits<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    id: number
+): Promise<TMDBMediaTypes[T]["credits"]> {
+    const endpoint = media === "movie"
+        ? "credits"
+        : "aggregate_credits";
+
+    return tmdbGet(env, `/${media}/${id}/${endpoint}`);
+}
+
+// Trending
+
+export function getTMDBTrending<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    timeWindow: TMDBTrendingTimeWindow = "week"
+): Promise<TMDBMediaTypes[T]["list"]> {
+    return tmdbGet(env, `/trending/${media}/${timeWindow}`);
+}
+
+// Popular
+
+export function getTMDBPopular<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    page = 1
+): Promise<TMDBMediaTypes[T]["list"]> {
+    return tmdbGet(env, `/${media}/popular`, {
+        page: String(page),
+    });
+}
+
+// Top rated
+
+export function getTMDBTopRated<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    page = 1
+): Promise<TMDBMediaTypes[T]["list"]> {
+    return tmdbGet(env, `/${media}/top_rated`, {
+        page: String(page),
+    });
+}
+
+// Discover
+
+export function discoverTMDB<T extends TMDBMediaType>(
+    env: Env,
+    media: T,
+    filters: TMDBMediaTypes[T]["filters"] = {},
+    page = 1
+): Promise<TMDBMediaTypes[T]["list"]> {
+    const params: Record<string, string> = {
+        include_adult: "false",
+        page: String(page),
+        sort_by: filters.sortBy ?? "popularity.desc",
+    };
+
+    if (media === "movie") {
+        params.include_video = "false";
+    }
+
+    if (filters.genreId !== undefined) {
+        params.with_genres = String(filters.genreId);
+    }
+
+    if (filters.year !== undefined) {
+        if (media === "movie") {
+            params.primary_release_year = String(filters.year);
+        } else {
+            const year = String(filters.year).padStart(4, "0");
+
+            params["first_air_date.gte"] = `${year}-01-01`;
+            params["first_air_date.lte"] = `${year}-12-31`;
+        }
+    }
+
+    if (filters.sortBy === "vote_average.desc") {
+        params["vote_count.gte"] = "200";
+    }
+
+    return tmdbGet(env, `/discover/${media}`, params);
 }
