@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getBookDetails, formatAuthors } from "../services/books";
+import { getBookDetails } from "../services/books";
 import type { BookDetails as Book } from "../services/books";
 
 interface BookResult {
@@ -117,9 +117,32 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
 
                                 {/* Authors */}
 
-                                <p className="mt-5 text-lg text-neutral-300">
-                                    {formatAuthors(book.authors)}
-                                </p>
+                                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-lg">
+                                    {book.authors.length === 0 ? (
+                                        <span className="text-neutral-400">
+                                            Unknown author
+                                        </span>
+                                    ) : (
+                                        book.authors.map((author, index) =>
+                                            author.id ? (
+                                                <Link
+                                                    key={author.id}
+                                                    to={`/books/authors/${author.id}`}
+                                                    className="text-orange-500 hover:text-orange-400 hover:underline"
+                                                >
+                                                    {author.name || "Unknown author"}
+                                                </Link>
+                                            ) : (
+                                                <span
+                                                    key={index}
+                                                    className="text-neutral-300"
+                                                >
+                                                    {author.name || "Unknown author"}
+                                                </span>
+                                            )
+                                        )
+                                    )}
+                                </div>
 
                                 {/* Metadata */}
 

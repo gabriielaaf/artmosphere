@@ -20,6 +20,7 @@ import Tracks from "./pages/Tracks";
 import TrackDetails from "./pages/TrackDetails";
 import Books from "./pages/Books";
 import BookDetails from "./pages/BookDetails";
+import AuthorDetails from "./pages/AuthorDetails";
 
 function App() {
     return (
@@ -48,6 +49,7 @@ function App() {
                 <Route path="/music/tracks/:id" element={<TrackDetails />} />
                 <Route path="/discover/books" element={<Books />} />
                 <Route path="/books/:id" element={<BookDetails />} />
+                <Route path="/authors/:id" element={<AuthorDetails />} />
             </Routes>
         </BrowserRouter>
     );
