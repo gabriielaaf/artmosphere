@@ -1,3 +1,5 @@
+import { fetchCulturalData } from "./api";
+
 export interface MovieSummary {
     id: number;
     type: "movie";
@@ -32,36 +34,16 @@ export interface MovieFilters {
     sortBy?: MovieSortBy;
 }
 
-async function fetchMovieData<T>(
-    path: string,
-    signal?: AbortSignal
-): Promise<T> {
-    const response = await fetch(`/api/movies${path}`, {
-        credentials: "same-origin",
-        signal,
-    });
-
-    if (response.status === 401) {
-        throw new Error("Please log in to discover movies.");
-    }
-
-    if (!response.ok) {
-        throw new Error("Failed to load movie data.");
-    }
-
-    return response.json();
-}
-
 export function getTrendingMovies(signal?: AbortSignal) {
-    return fetchMovieData<MovieListResponse>("/trending", signal);
+    return fetchCulturalData<MovieListResponse>("movies", "/trending", signal);
 }
 
 export function getPopularMovies(signal?: AbortSignal) {
-    return fetchMovieData<MovieListResponse>("/popular", signal);
+    return fetchCulturalData<MovieListResponse>("movies", "/popular", signal);
 }
 
 export function getTopRatedMovies(signal?: AbortSignal) {
-    return fetchMovieData<MovieListResponse>("/top-rated", signal);
+    return fetchCulturalData<MovieListResponse>("movies", "/top-rated", signal);
 }
 
 export function searchMovies(
@@ -74,7 +56,8 @@ export function searchMovies(
         page: String(page),
     });
 
-    return fetchMovieData<MovieListResponse>(
+    return fetchCulturalData<MovieListResponse>(
+        "movies",
         `/search?${params}`,
         signal
     );
@@ -98,7 +81,8 @@ export function discoverMovies(
         params.set("year", String(filters.year));
     }
 
-    return fetchMovieData<MovieListResponse>(
+    return fetchCulturalData<MovieListResponse>(
+        "movies",
         `/discover?${params}`,
         signal
     );
@@ -107,9 +91,9 @@ export function discoverMovies(
 export async function getMovieGenres(
     signal?: AbortSignal
 ): Promise<MovieGenre[]> {
-    const response = await fetchMovieData<{
+    const response = await fetchCulturalData<{
         genres: MovieGenre[];
-    }>("/genres", signal);
+    }>("movies", "/genres", signal);
 
     return response.genres;
 }
@@ -141,7 +125,8 @@ export function getMovieDetails(
     id: number,
     signal?: AbortSignal
 ) {
-    return fetchMovieData<MovieDetails>(
+    return fetchCulturalData<MovieDetails>(
+        "movies",
         `/${id}`,
         signal
     );
@@ -151,7 +136,8 @@ export function getMovieCredits(
     id: number,
     signal?: AbortSignal
 ) {
-    return fetchMovieData<MovieCreditsResponse>(
+    return fetchCulturalData<MovieCreditsResponse>(
+        "movies",
         `/${id}/credits`,
         signal
     );
