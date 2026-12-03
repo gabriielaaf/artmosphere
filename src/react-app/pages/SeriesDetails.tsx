@@ -165,12 +165,7 @@ function SeriesDetailsContent({
 
     const creators = Array.from(
         new Map(
-            contributions
-                .filter((contribution) => contribution.role === "creator")
-                .map((contribution) => [
-                    contribution.contributor.id,
-                    contribution.contributor,
-                ])
+            series.creators.map((creator) => [creator.id, creator])
         ).values()
     );
 

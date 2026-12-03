@@ -1,3 +1,5 @@
+// Common types
+
 export interface PaginatedResponse<T> {
     page: number;
     total_pages: number;
@@ -66,6 +68,7 @@ export interface SeriesDetails extends SeriesSummary {
     seasons: number | null;
     episodes: number | null;
     status: string | null;
+    creators: SeriesContributor[];
 }
 
 export type SeriesListResponse = PaginatedResponse<SeriesSummary>;
@@ -171,6 +174,8 @@ export interface BookSummary {
 }
 
 export type BookDetails = BookSummary;
+
+// Authors
 
 export interface AuthorSummary {
     id: string;

@@ -58,7 +58,6 @@ series.get("/search", async (c) => {
     );
 });
 
-
 // Trending
 
 series.get("/trending", async (c) => {
@@ -77,7 +76,6 @@ series.get("/trending", async (c) => {
     );
 });
 
-
 // Popular
 
 series.get("/popular", async (c) => {
@@ -95,7 +93,6 @@ series.get("/popular", async (c) => {
     );
 });
 
-
 // Top rated
 
 series.get("/top-rated", async (c) => {
@@ -112,7 +109,6 @@ series.get("/top-rated", async (c) => {
         )
     );
 });
-
 
 // Discover
 
@@ -138,7 +134,6 @@ series.get("/discover", async (c) => {
     );
 });
 
-
 // Genres
 
 series.get("/genres", async (c) => {
@@ -148,7 +143,6 @@ series.get("/genres", async (c) => {
         genres: response.genres,
     });
 });
-
 
 // Details
 
@@ -165,9 +159,12 @@ series.get("/:id", async (c) => {
         result.data
     );
 
-    return c.json(toTMDBResponse(mapTMDBSeries(response)) satisfies SeriesDetailsResponse);
+    return c.json({
+        ...toTMDBResponse(mapTMDBSeries(response)),
+        creators: mapTMDBSeriesCreators(response)
+            .map((contribution) => toTMDBResponse(contribution.contributor)),
+    } satisfies SeriesDetailsResponse);
 });
-
 
 // Credits
 
@@ -178,22 +175,18 @@ series.get("/:id/credits", async (c) => {
         return c.json({ error: "Invalid series ID" }, 400);
     }
 
-    const [details, credits] = await Promise.all([
-        getTMDBDetails(c.env, "tv", result.data),
-        getTMDBCredits(c.env, "tv", result.data),
-    ]);
-
-    const contributions = [
-        ...mapTMDBSeriesCreators(details),
-        ...mapTMDBSeriesCredits(credits),
-    ];
+    const response = await getTMDBCredits(
+        c.env,
+        "tv",
+        result.data
+    );
 
     return c.json({
         id: result.data,
-        contributions: contributions.map(toTMDBContributionResponse),
+        contributions: mapTMDBSeriesCredits(response)
+            .map(toTMDBContributionResponse),
     } satisfies SeriesCreditsResponse);
 });
-
 
 // Error handling
 

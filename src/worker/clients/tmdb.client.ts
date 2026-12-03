@@ -3,6 +3,7 @@ import type { TMDBMovieDetails, TMDBMovieCredits, TMDBMovieListResponse, TMDBMov
 import type { TMDBSeriesDetails, TMDBSeriesCredits, TMDBSeriesListResponse, TMDBSeriesDiscoverFilters } from "../types/tmdb-series.types";
 
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+const GENRES_CACHE_TTL = 24 * 60 * 60;
 
 type TMDBMediaType = "movie" | "tv";
 
@@ -88,11 +89,43 @@ export function searchTMDB<T extends TMDBMediaType>(
 
 // Genres
 
-export function getTMDBGenres(
+export async function getTMDBGenres(
     env: Env,
     media: TMDBMediaType
 ): Promise<TMDBGenreResponse> {
-    return tmdbGet(env, `/genre/${media}/list`);
+    const cacheKey = `tmdb:v1:genres:${media}:en-US`;
+
+    try {
+        const cached = await env.CULTURAL_CACHE.get<TMDBGenreResponse>(
+            cacheKey,
+            "json"
+        );
+
+        if (cached !== null) {
+            return cached;
+        }
+    } catch (error) {
+        console.warn("TMDB genres cache read failed", error);
+    }
+
+    const genres = await tmdbGet<TMDBGenreResponse>(
+        env,
+        `/genre/${media}/list`
+    );
+
+    try {
+        await env.CULTURAL_CACHE.put(
+            cacheKey,
+            JSON.stringify(genres),
+            {
+                expirationTtl: GENRES_CACHE_TTL,
+            }
+        );
+    } catch (error) {
+        console.warn("TMDB genres cache write failed", error);
+    }
+
+    return genres;
 }
 
 // Details

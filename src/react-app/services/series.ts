@@ -1,25 +1,9 @@
-export interface SeriesSummary {
-    id: number;
-    type: "tv_show";
-    title: string;
-    description: string | null;
-    image_url: string | null;
-    backdrop_url: string | null;
-    release_date: string | null;
-    genres: string[];
-}
+import { fetchCulturalData } from "./api";
 
-export interface SeriesListResponse {
-    page: number;
-    total_pages: number;
-    total_results: number;
-    results: SeriesSummary[];
-}
+import type { SeriesListResponse, SeriesGenre, SeriesDetails, SeriesCreditsResponse } from "../../shared/types/cultural.types";
+export type { SeriesSummary, SeriesListResponse, SeriesGenre, SeriesDetails, SeriesContributor, SeriesContribution, SeriesCreditsResponse } from "../../shared/types/cultural.types";
 
-export interface SeriesGenre {
-    id: number;
-    name: string;
-}
+// Filters
 
 export type SeriesSortBy =
     | "popularity.desc"
@@ -32,63 +16,37 @@ export interface SeriesFilters {
     sortBy?: SeriesSortBy;
 }
 
-export interface SeriesDetails extends SeriesSummary {
-    runtime: number | null;
-    seasons: number | null;
-    episodes: number | null;
-    status: string | null;
-}
-
-export interface SeriesContributor {
-    id: number;
-    name: string;
-    description: string | null;
-    image_url: string | null;
-    type: "person" | "group" | "other";
-}
-
-export interface SeriesContribution {
-    contributor: SeriesContributor;
-    role: "actor" | "creator";
-    character: string | null;
-}
-
-export interface SeriesCreditsResponse {
-    id: number;
-    contributions: SeriesContribution[];
-}
-
-async function fetchSeriesData<T>(
-    path: string,
-    signal?: AbortSignal
-): Promise<T> {
-    const response = await fetch(`/api/series${path}`, {
-        credentials: "same-origin",
-        signal,
-    });
-
-    if (response.status === 401) {
-        throw new Error("Please log in to discover series.");
-    }
-
-    if (!response.ok) {
-        throw new Error("Failed to load series data.");
-    }
-
-    return response.json();
-}
+// Trending
 
 export function getTrendingSeries(signal?: AbortSignal) {
-    return fetchSeriesData<SeriesListResponse>("/trending", signal);
+    return fetchCulturalData<SeriesListResponse>(
+        "series",
+        "/trending",
+        signal
+    );
 }
+
+// Popular
 
 export function getPopularSeries(signal?: AbortSignal) {
-    return fetchSeriesData<SeriesListResponse>("/popular", signal);
+    return fetchCulturalData<SeriesListResponse>(
+        "series",
+        "/popular",
+        signal
+    );
 }
 
+// Top rated
+
 export function getTopRatedSeries(signal?: AbortSignal) {
-    return fetchSeriesData<SeriesListResponse>("/top-rated", signal);
+    return fetchCulturalData<SeriesListResponse>(
+        "series",
+        "/top-rated",
+        signal
+    );
 }
+
+// Search
 
 export function searchSeries(
     query: string,
@@ -100,11 +58,14 @@ export function searchSeries(
         page: String(page),
     });
 
-    return fetchSeriesData<SeriesListResponse>(
+    return fetchCulturalData<SeriesListResponse>(
+        "series",
         `/search?${params}`,
         signal
     );
 }
+
+// Discover
 
 export function discoverSeries(
     filters: SeriesFilters,
@@ -124,37 +85,46 @@ export function discoverSeries(
         params.set("year", String(filters.year));
     }
 
-    return fetchSeriesData<SeriesListResponse>(
+    return fetchCulturalData<SeriesListResponse>(
+        "series",
         `/discover?${params}`,
         signal
     );
 }
 
+// Genres
+
 export async function getSeriesGenres(
     signal?: AbortSignal
 ): Promise<SeriesGenre[]> {
-    const response = await fetchSeriesData<{
+    const response = await fetchCulturalData<{
         genres: SeriesGenre[];
-    }>("/genres", signal);
+    }>("series", "/genres", signal);
 
     return response.genres;
 }
+
+// Details
 
 export function getSeriesDetails(
     id: number,
     signal?: AbortSignal
 ) {
-    return fetchSeriesData<SeriesDetails>(
+    return fetchCulturalData<SeriesDetails>(
+        "series",
         `/${id}`,
         signal
     );
 }
 
+// Credits
+
 export function getSeriesCredits(
     id: number,
     signal?: AbortSignal
 ) {
-    return fetchSeriesData<SeriesCreditsResponse>(
+    return fetchCulturalData<SeriesCreditsResponse>(
+        "series",
         `/${id}/credits`,
         signal
     );
