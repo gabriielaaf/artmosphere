@@ -1,8 +1,9 @@
 import useMusicSearch, { normalizeArtist } from "../hooks/useMusicSearch";
 import type { MusicSectionConfig } from "../hooks/useMusicSearch";
 import type { MusicCategory } from "../services/music";
-import MusicCard from "./MusicCard";
 import MusicSection, { MusicSkeleton } from "./MusicSection";
+import MusicCard from "./MusicCard";
+import Pagination from "./Pagination";
 
 const inputStyle =
     "rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-3 text-white outline-none focus:border-orange-500";
@@ -33,49 +34,6 @@ interface MusicDiscoveryProps {
     showReleasePeriod?: boolean;
     showArtistFilter?: boolean;
     showNewReleases?: boolean;
-}
-
-// Pagination
-
-function Pagination({
-    page,
-    totalPages,
-    onChange,
-}: {
-    page: number;
-    totalPages: number;
-    onChange: (page: number) => void;
-}) {
-    if (totalPages <= 1) return null;
-
-    const buttonStyle =
-        "rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700 disabled:opacity-40";
-
-    return (
-        <div className="mt-10 flex items-center justify-center gap-5">
-            <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => onChange(page - 1)}
-                className={buttonStyle}
-            >
-                Previous
-            </button>
-
-            <span className="text-sm text-neutral-400">
-                Page {page} of {totalPages}
-            </span>
-
-            <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => onChange(page + 1)}
-                className={buttonStyle}
-            >
-                Next
-            </button>
-        </div>
-    );
 }
 
 // Music discovery

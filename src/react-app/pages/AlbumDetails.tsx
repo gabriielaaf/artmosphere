@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getAlbumDetails, getAlbumTracks, formatArtists, formatTrackDuration } from "../services/music";
 import type { AlbumSummary, AlbumTrack, MusicListResponse } from "../services/music";
+import Pagination from "../components/Pagination";
 
 interface AlbumResult {
     data: AlbumSummary | null;
@@ -324,33 +325,11 @@ function AlbumDetailsContent({ albumId }: { albumId: string }) {
                                         </div>
                                     )}
 
-                                    {/* Pagination */}
-
-                                    {tracks.total_pages > 1 && (
-                                        <div className="mt-10 flex items-center justify-center gap-5">
-                                            <button
-                                                type="button"
-                                                disabled={page <= 1}
-                                                onClick={() => setPage(value => value - 1)}
-                                                className="rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700 disabled:opacity-40"
-                                            >
-                                                Previous
-                                            </button>
-
-                                            <span className="text-sm text-neutral-400">
-                                                Page {page} of {tracks.total_pages}
-                                            </span>
-
-                                            <button
-                                                type="button"
-                                                disabled={page >= tracks.total_pages}
-                                                onClick={() => setPage(value => value + 1)}
-                                                className="rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700 disabled:opacity-40"
-                                            >
-                                                Next
-                                            </button>
-                                        </div>
-                                    )}
+                                    <Pagination
+                                        page={page}
+                                        totalPages={tracks.total_pages}
+                                        onChange={setPage}
+                                    />
                                 </>
                             )}
                         </section>

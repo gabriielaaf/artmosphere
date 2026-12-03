@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import BookCard from "../components/BookCard";
+import CulturalCard from "../components/CulturalCard";
+import Pagination from "../components/Pagination";
 import useBookSearch from "../hooks/useBookSearch";
 import { discoverBooks } from "../services/books";
 import type { BookSummary } from "../services/books";
@@ -49,7 +50,7 @@ function BookGrid({ books }: { books: BookSummary[] }) {
     return (
         <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {books.map((book) => (
-                <BookCard key={book.id} book={book} />
+                <CulturalCard key={book.id} item={book} />
             ))}
         </div>
     );
@@ -345,31 +346,11 @@ export default function Books() {
 
                         <BookGrid books={results.results} />
 
-                        {results.total_pages > 1 && (
-                            <div className="mt-10 flex items-center justify-center gap-6 pb-10">
-                                <button
-                                    type="button"
-                                    disabled={page <= 1}
-                                    onClick={() => handlePageChange(page - 1)}
-                                    className="rounded-lg border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-30"
-                                >
-                                    Previous
-                                </button>
-
-                                <span className="text-sm text-neutral-400">
-                                    Page {page} of {results.total_pages}
-                                </span>
-
-                                <button
-                                    type="button"
-                                    disabled={page >= results.total_pages}
-                                    onClick={() => handlePageChange(page + 1)}
-                                    className="rounded-lg border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-30"
-                                >
-                                    Next
-                                </button>
-                            </div>
-                        )}
+                        <Pagination
+                            page={page}
+                            totalPages={results.total_pages}
+                            onChange={handlePageChange}
+                        />
                     </>
                 )}
             </div>

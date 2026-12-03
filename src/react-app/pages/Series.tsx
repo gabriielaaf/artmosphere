@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import SeriesCard from "../components/SeriesCard";
+import CulturalCard from "../components/CulturalCard";
+import Pagination from "../components/Pagination";
 import useMediaDiscovery from "../hooks/useMediaDiscovery";
 import { getTrendingSeries, getPopularSeries, getTopRatedSeries, searchSeries, discoverSeries, getSeriesGenres } from "../services/series";
 import type { SeriesSummary, SeriesSortBy } from "../services/series";
@@ -26,7 +27,7 @@ function SeriesSection({ title, series }: SeriesSectionProps) {
             ) : (
                 <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                     {series.map(item => (
-                        <SeriesCard key={item.id} series={item} />
+                        <CulturalCard key={item.id} item={item} />
                     ))}
                 </div>
             )}
@@ -221,33 +222,11 @@ export default function Series() {
                                     series={results.results}
                                 />
 
-                                {/* Pagination */}
-
-                                {results.total_pages > 1 && (
-                                    <div className="flex items-center justify-center gap-5">
-                                        <button
-                                            type="button"
-                                            disabled={page <= 1}
-                                            onClick={() => handlePageChange(page - 1)}
-                                            className="rounded bg-neutral-800 px-4 py-2 disabled:opacity-40"
-                                        >
-                                            Previous
-                                        </button>
-
-                                        <span className="text-sm text-neutral-400">
-                                            Page {page} of {results.total_pages}
-                                        </span>
-
-                                        <button
-                                            type="button"
-                                            disabled={page >= results.total_pages}
-                                            onClick={() => handlePageChange(page + 1)}
-                                            className="rounded bg-neutral-800 px-4 py-2 disabled:opacity-40"
-                                        >
-                                            Next
-                                        </button>
-                                    </div>
-                                )}
+                                <Pagination
+                                    page={page}
+                                    totalPages={results.total_pages}
+                                    onChange={handlePageChange}
+                                />
                             </>
                         )}
                     </>
