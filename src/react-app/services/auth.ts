@@ -1,3 +1,5 @@
+import { clearCulturalCache } from "./api";
+
 interface RegisterData {
     username: string;
     email: string;
@@ -50,6 +52,8 @@ export async function login(data: LoginData) {
         throw new Error(result.error || "Login failed");
     }
 
+    clearCulturalCache();
+
     return result as {
         message: string;
         user: AuthUser;
@@ -80,4 +84,6 @@ export async function logout(): Promise<void> {
     if (!response.ok) {
         throw new Error("Logout failed");
     }
+
+    clearCulturalCache();
 }
