@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import CulturalCard from "../components/CulturalCard";
 import Pagination from "../components/Pagination";
 import useMediaDiscovery from "../hooks/useMediaDiscovery";
@@ -11,21 +10,21 @@ interface SeriesSectionProps {
 }
 
 const inputStyle =
-    "rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-3 text-white outline-none focus:border-orange-500 disabled:opacity-40";
+    "min-w-0 rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary disabled:opacity-40";
 
 function SeriesSection({ title, series }: SeriesSectionProps) {
     return (
-        <section className="mb-12">
-            <h2 className="mb-5 text-2xl font-semibold">
+        <section className="mb-9">
+            <h2 className="mb-5 text-xl font-semibold">
                 {title}
             </h2>
 
             {series.length === 0 ? (
-                <p className="text-neutral-400">
+                <p className="text-sm text-muted">
                     No series found.
                 </p>
             ) : (
-                <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+                <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                     {series.map(item => (
                         <CulturalCard key={item.id} item={item} />
                     ))}
@@ -82,30 +81,18 @@ export default function Series() {
     }
 
     return (
-        <main className="min-h-screen bg-neutral-950 px-6 py-8 text-white md:px-12">
-            <div className="mx-auto max-w-7xl">
+        <main className="min-h-[calc(100dvh-72px)] bg-background px-5 py-7 text-foreground sm:px-6 lg:px-10">
+            <div className="mx-auto w-full max-w-[1600px]">
 
-                <Link to="/" className="text-xl font-bold">
-                    artmosphere<span className="text-orange-500">.</span>
-                </Link>
-
-                <header className="mb-8 mt-10">
-                    <p className="mb-2 text-sm font-medium uppercase tracking-widest text-orange-500">
-                        Discover
-                    </p>
-
-                    <h1 className="text-4xl font-bold md:text-5xl">
+                <header className="mb-6">
+                    <h1 className="text-2xl font-semibold tracking-tight">
                         Series
                     </h1>
-
-                    <p className="mt-3 text-neutral-400">
-                        Discover new worlds and find your next favourite series.
-                    </p>
                 </header>
 
                 {/* Search and filters */}
 
-                <div className="mb-12 space-y-4">
+                <div className="mb-9 space-y-3">
                     <input
                         type="search"
                         aria-label="Search series by title"
@@ -116,7 +103,7 @@ export default function Series() {
                         className={`${inputStyle} w-full`}
                     />
 
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <select
                             aria-label="Genre"
                             value={genreId}
@@ -124,9 +111,7 @@ export default function Series() {
                             onChange={event => changeGenre(event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">
-                                All genres
-                            </option>
+                            <option value="">All genres</option>
 
                             {genres.map(genre => (
                                 <option key={genre.id} value={genre.id}>
@@ -169,13 +154,13 @@ export default function Series() {
                     </div>
 
                     {isTitleSearch && (
-                        <p className="text-sm text-neutral-400">
+                        <p className="text-sm text-muted">
                             Clear the search field to browse using filters.
                         </p>
                     )}
 
                     {!isTitleSearch && year && activeYear === undefined && (
-                        <p className="text-sm text-neutral-400">
+                        <p className="text-sm text-muted">
                             Enter a valid four-digit year.
                         </p>
                     )}
@@ -189,7 +174,7 @@ export default function Series() {
                     <button
                         type="button"
                         onClick={handleClear}
-                        className="rounded-lg border border-neutral-700 px-4 py-2 text-neutral-300 hover:bg-neutral-800"
+                        className="cursor-pointer px-1 py-1 text-sm text-muted transition-colors hover:text-primary"
                     >
                         Clear
                     </button>
@@ -198,40 +183,38 @@ export default function Series() {
                 {/* Search and filter results */}
 
                 {showResults ? (
-                    <>
-                        {!currentResult ? (
-                            <p role="status" className="text-neutral-400">
-                                Loading results...
+                    !currentResult ? (
+                        <p role="status" className="text-sm text-muted">
+                            Loading results...
+                        </p>
+                    ) : currentResult.error ? (
+                        <p role="alert" className="text-red-400">
+                            {currentResult.error}
+                        </p>
+                    ) : results && (
+                        <>
+                            <p className="mb-4 text-sm text-muted">
+                                {results.total_results} results found
                             </p>
-                        ) : currentResult.error ? (
-                            <p role="alert" className="text-red-400">
-                                {currentResult.error}
-                            </p>
-                        ) : results && (
-                            <>
-                                <p className="mb-5 text-sm text-neutral-400">
-                                    {results.total_results} results found
-                                </p>
 
-                                <SeriesSection
-                                    title={
-                                        isTitleSearch
-                                            ? `Results for "${searchQuery}"`
-                                            : "Discover Series"
-                                    }
-                                    series={results.results}
-                                />
+                            <SeriesSection
+                                title={
+                                    isTitleSearch
+                                        ? `Results for "${searchQuery}"`
+                                        : "Discover Series"
+                                }
+                                series={results.results}
+                            />
 
-                                <Pagination
-                                    page={page}
-                                    totalPages={results.total_pages}
-                                    onChange={handlePageChange}
-                                />
-                            </>
-                        )}
-                    </>
+                            <Pagination
+                                page={page}
+                                totalPages={results.total_pages}
+                                onChange={handlePageChange}
+                            />
+                        </>
+                    )
                 ) : loading ? (
-                    <p className="text-neutral-400">
+                    <p role="status" className="text-sm text-muted">
                         Loading series...
                     </p>
                 ) : error ? (
@@ -239,8 +222,6 @@ export default function Series() {
                         {error}
                     </p>
                 ) : (
-                    /* Initial discovery sections */
-
                     <>
                         <SeriesSection
                             title="Trending This Week"

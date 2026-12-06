@@ -22,12 +22,15 @@ export default function MusicCard({ item }: { item: MusicSearchItem }) {
 
     return (
         <article className="min-w-0">
+
             <Link
                 to={`/music/${item.type}s/${item.id}`}
                 className="group block"
             >
-                <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
-                    <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+
+                <div className="relative aspect-square overflow-hidden rounded-md bg-surface-hover">
+
+                    <div className="absolute inset-0 flex items-center justify-center text-sm text-muted">
                         No image available
                     </div>
 
@@ -43,39 +46,44 @@ export default function MusicCard({ item }: { item: MusicSearchItem }) {
                             }}
                         />
                     )}
+
                 </div>
 
                 <div className="mt-3">
-                    <h3 className="break-words font-semibold text-white group-hover:text-orange-500">
+
+                    <h3 className="break-words text-base font-medium text-foreground transition-colors group-hover:text-primary">
                         {title}
                     </h3>
 
-                    <p className="mt-1 text-sm text-neutral-400">
+                    <p className="mt-1 text-sm text-muted">
                         {subtitle}
                     </p>
 
                     {information && (
-                        <p className="mt-1 text-xs capitalize text-neutral-500">
+                        <p className="mt-1 text-xs capitalize text-muted">
                             {information}
                         </p>
                     )}
 
                     {item.type === "track" && item.explicit && (
-                        <span className="mt-2 inline-block rounded bg-neutral-700 px-1.5 py-0.5 text-xs text-neutral-300">
+                        <span className="mt-2 inline-block rounded bg-surface-hover px-1.5 py-0.5 text-xs text-foreground">
                             Explicit
                         </span>
                     )}
+
                 </div>
+
             </Link>
 
             <a
                 href={item.spotify_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
+                className="mt-3 inline-block text-xs text-muted transition-colors hover:text-foreground"
             >
                 Open Spotify ↗
             </a>
+
         </article>
     );
 }

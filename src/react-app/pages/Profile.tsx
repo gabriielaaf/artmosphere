@@ -1,11 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useLocation } from "react-router-dom";
 import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS } from "../services/profile";
-
 import type { FormEvent } from "react";
 import type { PublicProfile, ProfileImageKind } from "../services/profile";
 import type { RelationshipStatus } from "../services/follow";
-
 import FollowButton from "../components/FollowButton";
 import ProfileImageActions from "../components/ProfileImageActions";
 
@@ -28,12 +26,17 @@ interface ProfileContentProps {
 
 function ProfileContent({ username }: ProfileContentProps) {
     // Navigation
+
     const location = useLocation();
     const from = location.state?.from;
 
     const backPath =
         typeof from === "string" &&
             (
+                from === "/" ||
+                from.startsWith("/?") ||
+                from === "/following" ||
+                from.startsWith("/following?") ||
                 from === "/discover/people" ||
                 from.startsWith("/discover/people?") ||
                 from === "/requests" ||
@@ -45,13 +48,16 @@ function ProfileContent({ username }: ProfileContentProps) {
     const backLabel =
         backPath === "/"
             ? "Back to home"
-            : backPath === "/requests"
-                ? "Back to requests"
-                : backPath.startsWith("/profile/")
-                    ? "Back to connections"
-                    : "Back to search";
+            : backPath === "/following"
+                ? "Back to following"
+                : backPath === "/requests"
+                    ? "Back to requests"
+                    : backPath.startsWith("/profile/")
+                        ? "Back to connections"
+                        : "Back to search";
 
     // Profile state
+
     const [profile, setProfile] = useState<PublicProfile | null>(null);
     const [status, setStatus] = useState<ProfileStatus>("loading");
     const [error, setError] = useState("");
@@ -59,6 +65,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     const [canViewContent, setCanViewContent] = useState(false);
 
     // Profile editing
+
     const [editing, setEditing] = useState(false);
     const [saving, setSaving] = useState(false);
     const [displayName, setDisplayName] = useState("");
@@ -66,6 +73,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     const [isPublic, setIsPublic] = useState(true);
 
     // Image management
+
     const [imageOperation, setImageOperation] =
         useState<ImageOperation | null>(null);
 
@@ -73,6 +81,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     const isOwner = username === undefined;
 
     // Load profile
+
     useEffect(() => {
         let cancelled = false;
 
@@ -128,6 +137,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     }, [username]);
 
     // Upload profile image
+
     async function handleImageUpload(
         kind: ProfileImageKind,
         file: File
@@ -152,7 +162,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                 return;
             }
 
-            setProfile((current) =>
+            setProfile(current =>
                 current
                     ? {
                         ...current,
@@ -166,6 +176,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                     ? "Profile picture updated successfully"
                     : "Cover image updated successfully"
             );
+
         } catch (error) {
             setError(
                 error instanceof Error
@@ -178,6 +189,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Remove profile image
+
     async function handleImageRemove(kind: ProfileImageKind) {
         if (
             !isOwner ||
@@ -201,7 +213,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                 return;
             }
 
-            setProfile((current) =>
+            setProfile(current =>
                 current
                     ? {
                         ...current,
@@ -215,6 +227,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                     ? "Profile picture removed successfully"
                     : "Cover image removed successfully"
             );
+
         } catch (error) {
             setError(
                 error instanceof Error
@@ -227,6 +240,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Start editing
+
     function handleEdit() {
         if (!isOwner || !profile || imageBusy) return;
 
@@ -240,6 +254,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Cancel editing
+
     function handleCancel() {
         setEditing(false);
         setError("");
@@ -247,6 +262,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Save profile changes
+
     async function handleSave(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
@@ -291,12 +307,12 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Refresh profile after follow status changes
+
     async function handleFollowStatusChange(
         relationshipStatus: RelationshipStatus
     ) {
         if (!profile) return;
 
-        // Immediately update content visibility
         setCanViewContent(
             profile.is_public === 1 ||
             relationshipStatus === "accepted"
@@ -319,12 +335,14 @@ function ProfileContent({ username }: ProfileContentProps) {
 
             setProfile(result.profile);
             setCanViewContent(result.can_view_content);
+
         } catch {
             setError("Unable to refresh profile information");
         }
     }
 
     // Authentication and owner redirection
+
     if (status === "unauthenticated") {
         return <Navigate to="/login" replace />;
     }
@@ -340,15 +358,17 @@ function ProfileContent({ username }: ProfileContentProps) {
     }
 
     // Loading state
+
     if (status === "loading") {
         return (
-            <main className="min-h-screen bg-neutral-950 text-white p-8">
+            <main className="min-h-screen bg-neutral-950 p-8 text-white">
                 <p role="status">Loading profile...</p>
             </main>
         );
     }
 
     // Unavailable profiles
+
     if (status !== "ready" || !profile) {
         const title =
             status === "not-found"
@@ -362,7 +382,8 @@ function ProfileContent({ username }: ProfileContentProps) {
 
         return (
             <main className="min-h-screen bg-neutral-950 text-white">
-                <div className="max-w-3xl mx-auto p-8">
+
+                <div className="mx-auto max-w-3xl p-8">
 
                     <Link
                         to={backPath}
@@ -372,6 +393,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                     </Link>
 
                     <div className="mt-8 rounded-lg border border-neutral-800 p-12 text-center">
+
                         <h1 className="text-2xl font-bold">
                             {title}
                         </h1>
@@ -379,18 +401,22 @@ function ProfileContent({ username }: ProfileContentProps) {
                         <p className="mt-4 text-neutral-400">
                             {description}
                         </p>
+
                     </div>
 
                 </div>
+
             </main>
         );
     }
 
     return (
         <main className="min-h-screen bg-neutral-950 text-white">
-            <div className="max-w-3xl mx-auto p-8">
+
+            <div className="mx-auto max-w-3xl p-8">
 
                 {/* Back navigation */}
+
                 <Link
                     to={backPath}
                     className="text-orange-500"
@@ -398,10 +424,12 @@ function ProfileContent({ username }: ProfileContentProps) {
                     {backLabel}
                 </Link>
 
-                <div className="mt-8 rounded-lg border border-neutral-800 overflow-hidden">
+                <div className="mt-8 overflow-hidden rounded-lg border border-neutral-800">
 
                     {/* Cover image */}
+
                     <div className="relative h-40 bg-neutral-800">
+
                         {profile.cover_key && (
                             <img
                                 src={getProfileImageUrl(
@@ -410,12 +438,13 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     username
                                 )}
                                 alt="Profile cover"
-                                className="w-full h-full object-cover"
+                                className="h-full w-full object-cover"
                             />
                         )}
 
                         {isOwner && !editing && (
-                            <div className="absolute top-3 right-3">
+                            <div className="absolute right-3 top-3">
+
                                 <ProfileImageActions
                                     kind="cover"
                                     imageKey={profile.cover_key}
@@ -425,35 +454,42 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             ? imageOperation.action
                                             : undefined
                                     }
-                                    onUpload={(file) =>
+                                    onUpload={file =>
                                         handleImageUpload("cover", file)
                                     }
                                     onRemove={() =>
                                         handleImageRemove("cover")
                                     }
                                 />
+
                             </div>
                         )}
 
                         {/* Follow actions */}
+
                         {!isOwner && (
                             <div className="ml-auto flex justify-end">
+
                                 <FollowButton
                                     key={profile.username}
                                     username={profile.username}
                                     onStatusChange={handleFollowStatusChange}
                                 />
+
                             </div>
                         )}
+
                     </div>
 
                     <div className="p-6">
 
                         {/* Avatar and profile actions */}
-                        <div className="flex justify-between items-start gap-4">
+
+                        <div className="flex items-start justify-between gap-4">
 
                             {/* Avatar */}
-                            <div className="relative w-24 h-24 -mt-16 shrink-0 rounded-full bg-orange-500 border-4 border-neutral-950 flex items-center justify-center text-3xl font-bold text-black overflow-hidden">
+
+                            <div className="relative -mt-16 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-neutral-950 bg-orange-500 text-3xl font-bold text-black">
 
                                 {profile.avatar_key ? (
                                     <img
@@ -463,7 +499,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                             username
                                         )}
                                         alt="Profile picture"
-                                        className="w-full h-full object-cover"
+                                        className="h-full w-full object-cover"
                                     />
                                 ) : (
                                     profile.display_name
@@ -474,6 +510,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                             </div>
 
                             {/* Owner actions */}
+
                             {isOwner && !editing && (
                                 <div className="flex flex-wrap justify-end gap-3">
 
@@ -486,7 +523,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 ? imageOperation.action
                                                 : undefined
                                         }
-                                        onUpload={(file) =>
+                                        onUpload={file =>
                                             handleImageUpload("avatar", file)
                                         }
                                         onRemove={() =>
@@ -511,13 +548,16 @@ function ProfileContent({ username }: ProfileContentProps) {
                         {isOwner && editing ? (
 
                             /* Edit profile form */
+
                             <form
                                 onSubmit={handleSave}
                                 className="mt-6 space-y-4"
                             >
 
                                 {/* Display name */}
+
                                 <div>
+
                                     <label htmlFor="display-name">
                                         Display name
                                     </label>
@@ -525,18 +565,21 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     <input
                                         id="display-name"
                                         value={displayName}
-                                        onChange={(e) =>
-                                            setDisplayName(e.target.value)
+                                        onChange={event =>
+                                            setDisplayName(event.target.value)
                                         }
                                         maxLength={50}
                                         required
                                         disabled={saving}
-                                        className="w-full mt-1 p-3 rounded border border-neutral-700 bg-neutral-900"
+                                        className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-3"
                                     />
+
                                 </div>
 
                                 {/* Biography */}
+
                                 <div>
+
                                     <label htmlFor="bio">
                                         Biography
                                     </label>
@@ -544,30 +587,33 @@ function ProfileContent({ username }: ProfileContentProps) {
                                     <textarea
                                         id="bio"
                                         value={bio}
-                                        onChange={(e) =>
-                                            setBio(e.target.value)
+                                        onChange={event =>
+                                            setBio(event.target.value)
                                         }
                                         maxLength={500}
                                         rows={5}
                                         disabled={saving}
-                                        className="w-full mt-1 p-3 rounded border border-neutral-700 bg-neutral-900 resize-none"
+                                        className="mt-1 w-full resize-none rounded border border-neutral-700 bg-neutral-900 p-3"
                                     />
 
-                                    <p className="text-sm text-neutral-500 text-right">
+                                    <p className="text-right text-sm text-neutral-500">
                                         {bio.length}/500
                                     </p>
+
                                 </div>
 
                                 {/* Profile visibility */}
+
                                 <fieldset
                                     disabled={saving}
                                     className="space-y-3"
                                 >
+
                                     <legend className="mb-3">
                                         Profile visibility
                                     </legend>
 
-                                    <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+                                    <label className="flex cursor-pointer items-start gap-3 rounded border border-neutral-700 p-4 hover:bg-neutral-900">
 
                                         <input
                                             type="radio"
@@ -579,6 +625,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         />
 
                                         <span>
+
                                             <span className="block font-medium">
                                                 Public profile
                                             </span>
@@ -588,11 +635,12 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 your profile and shared cultural
                                                 content.
                                             </span>
+
                                         </span>
 
                                     </label>
 
-                                    <label className="flex items-start gap-3 rounded border border-neutral-700 p-4 cursor-pointer hover:bg-neutral-900">
+                                    <label className="flex cursor-pointer items-start gap-3 rounded border border-neutral-700 p-4 hover:bg-neutral-900">
 
                                         <input
                                             type="radio"
@@ -604,6 +652,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         />
 
                                         <span>
+
                                             <span className="block font-medium">
                                                 Private profile
                                             </span>
@@ -613,12 +662,15 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 remains visible, but access to
                                                 your cultural content is restricted.
                                             </span>
+
                                         </span>
 
                                     </label>
+
                                 </fieldset>
 
                                 {/* Form buttons */}
+
                                 <div className="flex justify-end gap-3">
 
                                     <button
@@ -635,7 +687,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         disabled={
                                             saving || !displayName.trim()
                                         }
-                                        className="rounded bg-orange-500 px-4 py-2 text-black font-medium disabled:opacity-50"
+                                        className="rounded bg-orange-500 px-4 py-2 font-medium text-black disabled:opacity-50"
                                     >
                                         {saving
                                             ? "Saving..."
@@ -649,8 +701,10 @@ function ProfileContent({ username }: ProfileContentProps) {
                         ) : (
 
                             /* Basic profile information */
+
                             <>
-                                <h1 className="text-2xl font-bold mt-4">
+
+                                <h1 className="mt-4 text-2xl font-bold">
                                     {profile.display_name}
                                 </h1>
 
@@ -659,8 +713,9 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 </p>
 
                                 {/* Visibility indicator */}
+
                                 {isOwner && (
-                                    <span className="inline-block mt-3 rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
+                                    <span className="mt-3 inline-block rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
                                         {profile.is_public === 1
                                             ? "Public profile"
                                             : "Private profile"}
@@ -668,6 +723,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 )}
 
                                 {/* Social connections */}
+
                                 <div className="mt-4 flex gap-6">
 
                                     {canViewContent ? (
@@ -713,11 +769,13 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 <p className="mt-4 whitespace-pre-wrap break-words">
                                     {profile.bio || "No biography yet."}
                                 </p>
+
                             </>
 
                         )}
 
                         {/* Membership date */}
+
                         <p className="mt-6 text-sm text-neutral-500">
                             Member since{" "}
                             {new Date(
@@ -729,12 +787,14 @@ function ProfileContent({ username }: ProfileContentProps) {
                         </p>
 
                         {/* Cultural favorites */}
+
                         {canViewContent && !editing && (
                             <section className="mt-8 border-t border-neutral-800 pt-8">
 
                                 <div className="flex flex-wrap items-center justify-between gap-4">
 
                                     <div>
+
                                         <h2 className="text-xl font-bold">
                                             Favorites
                                         </h2>
@@ -744,11 +804,12 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 ? "Explore the cultural content you love."
                                                 : `Discover ${profile.display_name}'s favorite cultural content.`}
                                         </p>
+
                                     </div>
 
                                     <Link
                                         to={`/profile/${encodeURIComponent(profile.username)}/favorites`}
-                                        className="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium hover:border-orange-500 hover:text-orange-500 transition-colors"
+                                        className="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium transition-colors hover:border-orange-500 hover:text-orange-500"
                                     >
                                         View favorites →
                                     </Link>
@@ -756,6 +817,7 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 </div>
 
                                 {/* Favorite categories */}
+
                                 <div className="mt-5 flex flex-wrap gap-2">
 
                                     {[
@@ -778,14 +840,17 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 </div>
 
                                 {/* Personal library access */}
+
                                 {isOwner && (
                                     <div className="mt-6">
+
                                         <Link
                                             to="/library"
-                                            className="inline-block rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-black hover:bg-orange-400 transition-colors"
+                                            className="inline-block rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-orange-400"
                                         >
                                             My Library
                                         </Link>
+
                                     </div>
                                 )}
 
@@ -793,11 +858,12 @@ function ProfileContent({ username }: ProfileContentProps) {
                         )}
 
                         {/* Protected profile content */}
+
                         {!canViewContent && (
-                            <section className="mt-8 border-t border-neutral-800 pt-8 pb-4 text-center">
+                            <section className="mt-8 border-t border-neutral-800 pb-4 pt-8 text-center">
 
                                 <div
-                                    className="text-3xl mb-4"
+                                    className="mb-4 text-3xl"
                                     aria-hidden="true"
                                 >
                                     🔒
@@ -815,10 +881,11 @@ function ProfileContent({ username }: ProfileContentProps) {
                         )}
 
                         {/* Feedback messages */}
+
                         {error && (
                             <p
                                 role="alert"
-                                className="mt-4 text-red-400 text-sm"
+                                className="mt-4 text-sm text-red-400"
                             >
                                 {error}
                             </p>
@@ -827,15 +894,18 @@ function ProfileContent({ username }: ProfileContentProps) {
                         {success && (
                             <p
                                 role="status"
-                                className="mt-4 text-green-400 text-sm"
+                                className="mt-4 text-sm text-green-400"
                             >
                                 {success}
                             </p>
                         )}
 
                     </div>
+
                 </div>
+
             </div>
+
         </main>
     );
 }

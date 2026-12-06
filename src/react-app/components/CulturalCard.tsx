@@ -39,6 +39,7 @@ export default function CulturalCard({ item }: CulturalCardProps) {
             });
         }, 200);
     }
+
     const year = item.release_date?.slice(0, 4) ?? "Unknown year";
 
     const category = item.type === "movie"
@@ -69,9 +70,13 @@ export default function CulturalCard({ item }: CulturalCardProps) {
             onBlur={cancelPrefetch}
         >
             <article>
-                <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-neutral-800">
-                    <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
-                        {isBook ? "No cover available" : "No poster available"}
+
+                <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-surface-hover">
+
+                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
+                        {isBook
+                            ? "No cover available"
+                            : "No poster available"}
                     </div>
 
                     {item.image_url && (
@@ -80,28 +85,33 @@ export default function CulturalCard({ item }: CulturalCardProps) {
                             src={item.image_url}
                             alt={item.title}
                             loading="lazy"
-                            className={`absolute inset-0 h-full w-full transition-transform duration-300 group-hover:scale-105 ${isBook ? "object-contain" : "object-cover"
-                                }`}
-                            onError={(event) => {
+                            className={`absolute inset-0 h-full w-full transition-opacity duration-200 group-hover:opacity-85 ${
+                                isBook ? "object-contain" : "object-cover"
+                            }`}
+                            onError={event => {
                                 event.currentTarget.style.display = "none";
                             }}
                         />
                     )}
+
                 </div>
 
                 <div className="mt-3">
-                    <h3 className="truncate font-semibold text-white group-hover:text-orange-500">
+
+                    <h3 className="truncate text-base font-medium text-foreground transition-colors group-hover:text-primary">
                         {item.title}
                     </h3>
 
-                    <p className={`mt-1 text-sm text-neutral-400 ${isBook ? "truncate" : ""}`}>
+                    <p className={`mt-1 text-sm text-muted ${isBook ? "truncate" : ""}`}>
                         {subtitle}
                     </p>
 
-                    <p className="mt-1 text-xs text-neutral-500">
+                    <p className="mt-1 text-xs text-muted">
                         {metadata}
                     </p>
+
                 </div>
+
             </article>
         </Link>
     );

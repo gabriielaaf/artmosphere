@@ -6,7 +6,7 @@ import type { MusicSectionConfig } from "../hooks/useMusicSearch";
 import MusicCard from "./MusicCard";
 
 const gridStyle =
-    "grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5";
+    "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5";
 
 interface MusicSectionProps {
     category: MusicCategory;
@@ -29,9 +29,13 @@ export function MusicSkeleton({ count = 5 }: { count?: number }) {
         >
             {Array.from({ length: count }, (_, index) => (
                 <div key={index} className="animate-pulse">
-                    <div className="aspect-square rounded-lg bg-neutral-800" />
-                    <div className="mt-3 h-4 w-3/4 rounded bg-neutral-800" />
-                    <div className="mt-2 h-3 w-1/2 rounded bg-neutral-800" />
+
+                    <div className="aspect-square rounded-md bg-surface-hover" />
+
+                    <div className="mt-3 h-4 w-3/4 rounded bg-surface-hover" />
+
+                    <div className="mt-2 h-3 w-1/2 rounded bg-surface-hover" />
+
                 </div>
             ))}
         </div>
@@ -89,8 +93,10 @@ export default function MusicSection({
 
     return (
         <section>
-            <div className="mb-6 flex items-center justify-between">
-                <h2 className="text-2xl font-bold">
+
+            <div className="mb-5 flex items-center justify-between">
+
+                <h2 className="text-xl font-semibold">
                     {section.title}
                 </h2>
 
@@ -98,41 +104,47 @@ export default function MusicSection({
                     <button
                         type="button"
                         onClick={() => onViewAll(section)}
-                        className="text-sm font-medium text-orange-500 hover:text-orange-400"
+                        className="cursor-pointer text-sm text-muted transition-colors hover:text-primary"
                     >
                         View all
                     </button>
                 )}
+
             </div>
 
             {!result && <MusicSkeleton />}
 
             {result?.error && (
                 <div role="alert">
-                    <p className="text-sm text-neutral-400">
+
+                    <p className="text-sm text-muted">
                         {result.error}
                     </p>
 
                     <button
                         type="button"
                         onClick={() => setResult(null)}
-                        className="mt-3 text-sm text-orange-500 hover:underline"
+                        className="mt-3 cursor-pointer text-sm text-primary hover:text-primary-hover"
                     >
                         Try again
                     </button>
+
                 </div>
             )}
 
             {items.length > 0 && (
                 <div className={gridStyle}>
+
                     {items.map(item => (
                         <MusicCard
                             key={item.id}
                             item={item}
                         />
                     ))}
+
                 </div>
             )}
+
         </section>
     );
 }

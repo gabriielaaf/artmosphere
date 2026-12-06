@@ -14,10 +14,11 @@ export default function Pagination({
     }
 
     const buttonStyle =
-        "rounded-lg border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-30";
+        "cursor-pointer rounded-md border border-border px-4 py-2 text-sm text-foreground transition-colors hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-30";
 
     return (
-        <div className="mt-10 flex items-center justify-center gap-6 pb-10">
+        <div className="mt-9 flex items-center justify-center gap-6 pb-8">
+
             <button
                 type="button"
                 disabled={page <= 1}
@@ -27,7 +28,7 @@ export default function Pagination({
                 Previous
             </button>
 
-            <span className="text-sm text-neutral-400">
+            <span className="text-sm text-muted">
                 Page {page} of {totalPages}
             </span>
 
@@ -39,6 +40,7 @@ export default function Pagination({
             >
                 Next
             </button>
+
         </div>
     );
 }

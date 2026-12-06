@@ -10,7 +10,6 @@ import type { MusicSearchItem } from "../services/music";
 import type { AuthorDetails } from "../services/books";
 import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters, ProfileFavoritesResponse } from "../../shared/types/library.types";
 
-
 // Consumption status labels
 
 const statusLabels: Record<LibraryItemType, Partial<Record<LibraryStatus, string>>> = {
@@ -44,7 +43,6 @@ const statusLabels: Record<LibraryItemType, Partial<Record<LibraryStatus, string
     },
 };
 
-
 // Category labels
 
 const categoryLabels: Record<LibraryItemType | LibraryContributorType, string> = {
@@ -57,7 +55,6 @@ const categoryLabels: Record<LibraryItemType | LibraryContributorType, string> =
     author: "Author",
 };
 
-
 // Default filters
 
 const DEFAULT_FILTERS: LibraryFilters = {
@@ -66,6 +63,11 @@ const DEFAULT_FILTERS: LibraryFilters = {
     sort: "updated_desc",
 };
 
+const inputStyle =
+    "h-11 min-w-0 rounded-md border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-40";
+
+const tabStyle =
+    "cursor-pointer border-b-2 px-1 py-3 text-sm font-medium transition-colors";
 
 // Types
 
@@ -98,7 +100,6 @@ interface LibraryPageProps {
     username?: string;
 }
 
-
 // Reference helpers
 
 function isLibraryReference(
@@ -115,7 +116,6 @@ function isLibraryReference(
 function getItemKey(item: LibraryEntry["item"]): string {
     return `${item.type}:${item.id}`;
 }
-
 
 // Load external reference details
 
@@ -147,7 +147,6 @@ async function getReferenceDetails(
     }
 }
 
-
 // Library reference card
 
 function LibraryReferenceCard({
@@ -170,16 +169,18 @@ function LibraryReferenceCard({
 
     return (
         <article className="min-w-0">
+
             <Link
                 to={path}
                 className="group block"
             >
+
                 <div
-                    className={`relative aspect-square overflow-hidden rounded-lg bg-neutral-800 ${
-                        details === undefined ? "animate-pulse" : ""
-                    }`}
+                    className={`relative aspect-square overflow-hidden rounded-md bg-surface-hover ${details === undefined ? "animate-pulse" : ""
+                        }`}
                 >
-                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-neutral-500">
+
+                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
                         {details === undefined
                             ? "Loading..."
                             : details === null
@@ -193,17 +194,19 @@ function LibraryReferenceCard({
                             src={author.image_url}
                             alt={author.name}
                             loading="lazy"
-                            className="absolute inset-0 h-full w-full object-contain"
+                            className="absolute inset-0 h-full w-full object-contain transition-opacity duration-200 group-hover:opacity-85"
                             onError={event => {
                                 event.currentTarget.style.display = "none";
                             }}
                         />
                     )}
+
                 </div>
 
-                <h3 className="mt-3 break-words font-semibold text-white group-hover:text-orange-500">
+                <h3 className="mt-3 break-words text-base font-medium text-foreground transition-colors group-hover:text-primary">
                     {author?.name ?? categoryLabels[item.type]}
                 </h3>
+
             </Link>
 
             {!isAuthor && (
@@ -211,15 +214,15 @@ function LibraryReferenceCard({
                     href={`https://open.spotify.com/${item.type}/${item.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
+                    className="mt-3 inline-block text-xs text-muted transition-colors hover:text-foreground"
                 >
                     Open Spotify ↗
                 </a>
             )}
+
         </article>
     );
 }
-
 
 // Library content
 
@@ -238,7 +241,6 @@ function LibraryContent({
     >({});
 
     const isProfileView = username !== undefined;
-
 
     // Load collection
 
@@ -277,7 +279,6 @@ function LibraryContent({
 
         return () => controller.abort();
     }, [username, page, view, filters]);
-
 
     // Load external metadata
 
@@ -334,38 +335,38 @@ function LibraryContent({
         return () => controller.abort();
     }, [data]);
 
-
     // Error state
 
     if (error) {
         return (
-            <div className="rounded-xl border border-neutral-800 py-16 text-center">
-                <h2 className="text-xl font-semibold">
+            <div className="border-t border-border py-12">
+
+                <h2 className="text-lg font-semibold">
                     Unable to load collection
                 </h2>
 
-                <p role="alert" className="mt-3 text-red-400">
+                <p role="alert" className="mt-3 text-sm text-red-400">
                     {error}
                 </p>
 
                 {username !== undefined && (
                     <Link
                         to={`/profile/${encodeURIComponent(username)}`}
-                        className="mt-6 inline-block text-orange-500 hover:underline"
+                        className="mt-5 inline-block text-sm text-primary hover:text-primary-hover"
                     >
                         Back to profile
                     </Link>
                 )}
+
             </div>
         );
     }
-
 
     // Loading state
 
     if (data === undefined) {
         return (
-            <p role="status" className="text-neutral-400">
+            <p role="status" className="py-6 text-sm text-muted">
                 {isProfileView
                     ? "Loading favorites..."
                     : "Loading library..."}
@@ -373,13 +374,11 @@ function LibraryContent({
         );
     }
 
-
     // Authentication
 
     if (data === null) {
         return <Navigate to="/login" replace />;
     }
-
 
     // No matching results
 
@@ -388,12 +387,13 @@ function LibraryContent({
         (filters.category !== "all" || filters.status !== "all")
     ) {
         return (
-            <div className="rounded-xl border border-neutral-800 py-16 text-center">
-                <h2 className="text-xl font-semibold">
+            <div className="border-t border-border py-12">
+
+                <h2 className="text-lg font-semibold">
                     No matching items
                 </h2>
 
-                <p className="mt-3 text-neutral-400">
+                <p className="mt-3 text-sm text-muted">
                     Try changing your filters.
                 </p>
 
@@ -401,62 +401,65 @@ function LibraryContent({
                     <button
                         type="button"
                         onClick={() => onPageChange(page - 1)}
-                        className="mt-6 text-neutral-300 hover:text-white"
+                        className="mt-5 cursor-pointer text-sm text-primary transition-colors hover:text-primary-hover"
                     >
                         Previous page
                     </button>
                 )}
+
             </div>
         );
     }
-
 
     // Empty collection
 
     if (data.results.length === 0) {
         return (
-            <div className="rounded-xl border border-neutral-800 py-16 text-center">
-                <h2 className="text-xl font-semibold">
+            <div className="border-t border-border py-12">
+
+                <h2 className="text-lg font-semibold">
                     {isProfileView || view === "favorites"
                         ? "No favorites yet"
                         : "Your library is empty"}
                 </h2>
 
-                <p className="mt-3 text-neutral-400">
+                <p className="mt-3 text-sm text-muted">
                     {isProfileView
                         ? "This user has not saved any favorites yet."
                         : "Discover cultural content and save your favorites."}
                 </p>
 
                 {!isProfileView && (
-                    <div className="mt-6 flex flex-wrap justify-center gap-6">
+                    <div className="mt-6 flex flex-wrap gap-6">
+
                         <Link
                             to="/discover/movies"
-                            className="text-orange-500 hover:underline"
+                            className="text-sm text-primary hover:text-primary-hover"
                         >
-                            Discover movies
+                            Movies
                         </Link>
 
                         <Link
                             to="/discover/series"
-                            className="text-orange-500 hover:underline"
+                            className="text-sm text-primary hover:text-primary-hover"
                         >
-                            Discover series
+                            Series
                         </Link>
 
                         <Link
                             to="/discover/books"
-                            className="text-orange-500 hover:underline"
+                            className="text-sm text-primary hover:text-primary-hover"
                         >
-                            Discover books
+                            Books
                         </Link>
 
                         <Link
                             to="/discover/music/artists"
-                            className="text-orange-500 hover:underline"
+                            className="text-sm text-primary hover:text-primary-hover"
                         >
-                            Discover music
+                            Music
                         </Link>
+
                     </div>
                 )}
 
@@ -464,11 +467,12 @@ function LibraryContent({
                     <button
                         type="button"
                         onClick={() => onPageChange(page - 1)}
-                        className="mt-6 text-neutral-300 hover:text-white"
+                        className="mt-5 cursor-pointer text-sm text-primary hover:text-primary-hover"
                     >
                         Previous page
                     </button>
                 )}
+
             </div>
         );
     }
@@ -479,52 +483,62 @@ function LibraryContent({
         entry.item.type === "artist"
     );
 
-
     // Collection results
 
     return (
         <>
-            <p className="mb-6 text-sm text-neutral-400">
-                {data.total_results}{" "}
-                {data.total_results === 1 ? "item" : "items"}
-            </p>
 
-            {/* Spotify attribution */}
+            {/* Collection information */}
 
-            {containsMusic && (
-                <div className="mb-6 flex items-center gap-3">
-                    <span className="text-xs text-neutral-400">
-                        Music content provided by
-                    </span>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
 
-                    <a
-                        href="https://open.spotify.com"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    >
-                        <img
-                            src="/spotify-logo-white.svg"
-                            alt="Spotify"
-                            className="h-6 w-auto"
-                        />
-                    </a>
-                </div>
-            )}
+                <p className="text-sm text-muted">
+                    {data.total_results}{" "}
+                    {data.total_results === 1 ? "item" : "items"}
+                </p>
+
+                {/* Spotify attribution */}
+
+                {containsMusic && (
+                    <div className="flex items-center gap-3">
+
+                        <span className="text-xs text-muted">
+                            Music content provided by
+                        </span>
+
+                        <a
+                            href="https://open.spotify.com"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            <img
+                                src="/spotify-logo-white.svg"
+                                alt="Spotify"
+                                className="h-6 w-auto"
+                            />
+                        </a>
+
+                    </div>
+                )}
+
+            </div>
 
             {/* Collection items */}
 
-            <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="grid grid-cols-2 items-start gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+
                 {data.results.map(entry => (
                     <div
                         key={getItemKey(entry.item)}
                         className="min-w-0"
                     >
+
                         {isLibraryReference(entry.item) ? (
                             <LibraryReferenceCard
                                 item={entry.item}
                                 details={
                                     referenceDetails[
-                                        getItemKey(entry.item)
+                                    getItemKey(entry.item)
                                     ]
                                 }
                             />
@@ -534,29 +548,51 @@ function LibraryContent({
 
                         {/* Library metadata */}
 
-                        <div className="mt-3 flex flex-wrap items-center gap-2">
-                            <span className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400">
-                                {categoryLabels[entry.item.type]}
-                            </span>
+                        <div className="mt-3 flex items-start justify-between gap-3 border-t border-border pt-3">
 
-                            {!isProfileView && entry.status && (
-                                <span className="rounded bg-orange-500/10 px-2 py-1 text-xs text-orange-400">
-                                    {statusLabels[entry.item.type][entry.status]}
-                                </span>
-                            )}
+                            <div className="min-w-0">
+
+                                <p className="text-xs text-muted">
+                                    {categoryLabels[entry.item.type]}
+                                </p>
+
+                                {!isProfileView && entry.status && (
+                                    <p className="mt-1 text-xs font-medium text-primary">
+                                        {statusLabels[entry.item.type][entry.status]}
+                                    </p>
+                                )}
+
+                            </div>
+
+                            {/* Favorite indicator */}
 
                             {entry.is_favorite && (
                                 <span
                                     title="Favorite"
                                     aria-label="Favorite"
-                                    className="ml-auto text-lg text-orange-500"
+                                    role="img"
+                                    className="shrink-0 text-primary"
                                 >
-                                    ♥
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="h-5 w-5"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
+                                    </svg>
                                 </span>
                             )}
+
                         </div>
+
                     </div>
                 ))}
+
             </div>
 
             {/* Pagination */}
@@ -566,10 +602,10 @@ function LibraryContent({
                 totalPages={data.total_pages}
                 onChange={onPageChange}
             />
+
         </>
     );
 }
-
 
 // Collection page
 
@@ -583,14 +619,12 @@ function LibraryPage({ username }: LibraryPageProps) {
     const [page, setPage] = useState(1);
     const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
 
-
     // Change library view
 
     function changeView(nextView: LibraryView) {
         setView(nextView);
         setPage(1);
     }
-
 
     // Change filters
 
@@ -614,14 +648,12 @@ function LibraryPage({ username }: LibraryPageProps) {
         setPage(1);
     }
 
-
     // Reset filters
 
     function resetFilters() {
         setFilters(DEFAULT_FILTERS);
         setPage(1);
     }
-
 
     // Change page
 
@@ -644,50 +676,47 @@ function LibraryPage({ username }: LibraryPageProps) {
         filters.sort !== DEFAULT_FILTERS.sort;
 
     return (
-        <main className="min-h-screen bg-neutral-950 px-6 py-8 text-white md:px-12">
-            <div className="mx-auto max-w-7xl">
+        <main className="min-h-[calc(100dvh-72px)] bg-background px-5 py-7 text-foreground sm:px-6 lg:px-10">
 
-                {/* Navigation */}
+            <div className="mx-auto w-full max-w-[1600px]">
 
-                <div className="flex flex-wrap items-center justify-between gap-4">
+                {/* Profile navigation */}
+
+                {isProfileView && (
                     <Link
-                        to="/"
-                        className="text-xl font-bold"
+                        to={`/profile/${encodeURIComponent(username)}`}
+                        className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
                     >
-                        artmosphere
-                        <span className="text-orange-500">.</span>
-                    </Link>
 
-                    {username !== undefined && (
-                        <Link
-                            to={`/profile/${encodeURIComponent(username)}`}
-                            className="text-sm text-neutral-400 hover:text-white"
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-4 w-4"
+                            aria-hidden="true"
                         >
-                            ← Back to profile
-                        </Link>
-                    )}
-                </div>
+                            <path d="m12 19-7-7 7-7" />
+                            <path d="M19 12H5" />
+                        </svg>
+
+                        Back to profile
+
+                    </Link>
+                )}
 
                 {/* Header */}
 
-                <header className="mb-10 mt-10">
-                    <p className="mb-2 text-sm font-medium uppercase tracking-widest text-orange-500">
-                        {isProfileView
-                            ? "Cultural favorites"
-                            : "Your collection"}
-                    </p>
+                <header className="mb-6">
 
-                    <h1 className="text-4xl font-bold md:text-5xl">
+                    <h1 className="text-2xl font-semibold tracking-tight">
                         {isProfileView
                             ? `@${username}'s Favorites`
                             : "My Library"}
                     </h1>
 
-                    <p className="mt-3 text-neutral-400">
-                        {isProfileView
-                            ? "Discover the culture this user loves."
-                            : "Keep track of the culture you love."}
-                    </p>
                 </header>
 
                 {/* Personal library views */}
@@ -695,17 +724,17 @@ function LibraryPage({ username }: LibraryPageProps) {
                 {!isProfileView && (
                     <nav
                         aria-label="Library views"
-                        className="mb-8 flex gap-8 border-b border-neutral-800"
+                        className="mb-6 flex gap-7 border-b border-border"
                     >
+
                         <button
                             type="button"
                             aria-pressed={view === "all"}
                             onClick={() => changeView("all")}
-                            className={`border-b-2 pb-4 font-medium transition-colors ${
-                                view === "all"
-                                    ? "border-orange-500 text-orange-500"
-                                    : "border-transparent text-neutral-400 hover:text-white"
-                            }`}
+                            className={`${tabStyle} ${view === "all"
+                                    ? "border-primary text-primary"
+                                    : "border-transparent text-muted hover:text-foreground"
+                                }`}
                         >
                             All items
                         </button>
@@ -714,25 +743,26 @@ function LibraryPage({ username }: LibraryPageProps) {
                             type="button"
                             aria-pressed={view === "favorites"}
                             onClick={() => changeView("favorites")}
-                            className={`border-b-2 pb-4 font-medium transition-colors ${
-                                view === "favorites"
-                                    ? "border-orange-500 text-orange-500"
-                                    : "border-transparent text-neutral-400 hover:text-white"
-                            }`}
+                            className={`${tabStyle} ${view === "favorites"
+                                    ? "border-primary text-primary"
+                                    : "border-transparent text-muted hover:text-foreground"
+                                }`}
                         >
                             Favorites
                         </button>
+
                     </nav>
                 )}
 
                 {/* Collection filters */}
 
-                <div className="mb-8 flex flex-wrap items-end gap-4">
+                <div className="mb-7 flex flex-wrap items-end gap-3 border-b border-border pb-6">
 
                     {/* Category */}
 
-                    <label className="flex flex-col gap-2">
-                        <span className="text-sm text-neutral-400">
+                    <label className="flex w-full flex-col gap-2 sm:w-44">
+
+                        <span className="text-xs font-medium text-muted">
                             Category
                         </span>
 
@@ -741,8 +771,9 @@ function LibraryPage({ username }: LibraryPageProps) {
                             onChange={event => changeFilters({
                                 category: event.target.value as LibraryFilters["category"],
                             })}
-                            className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
+                            className={inputStyle}
                         >
+
                             <option value="all">
                                 All categories
                             </option>
@@ -774,17 +805,21 @@ function LibraryPage({ username }: LibraryPageProps) {
                             <option value="author">
                                 Authors
                             </option>
+
                         </select>
+
                     </label>
 
                     {/* Personal library filters */}
 
                     {!isProfileView && (
                         <>
+
                             {/* Consumption status */}
 
-                            <label className="flex flex-col gap-2">
-                                <span className="text-sm text-neutral-400">
+                            <label className="flex w-full flex-col gap-2 sm:w-44">
+
+                                <span className="text-xs font-medium text-muted">
                                     Status
                                 </span>
 
@@ -794,8 +829,9 @@ function LibraryPage({ username }: LibraryPageProps) {
                                     onChange={event => changeFilters({
                                         status: event.target.value as LibraryFilters["status"],
                                     })}
-                                    className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+                                    className={inputStyle}
                                 >
+
                                     <option value="all">
                                         All statuses
                                     </option>
@@ -815,13 +851,16 @@ function LibraryPage({ username }: LibraryPageProps) {
                                     <option value="dropped">
                                         Dropped
                                     </option>
+
                                 </select>
+
                             </label>
 
                             {/* Sorting */}
 
-                            <label className="flex flex-col gap-2">
-                                <span className="text-sm text-neutral-400">
+                            <label className="flex w-full flex-col gap-2 sm:w-48">
+
+                                <span className="text-xs font-medium text-muted">
                                     Sort by
                                 </span>
 
@@ -830,8 +869,9 @@ function LibraryPage({ username }: LibraryPageProps) {
                                     onChange={event => changeFilters({
                                         sort: event.target.value as LibraryFilters["sort"],
                                     })}
-                                    className="h-11 min-w-48 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
+                                    className={inputStyle}
                                 >
+
                                     <option value="updated_desc">
                                         Recently updated
                                     </option>
@@ -847,8 +887,11 @@ function LibraryPage({ username }: LibraryPageProps) {
                                     <option value="created_asc">
                                         Oldest added
                                     </option>
+
                                 </select>
+
                             </label>
+
                         </>
                     )}
 
@@ -858,10 +901,11 @@ function LibraryPage({ username }: LibraryPageProps) {
                         type="button"
                         onClick={resetFilters}
                         disabled={!hasActiveFilters}
-                        className="h-11 px-4 text-sm text-neutral-400 transition-colors hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="h-11 cursor-pointer px-3 text-sm text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                     >
                         Reset filters
                     </button>
+
                 </div>
 
                 {/* Collection content */}
@@ -874,11 +918,12 @@ function LibraryPage({ username }: LibraryPageProps) {
                     filters={filters}
                     onPageChange={changePage}
                 />
+
             </div>
+
         </main>
     );
 }
-
 
 // Route entry point
 

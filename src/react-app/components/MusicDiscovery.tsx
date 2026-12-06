@@ -6,10 +6,10 @@ import MusicCard from "./MusicCard";
 import Pagination from "./Pagination";
 
 const inputStyle =
-    "rounded-lg border border-neutral-700 bg-neutral-900 px-4 py-3 text-white outline-none focus:border-orange-500";
+    "min-w-0 rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary";
 
 const gridStyle =
-    "grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5";
+    "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5";
 
 const releasePeriods = [
     { value: "2020-2029", label: "2020s" },
@@ -35,8 +35,6 @@ interface MusicDiscoveryProps {
     showArtistFilter?: boolean;
     showNewReleases?: boolean;
 }
-
-// Music discovery
 
 export default function MusicDiscovery({
     category,
@@ -101,6 +99,7 @@ export default function MusicDiscovery({
             {/* Search and filters */}
 
             <div className="mt-5 space-y-3">
+
                 <input
                     type="search"
                     aria-label={`Search ${category}`}
@@ -111,7 +110,7 @@ export default function MusicDiscovery({
                     className={`${inputStyle} w-full`}
                 />
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-3">
 
                     {genres.length > 0 && (
                         <select
@@ -120,9 +119,7 @@ export default function MusicDiscovery({
                             onChange={event => updateFilter("genre", event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">
-                                All genres
-                            </option>
+                            <option value="">All genres</option>
 
                             {genres.map(option => (
                                 <option
@@ -154,9 +151,7 @@ export default function MusicDiscovery({
                             onChange={event => updateFilter("releasePeriod", event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">
-                                All release periods
-                            </option>
+                            <option value="">All release periods</option>
 
                             {showNewReleases && (
                                 <option value="new">
@@ -178,18 +173,20 @@ export default function MusicDiscovery({
                     <button
                         type="button"
                         onClick={clearSearch}
-                        className="rounded-lg bg-neutral-800 px-5 py-3 hover:bg-neutral-700"
+                        className="cursor-pointer px-3 py-2 text-sm text-muted transition-colors hover:text-primary"
                     >
                         Clear
                     </button>
+
                 </div>
+
             </div>
 
             {/* Discovery sections */}
 
             <div
                 hidden={!showDiscovery}
-                className="mt-10 space-y-12"
+                className="mt-9 space-y-10"
             >
                 {sections.map(section => (
                     <MusicSection
@@ -205,38 +202,38 @@ export default function MusicDiscovery({
             {/* Search results */}
 
             {!showDiscovery && (
-                <section className="mt-10">
+                <section className="mt-9">
 
                     {!canSearch && (
-                        <div className="rounded-lg border border-neutral-800 py-16 text-center text-neutral-500">
+                        <p className="py-8 text-sm text-muted">
                             Start typing to discover {category}.
-                        </div>
+                        </p>
                     )}
 
                     {loading && <MusicSkeleton count={10} />}
 
                     {error && (
-                        <div
-                            role="alert"
-                            className="rounded-lg border border-neutral-800 bg-neutral-900 p-6"
-                        >
-                            <p className="text-red-400">
+                        <div role="alert" className="py-5">
+
+                            <p className="text-sm text-red-400">
                                 {error}
                             </p>
 
                             <button
                                 type="button"
                                 onClick={retrySearch}
-                                className="mt-4 rounded-lg bg-orange-500 px-4 py-2 text-black hover:bg-orange-600"
+                                className="mt-4 cursor-pointer text-sm text-primary hover:text-primary-hover"
                             >
                                 Try again
                             </button>
+
                         </div>
                     )}
 
                     {canSearch && results && (
                         <>
                             <div className="mb-6">
+
                                 <h2 className="text-xl font-semibold">
                                     {queryText
                                         ? `Results for "${queryText}"`
@@ -245,34 +242,39 @@ export default function MusicDiscovery({
 
                                 {activeFilters.length > 0 && (
                                     <div className="mt-3 flex flex-wrap gap-2">
+
                                         {activeFilters.map((filter, index) => (
                                             <span
                                                 key={`${index}:${filter}`}
-                                                className="rounded-full bg-neutral-800 px-3 py-1 text-sm text-neutral-300"
+                                                className="rounded-md bg-surface-hover px-2 py-1 text-xs text-muted"
                                             >
                                                 {filter}
                                             </span>
                                         ))}
+
                                     </div>
                                 )}
 
-                                <p className="mt-2 text-sm text-neutral-400">
+                                <p className="mt-2 text-sm text-muted">
                                     {results.total_results} results found
                                 </p>
+
                             </div>
 
                             {results.results.length === 0 ? (
-                                <p className="text-neutral-400">
+                                <p className="text-sm text-muted">
                                     No results found.
                                 </p>
                             ) : (
                                 <div className={gridStyle}>
+
                                     {results.results.map(item => (
                                         <MusicCard
                                             key={item.id}
                                             item={item}
                                         />
                                     ))}
+
                                 </div>
                             )}
 
@@ -283,6 +285,7 @@ export default function MusicDiscovery({
                             />
                         </>
                     )}
+
                 </section>
             )}
         </>
