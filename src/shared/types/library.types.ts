@@ -1,5 +1,9 @@
 import type { MovieSummary, SeriesSummary, BookSummary, PaginatedResponse } from "./cultural.types";
 
+export type LibraryMusicReference =
+    | { id: string; type: "album" }
+    | { id: string; type: "track" };
+
 export type LibraryItemType =
     | "movie"
     | "tv_show"
@@ -27,7 +31,7 @@ export interface LibraryItem extends LibraryState {
 export type LibraryView = "all" | "favorites";
 
 export interface LibraryEntry extends LibraryItem {
-    item: MovieSummary | SeriesSummary | BookSummary;
+    item: MovieSummary | SeriesSummary | BookSummary | LibraryMusicReference;
 }
 
 export type LibraryResponse = PaginatedResponse<LibraryEntry>;

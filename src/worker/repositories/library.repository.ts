@@ -149,8 +149,8 @@ export async function removeLibraryItem(
 interface LibraryRow {
     cultural_item_id: number;
     id: string;
-    type: "movie" | "tv_show" | "book";
-    title: string;
+    type: "movie" | "tv_show" | "book" | "album" | "track";
+    title: string | null;
     description: string | null;
     image_url: string | null;
     release_date: string | null;
@@ -176,6 +176,8 @@ const LIBRARY_QUERY = `
             WHERE r.cultural_item_id = c.id
                 AND r.source = CASE c.type
                     WHEN 'book' THEN 'hardcover'
+                    WHEN 'album' THEN 'spotify'
+                    WHEN 'track' THEN 'spotify'
                     ELSE 'tmdb'
                 END
                 AND r.external_type = CASE c.type
@@ -187,7 +189,7 @@ const LIBRARY_QUERY = `
         )
 
     WHERE l.user_id = ?
-        AND c.type IN ('movie', 'tv_show', 'book')
+        AND c.type IN ('movie', 'tv_show', 'book', 'album', 'track')
         AND (? = 'all' OR l.is_favorite = 1)
 `;
 
@@ -250,34 +252,72 @@ export async function getUserLibrary(
         total_results: total,
 
         results: data.results.map(row => {
+            const entry = {
+                cultural_item_id: row.cultural_item_id,
+                status: row.status,
+                is_favorite: row.is_favorite === 1,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            };
+
+            // Music references
+
+            if (row.type === "album") {
+                return {
+                    ...entry,
+                    item: {
+                        id: row.id,
+                        type: "album" as const,
+                    },
+                };
+            }
+
+            if (row.type === "track") {
+                return {
+                    ...entry,
+                    item: {
+                        id: row.id,
+                        type: "track" as const,
+                    },
+                };
+            }
+
+            if (row.title === null) {
+                throw new Error("Missing cultural item title");
+            }
+
             const common = {
                 title: row.title,
                 image_url: row.image_url,
                 release_date: row.release_date,
             };
 
-            return {
-                cultural_item_id: row.cultural_item_id,
-                status: row.status,
-                is_favorite: row.is_favorite === 1,
-                created_at: row.created_at,
-                updated_at: row.updated_at,
+            // Books
 
-                item: row.type === "book"
-                    ? {
+            if (row.type === "book") {
+                return {
+                    ...entry,
+                    item: {
                         ...common,
                         id: row.id,
                         type: "book" as const,
                         authors: [],
-                    }
-                    : {
-                        ...common,
-                        id: Number(row.id),
-                        type: row.type,
-                        description: row.description,
-                        backdrop_url: null,
-                        genres: JSON.parse(row.genres_json) as string[],
                     },
+                };
+            }
+
+            // Movies and series
+
+            return {
+                ...entry,
+                item: {
+                    ...common,
+                    id: Number(row.id),
+                    type: row.type,
+                    description: row.description,
+                    backdrop_url: null,
+                    genres: JSON.parse(row.genres_json) as string[],
+                },
             };
         }),
     };
