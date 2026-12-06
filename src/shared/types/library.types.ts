@@ -61,3 +61,19 @@ export interface ContributorFavorite {
     contributor_id: number;
     created_at: number;
 }
+
+export type LibraryCategory = "all" | LibraryItemType | LibraryContributorType;
+
+export type LibraryStatusFilter = "all" | LibraryStatus;
+
+export type LibrarySort =
+    | "updated_desc"
+    | "updated_asc"
+    | "created_desc"
+    | "created_asc";
+
+export interface LibraryFilters {
+    category: LibraryCategory;
+    status: LibraryStatusFilter;
+    sort: LibrarySort;
+}

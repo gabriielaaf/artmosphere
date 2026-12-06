@@ -35,8 +35,38 @@ export const libraryStatusSchema = z.object({
 
 export const libraryListSchema = z.object({
     page: z.coerce.number().int().min(1).max(100000).default(1),
-    view: z.enum(["all", "favorites"]).default("all"),
-}).strict();
+
+    view: z.enum([
+        "all",
+        "favorites",
+    ]).default("all"),
+
+    category: z.enum([
+        "all",
+        "movie",
+        "tv_show",
+        "book",
+        "album",
+        "track",
+        "artist",
+        "author",
+    ]).default("all"),
+
+    status: z.enum([
+        "all",
+        "planned",
+        "in_progress",
+        "completed",
+        "dropped",
+    ]).default("all"),
+
+    sort: z.enum([
+        "updated_desc",
+        "updated_asc",
+        "created_desc",
+        "created_asc",
+    ]).default("updated_desc"),
+});
 
 export const libraryContributorSchema = z.discriminatedUnion("type", [
     z.object({

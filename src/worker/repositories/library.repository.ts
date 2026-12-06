@@ -1,5 +1,4 @@
-import type { LibraryState, LibraryStatus, LibraryResponse, LibraryView, LibraryItemType, LibraryContributorType, ContributorFavoriteState, LibraryEntry } from "../../shared/types/library.types";
-
+import type { LibraryState, LibraryStatus, LibraryResponse, LibraryView, LibraryItemType, LibraryContributorType, ContributorFavoriteState, LibraryEntry, LibraryFilters } from "../../shared/types/library.types";
 
 // Get library state
 
@@ -313,6 +312,12 @@ const LIBRARY_QUERY = `
             )
 
         WHERE f.user_id = ?1
+    ),
+    filtered_entries AS (
+        SELECT *
+        FROM entries
+        WHERE (?3 = 'all' OR type = ?3)
+            AND (?4 = 'all' OR status = ?4)
     )
 `;
 
@@ -398,33 +403,53 @@ function mapLibraryRow(row: LibraryRow): LibraryEntry {
     };
 }
 
-
-// Get personal library
-
 export async function getUserLibrary(
     database: D1Database,
     userId: number,
     page = 1,
-    view: LibraryView = "all"
+    view: LibraryView = "all",
+    filters: LibraryFilters = {
+        category: "all",
+        status: "all",
+        sort: "updated_desc",
+    }
 ): Promise<LibraryResponse> {
     const offset = (page - 1) * LIBRARY_PAGE_SIZE;
+
+    const sortColumn =
+        filters.sort === "created_desc" ||
+        filters.sort === "created_asc"
+            ? "created_at"
+            : "updated_at";
+
+    const sortDirection =
+        filters.sort === "created_asc" ||
+        filters.sort === "updated_asc"
+            ? "ASC"
+            : "DESC";
+
+    const params = [
+        userId,
+        view,
+        filters.category,
+        filters.status,
+    ];
 
     const [data, count] = await Promise.all([
         database.prepare(`
             ${LIBRARY_QUERY}
 
             SELECT *
-            FROM entries
+            FROM filtered_entries
 
             ORDER BY
-                updated_at DESC,
+                ${sortColumn} ${sortDirection},
                 type,
                 internal_id DESC
 
-            LIMIT ?3 OFFSET ?4
+            LIMIT ?5 OFFSET ?6
         `).bind(
-            userId,
-            view,
+            ...params,
             LIBRARY_PAGE_SIZE,
             offset
         ).all<LibraryRow>(),
@@ -433,10 +458,9 @@ export async function getUserLibrary(
             ${LIBRARY_QUERY}
 
             SELECT COUNT(*) AS total
-            FROM entries
+            FROM filtered_entries
         `).bind(
-            userId,
-            view
+            ...params
         ).first<{ total: number }>(),
     ]);
 

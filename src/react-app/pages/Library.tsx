@@ -8,7 +8,7 @@ import { getAlbumDetails, getTrackDetails, getArtistDetails } from "../services/
 import { getAuthorDetails } from "../services/books";
 import type { MusicSearchItem } from "../services/music";
 import type { AuthorDetails } from "../services/books";
-import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry } from "../../shared/types/library.types";
+import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters } from "../../shared/types/library.types";
 
 
 // Consumption status labels
@@ -58,6 +58,15 @@ const categoryLabels: Record<LibraryItemType | LibraryContributorType, string> =
 };
 
 
+// Default filters
+
+const DEFAULT_FILTERS: LibraryFilters = {
+    category: "all",
+    status: "all",
+    sort: "updated_desc",
+};
+
+
 // Types
 
 type LibraryReference =
@@ -76,6 +85,7 @@ interface LibraryReferenceCardProps {
 interface LibraryContentProps {
     page: number;
     view: LibraryView;
+    filters: LibraryFilters;
     onPageChange: (page: number) => void;
 }
 
@@ -156,8 +166,9 @@ function LibraryReferenceCard({
                 className="group block"
             >
                 <div
-                    className={`relative aspect-square overflow-hidden rounded-lg bg-neutral-800 ${details === undefined ? "animate-pulse" : ""
-                        }`}
+                    className={`relative aspect-square overflow-hidden rounded-lg bg-neutral-800 ${
+                        details === undefined ? "animate-pulse" : ""
+                    }`}
                 >
                     <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-neutral-500">
                         {details === undefined
@@ -206,6 +217,7 @@ function LibraryReferenceCard({
 function LibraryContent({
     page,
     view,
+    filters,
     onPageChange,
 }: LibraryContentProps) {
     const [data, setData] = useState<LibraryResponse | null | undefined>(undefined);
@@ -221,7 +233,7 @@ function LibraryContent({
     useEffect(() => {
         const controller = new AbortController();
 
-        getMyLibrary(page, view, controller.signal)
+        getMyLibrary(page, view, controller.signal, filters)
             .then(result => {
                 if (!controller.signal.aborted) {
                     setData(result);
@@ -238,7 +250,7 @@ function LibraryContent({
             });
 
         return () => controller.abort();
-    }, [page, view]);
+    }, [page, view, filters]);
 
 
     // Load external metadata
@@ -323,6 +335,36 @@ function LibraryContent({
 
     if (data === null) {
         return <Navigate to="/login" replace />;
+    }
+
+
+    // No matching results
+
+    if (
+        data.results.length === 0 &&
+        (filters.category !== "all" || filters.status !== "all")
+    ) {
+        return (
+            <div className="rounded-xl border border-neutral-800 py-16 text-center">
+                <h2 className="text-xl font-semibold">
+                    No matching items
+                </h2>
+
+                <p className="mt-3 text-neutral-400">
+                    Try changing your library filters.
+                </p>
+
+                {page > 1 && (
+                    <button
+                        type="button"
+                        onClick={() => onPageChange(page - 1)}
+                        className="mt-6 text-neutral-300 hover:text-white"
+                    >
+                        Previous page
+                    </button>
+                )}
+            </div>
+        );
     }
 
 
@@ -435,7 +477,7 @@ function LibraryContent({
                                 item={entry.item}
                                 details={
                                     referenceDetails[
-                                    getItemKey(entry.item)
+                                        getItemKey(entry.item)
                                     ]
                                 }
                             />
@@ -487,11 +529,49 @@ function LibraryContent({
 export default function Library() {
     const [view, setView] = useState<LibraryView>("all");
     const [page, setPage] = useState(1);
+    const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
+
+
+    // Change library view
 
     function changeView(nextView: LibraryView) {
         setView(nextView);
         setPage(1);
     }
+
+
+    // Change filters
+
+    function changeFilters(changes: Partial<LibraryFilters>) {
+        setFilters(previous => {
+            const next = {
+                ...previous,
+                ...changes,
+            };
+
+            if (
+                next.category === "artist" ||
+                next.category === "author"
+            ) {
+                next.status = "all";
+            }
+
+            return next;
+        });
+
+        setPage(1);
+    }
+
+
+    // Reset filters
+
+    function resetFilters() {
+        setFilters(DEFAULT_FILTERS);
+        setPage(1);
+    }
+
+
+    // Change page
 
     function changePage(nextPage: number) {
         setPage(nextPage);
@@ -501,6 +581,15 @@ export default function Library() {
             behavior: "smooth",
         });
     }
+
+    const isContributorCategory =
+        filters.category === "artist" ||
+        filters.category === "author";
+
+    const hasActiveFilters =
+        filters.category !== DEFAULT_FILTERS.category ||
+        filters.status !== DEFAULT_FILTERS.status ||
+        filters.sort !== DEFAULT_FILTERS.sort;
 
     return (
         <main className="min-h-screen bg-neutral-950 px-6 py-8 text-white md:px-12">
@@ -542,10 +631,11 @@ export default function Library() {
                         type="button"
                         aria-pressed={view === "all"}
                         onClick={() => changeView("all")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${view === "all"
+                        className={`border-b-2 pb-4 font-medium transition-colors ${
+                            view === "all"
                                 ? "border-orange-500 text-orange-500"
                                 : "border-transparent text-neutral-400 hover:text-white"
-                            }`}
+                        }`}
                     >
                         All items
                     </button>
@@ -554,21 +644,156 @@ export default function Library() {
                         type="button"
                         aria-pressed={view === "favorites"}
                         onClick={() => changeView("favorites")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${view === "favorites"
+                        className={`border-b-2 pb-4 font-medium transition-colors ${
+                            view === "favorites"
                                 ? "border-orange-500 text-orange-500"
                                 : "border-transparent text-neutral-400 hover:text-white"
-                            }`}
+                        }`}
                     >
                         Favorites
                     </button>
                 </nav>
 
+                {/* Library filters */}
+
+                <div className="mb-8 flex flex-wrap items-end gap-4">
+
+                    {/* Category */}
+
+                    <label className="flex flex-col gap-2">
+                        <span className="text-sm text-neutral-400">
+                            Category
+                        </span>
+
+                        <select
+                            value={filters.category}
+                            onChange={event => changeFilters({
+                                category: event.target.value as LibraryFilters["category"],
+                            })}
+                            className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
+                        >
+                            <option value="all">
+                                All categories
+                            </option>
+
+                            <option value="movie">
+                                Movies
+                            </option>
+
+                            <option value="tv_show">
+                                Series
+                            </option>
+
+                            <option value="book">
+                                Books
+                            </option>
+
+                            <option value="album">
+                                Albums
+                            </option>
+
+                            <option value="track">
+                                Tracks
+                            </option>
+
+                            <option value="artist">
+                                Artists
+                            </option>
+
+                            <option value="author">
+                                Authors
+                            </option>
+                        </select>
+                    </label>
+
+                    {/* Consumption status */}
+
+                    <label className="flex flex-col gap-2">
+                        <span className="text-sm text-neutral-400">
+                            Status
+                        </span>
+
+                        <select
+                            value={filters.status}
+                            disabled={isContributorCategory}
+                            onChange={event => changeFilters({
+                                status: event.target.value as LibraryFilters["status"],
+                            })}
+                            className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                            <option value="all">
+                                All statuses
+                            </option>
+
+                            <option value="planned">
+                                Planned
+                            </option>
+
+                            <option value="in_progress">
+                                In progress
+                            </option>
+
+                            <option value="completed">
+                                Completed
+                            </option>
+
+                            <option value="dropped">
+                                Dropped
+                            </option>
+                        </select>
+                    </label>
+
+                    {/* Sorting */}
+
+                    <label className="flex flex-col gap-2">
+                        <span className="text-sm text-neutral-400">
+                            Sort by
+                        </span>
+
+                        <select
+                            value={filters.sort}
+                            onChange={event => changeFilters({
+                                sort: event.target.value as LibraryFilters["sort"],
+                            })}
+                            className="h-11 min-w-48 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
+                        >
+                            <option value="updated_desc">
+                                Recently updated
+                            </option>
+
+                            <option value="updated_asc">
+                                Oldest updated
+                            </option>
+
+                            <option value="created_desc">
+                                Recently added
+                            </option>
+
+                            <option value="created_asc">
+                                Oldest added
+                            </option>
+                        </select>
+                    </label>
+
+                    {/* Reset filters */}
+
+                    <button
+                        type="button"
+                        onClick={resetFilters}
+                        disabled={!hasActiveFilters}
+                        className="h-11 px-4 text-sm text-neutral-400 transition-colors hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                        Reset filters
+                    </button>
+                </div>
+
                 {/* Library content */}
 
                 <LibraryContent
-                    key={`${view}-${page}`}
+                    key={`${view}-${page}-${filters.category}-${filters.status}-${filters.sort}`}
                     page={page}
                     view={view}
+                    filters={filters}
                     onPageChange={changePage}
                 />
             </div>

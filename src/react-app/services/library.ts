@@ -1,4 +1,5 @@
 import type { LibraryItemType, LibraryContributorType, LibraryState, LibraryStatus, LibraryResponse, LibraryView, ContributorFavoriteState } from "../../shared/types/library.types";
+import type { LibraryFilters } from "../../shared/types/library.types";
 
 export type { LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
 
@@ -117,18 +118,22 @@ export function removeLibraryItem(
     return requestLibrary(type, id, "", "DELETE");
 }
 
-
-// Get personal library
-
 export async function getMyLibrary(
     page = 1,
     view: LibraryView = "all",
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    filters?: LibraryFilters
 ): Promise<LibraryResponse | null> {
     const params = new URLSearchParams({
         page: String(page),
         view,
     });
+
+    if (filters) {
+        params.set("category", filters.category);
+        params.set("status", filters.status);
+        params.set("sort", filters.sort);
+    }
 
     const response = await fetch(`/api/library?${params}`, {
         credentials: "same-origin",
@@ -139,7 +144,6 @@ export async function getMyLibrary(
     if (response.status === 401) {
         return null;
     }
-
     if (!response.ok) {
         throw new Error("Unable to load your library.");
     }
