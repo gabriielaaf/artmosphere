@@ -1,5 +1,4 @@
-import type { LibraryItemType, LibraryContributorType, LibraryState, LibraryStatus, LibraryResponse, LibraryView, ContributorFavoriteState } from "../../shared/types/library.types";
-import type { LibraryFilters } from "../../shared/types/library.types";
+import type { LibraryItemType, LibraryContributorType, LibraryState, LibraryStatus, LibraryResponse, LibraryView, ContributorFavoriteState, LibraryFilters, LibraryCategory, ProfileFavoritesResponse } from "../../shared/types/library.types";
 
 export type { LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
 
@@ -118,6 +117,9 @@ export function removeLibraryItem(
     return requestLibrary(type, id, "", "DELETE");
 }
 
+
+// Get personal library
+
 export async function getMyLibrary(
     page = 1,
     view: LibraryView = "all",
@@ -144,8 +146,51 @@ export async function getMyLibrary(
     if (response.status === 401) {
         return null;
     }
+
     if (!response.ok) {
         throw new Error("Unable to load your library.");
+    }
+
+    return response.json();
+}
+
+
+// Get profile favorites
+
+export async function getProfileFavorites(
+    username: string,
+    page = 1,
+    category: LibraryCategory = "all",
+    signal?: AbortSignal
+): Promise<ProfileFavoritesResponse | null> {
+    const params = new URLSearchParams({
+        page: String(page),
+        category,
+    });
+
+    const response = await fetch(
+        `/api/profile/users/${encodeURIComponent(username)}/favorites?${params}`,
+        {
+            credentials: "same-origin",
+            cache: "no-store",
+            signal,
+        }
+    );
+
+    if (response.status === 401) {
+        return null;
+    }
+
+    if (response.status === 403) {
+        throw new Error("This profile is private.");
+    }
+
+    if (response.status === 404) {
+        throw new Error("Profile not found.");
+    }
+
+    if (!response.ok) {
+        throw new Error("Unable to load profile favorites.");
     }
 
     return response.json();

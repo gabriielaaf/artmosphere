@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useParams } from "react-router-dom";
 import CulturalCard from "../components/CulturalCard";
 import MusicCard from "../components/MusicCard";
 import Pagination from "../components/Pagination";
-import { getMyLibrary } from "../services/library";
+import { getMyLibrary, getProfileFavorites } from "../services/library";
 import { getAlbumDetails, getTrackDetails, getArtistDetails } from "../services/music";
 import { getAuthorDetails } from "../services/books";
 import type { MusicSearchItem } from "../services/music";
 import type { AuthorDetails } from "../services/books";
-import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters } from "../../shared/types/library.types";
+import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters, ProfileFavoritesResponse } from "../../shared/types/library.types";
 
 
 // Consumption status labels
@@ -77,16 +77,25 @@ type ReferenceDetails =
     | MusicSearchItem
     | (Omit<AuthorDetails, "type"> & { type: "author" });
 
+type CollectionResponse =
+    | LibraryResponse
+    | ProfileFavoritesResponse;
+
 interface LibraryReferenceCardProps {
     item: LibraryReference;
     details: ReferenceDetails | null | undefined;
 }
 
 interface LibraryContentProps {
+    username?: string;
     page: number;
     view: LibraryView;
     filters: LibraryFilters;
     onPageChange: (page: number) => void;
+}
+
+interface LibraryPageProps {
+    username?: string;
 }
 
 
@@ -215,25 +224,42 @@ function LibraryReferenceCard({
 // Library content
 
 function LibraryContent({
+    username,
     page,
     view,
     filters,
     onPageChange,
 }: LibraryContentProps) {
-    const [data, setData] = useState<LibraryResponse | null | undefined>(undefined);
+    const [data, setData] = useState<CollectionResponse | null | undefined>(undefined);
     const [error, setError] = useState("");
 
     const [referenceDetails, setReferenceDetails] = useState<
         Partial<Record<string, ReferenceDetails | null>>
     >({});
 
+    const isProfileView = username !== undefined;
 
-    // Load personal library
+
+    // Load collection
 
     useEffect(() => {
         const controller = new AbortController();
 
-        getMyLibrary(page, view, controller.signal, filters)
+        const request = username !== undefined
+            ? getProfileFavorites(
+                username,
+                page,
+                filters.category,
+                controller.signal
+            )
+            : getMyLibrary(
+                page,
+                view,
+                controller.signal,
+                filters
+            );
+
+        request
             .then(result => {
                 if (!controller.signal.aborted) {
                     setData(result);
@@ -244,13 +270,13 @@ function LibraryContent({
                     setError(
                         error instanceof Error
                             ? error.message
-                            : "Unable to load your library."
+                            : "Unable to load collection."
                     );
                 }
             });
 
         return () => controller.abort();
-    }, [page, view, filters]);
+    }, [username, page, view, filters]);
 
 
     // Load external metadata
@@ -313,9 +339,24 @@ function LibraryContent({
 
     if (error) {
         return (
-            <p role="alert" className="text-red-400">
-                {error}
-            </p>
+            <div className="rounded-xl border border-neutral-800 py-16 text-center">
+                <h2 className="text-xl font-semibold">
+                    Unable to load collection
+                </h2>
+
+                <p role="alert" className="mt-3 text-red-400">
+                    {error}
+                </p>
+
+                {username !== undefined && (
+                    <Link
+                        to={`/profile/${encodeURIComponent(username)}`}
+                        className="mt-6 inline-block text-orange-500 hover:underline"
+                    >
+                        Back to profile
+                    </Link>
+                )}
+            </div>
         );
     }
 
@@ -325,7 +366,9 @@ function LibraryContent({
     if (data === undefined) {
         return (
             <p role="status" className="text-neutral-400">
-                Loading library...
+                {isProfileView
+                    ? "Loading favorites..."
+                    : "Loading library..."}
             </p>
         );
     }
@@ -351,7 +394,7 @@ function LibraryContent({
                 </h2>
 
                 <p className="mt-3 text-neutral-400">
-                    Try changing your library filters.
+                    Try changing your filters.
                 </p>
 
                 {page > 1 && (
@@ -368,50 +411,54 @@ function LibraryContent({
     }
 
 
-    // Empty library
+    // Empty collection
 
     if (data.results.length === 0) {
         return (
             <div className="rounded-xl border border-neutral-800 py-16 text-center">
                 <h2 className="text-xl font-semibold">
-                    {view === "favorites"
+                    {isProfileView || view === "favorites"
                         ? "No favorites yet"
                         : "Your library is empty"}
                 </h2>
 
                 <p className="mt-3 text-neutral-400">
-                    Discover cultural content and save your favorites.
+                    {isProfileView
+                        ? "This user has not saved any favorites yet."
+                        : "Discover cultural content and save your favorites."}
                 </p>
 
-                <div className="mt-6 flex flex-wrap justify-center gap-6">
-                    <Link
-                        to="/discover/movies"
-                        className="text-orange-500 hover:underline"
-                    >
-                        Discover movies
-                    </Link>
+                {!isProfileView && (
+                    <div className="mt-6 flex flex-wrap justify-center gap-6">
+                        <Link
+                            to="/discover/movies"
+                            className="text-orange-500 hover:underline"
+                        >
+                            Discover movies
+                        </Link>
 
-                    <Link
-                        to="/discover/series"
-                        className="text-orange-500 hover:underline"
-                    >
-                        Discover series
-                    </Link>
+                        <Link
+                            to="/discover/series"
+                            className="text-orange-500 hover:underline"
+                        >
+                            Discover series
+                        </Link>
 
-                    <Link
-                        to="/discover/books"
-                        className="text-orange-500 hover:underline"
-                    >
-                        Discover books
-                    </Link>
+                        <Link
+                            to="/discover/books"
+                            className="text-orange-500 hover:underline"
+                        >
+                            Discover books
+                        </Link>
 
-                    <Link
-                        to="/discover/music/artists"
-                        className="text-orange-500 hover:underline"
-                    >
-                        Discover music
-                    </Link>
-                </div>
+                        <Link
+                            to="/discover/music/artists"
+                            className="text-orange-500 hover:underline"
+                        >
+                            Discover music
+                        </Link>
+                    </div>
+                )}
 
                 {page > 1 && (
                     <button
@@ -433,7 +480,7 @@ function LibraryContent({
     );
 
 
-    // Library results
+    // Collection results
 
     return (
         <>
@@ -464,7 +511,7 @@ function LibraryContent({
                 </div>
             )}
 
-            {/* Library items */}
+            {/* Collection items */}
 
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {data.results.map(entry => (
@@ -492,7 +539,7 @@ function LibraryContent({
                                 {categoryLabels[entry.item.type]}
                             </span>
 
-                            {entry.status && (
+                            {!isProfileView && entry.status && (
                                 <span className="rounded bg-orange-500/10 px-2 py-1 text-xs text-orange-400">
                                     {statusLabels[entry.item.type][entry.status]}
                                 </span>
@@ -524,10 +571,15 @@ function LibraryContent({
 }
 
 
-// Personal library page
+// Collection page
 
-export default function Library() {
-    const [view, setView] = useState<LibraryView>("all");
+function LibraryPage({ username }: LibraryPageProps) {
+    const isProfileView = username !== undefined;
+
+    const [view, setView] = useState<LibraryView>(
+        isProfileView ? "favorites" : "all"
+    );
+
     const [page, setPage] = useState(1);
     const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
 
@@ -597,64 +649,83 @@ export default function Library() {
 
                 {/* Navigation */}
 
-                <Link
-                    to="/"
-                    className="text-xl font-bold"
-                >
-                    artmosphere
-                    <span className="text-orange-500">.</span>
-                </Link>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <Link
+                        to="/"
+                        className="text-xl font-bold"
+                    >
+                        artmosphere
+                        <span className="text-orange-500">.</span>
+                    </Link>
+
+                    {username !== undefined && (
+                        <Link
+                            to={`/profile/${encodeURIComponent(username)}`}
+                            className="text-sm text-neutral-400 hover:text-white"
+                        >
+                            ← Back to profile
+                        </Link>
+                    )}
+                </div>
 
                 {/* Header */}
 
                 <header className="mb-10 mt-10">
                     <p className="mb-2 text-sm font-medium uppercase tracking-widest text-orange-500">
-                        Your collection
+                        {isProfileView
+                            ? "Cultural favorites"
+                            : "Your collection"}
                     </p>
 
                     <h1 className="text-4xl font-bold md:text-5xl">
-                        My Library
+                        {isProfileView
+                            ? `@${username}'s Favorites`
+                            : "My Library"}
                     </h1>
 
                     <p className="mt-3 text-neutral-400">
-                        Keep track of the culture you love.
+                        {isProfileView
+                            ? "Discover the culture this user loves."
+                            : "Keep track of the culture you love."}
                     </p>
                 </header>
 
-                {/* Library views */}
+                {/* Personal library views */}
 
-                <nav
-                    aria-label="Library views"
-                    className="mb-8 flex gap-8 border-b border-neutral-800"
-                >
-                    <button
-                        type="button"
-                        aria-pressed={view === "all"}
-                        onClick={() => changeView("all")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${
-                            view === "all"
-                                ? "border-orange-500 text-orange-500"
-                                : "border-transparent text-neutral-400 hover:text-white"
-                        }`}
+                {!isProfileView && (
+                    <nav
+                        aria-label="Library views"
+                        className="mb-8 flex gap-8 border-b border-neutral-800"
                     >
-                        All items
-                    </button>
+                        <button
+                            type="button"
+                            aria-pressed={view === "all"}
+                            onClick={() => changeView("all")}
+                            className={`border-b-2 pb-4 font-medium transition-colors ${
+                                view === "all"
+                                    ? "border-orange-500 text-orange-500"
+                                    : "border-transparent text-neutral-400 hover:text-white"
+                            }`}
+                        >
+                            All items
+                        </button>
 
-                    <button
-                        type="button"
-                        aria-pressed={view === "favorites"}
-                        onClick={() => changeView("favorites")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${
-                            view === "favorites"
-                                ? "border-orange-500 text-orange-500"
-                                : "border-transparent text-neutral-400 hover:text-white"
-                        }`}
-                    >
-                        Favorites
-                    </button>
-                </nav>
+                        <button
+                            type="button"
+                            aria-pressed={view === "favorites"}
+                            onClick={() => changeView("favorites")}
+                            className={`border-b-2 pb-4 font-medium transition-colors ${
+                                view === "favorites"
+                                    ? "border-orange-500 text-orange-500"
+                                    : "border-transparent text-neutral-400 hover:text-white"
+                            }`}
+                        >
+                            Favorites
+                        </button>
+                    </nav>
+                )}
 
-                {/* Library filters */}
+                {/* Collection filters */}
 
                 <div className="mb-8 flex flex-wrap items-end gap-4">
 
@@ -706,74 +777,80 @@ export default function Library() {
                         </select>
                     </label>
 
-                    {/* Consumption status */}
+                    {/* Personal library filters */}
 
-                    <label className="flex flex-col gap-2">
-                        <span className="text-sm text-neutral-400">
-                            Status
-                        </span>
+                    {!isProfileView && (
+                        <>
+                            {/* Consumption status */}
 
-                        <select
-                            value={filters.status}
-                            disabled={isContributorCategory}
-                            onChange={event => changeFilters({
-                                status: event.target.value as LibraryFilters["status"],
-                            })}
-                            className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                            <option value="all">
-                                All statuses
-                            </option>
+                            <label className="flex flex-col gap-2">
+                                <span className="text-sm text-neutral-400">
+                                    Status
+                                </span>
 
-                            <option value="planned">
-                                Planned
-                            </option>
+                                <select
+                                    value={filters.status}
+                                    disabled={isContributorCategory}
+                                    onChange={event => changeFilters({
+                                        status: event.target.value as LibraryFilters["status"],
+                                    })}
+                                    className="h-11 min-w-40 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+                                    <option value="all">
+                                        All statuses
+                                    </option>
 
-                            <option value="in_progress">
-                                In progress
-                            </option>
+                                    <option value="planned">
+                                        Planned
+                                    </option>
 
-                            <option value="completed">
-                                Completed
-                            </option>
+                                    <option value="in_progress">
+                                        In progress
+                                    </option>
 
-                            <option value="dropped">
-                                Dropped
-                            </option>
-                        </select>
-                    </label>
+                                    <option value="completed">
+                                        Completed
+                                    </option>
 
-                    {/* Sorting */}
+                                    <option value="dropped">
+                                        Dropped
+                                    </option>
+                                </select>
+                            </label>
 
-                    <label className="flex flex-col gap-2">
-                        <span className="text-sm text-neutral-400">
-                            Sort by
-                        </span>
+                            {/* Sorting */}
 
-                        <select
-                            value={filters.sort}
-                            onChange={event => changeFilters({
-                                sort: event.target.value as LibraryFilters["sort"],
-                            })}
-                            className="h-11 min-w-48 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
-                        >
-                            <option value="updated_desc">
-                                Recently updated
-                            </option>
+                            <label className="flex flex-col gap-2">
+                                <span className="text-sm text-neutral-400">
+                                    Sort by
+                                </span>
 
-                            <option value="updated_asc">
-                                Oldest updated
-                            </option>
+                                <select
+                                    value={filters.sort}
+                                    onChange={event => changeFilters({
+                                        sort: event.target.value as LibraryFilters["sort"],
+                                    })}
+                                    className="h-11 min-w-48 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white outline-none focus:border-orange-500"
+                                >
+                                    <option value="updated_desc">
+                                        Recently updated
+                                    </option>
 
-                            <option value="created_desc">
-                                Recently added
-                            </option>
+                                    <option value="updated_asc">
+                                        Oldest updated
+                                    </option>
 
-                            <option value="created_asc">
-                                Oldest added
-                            </option>
-                        </select>
-                    </label>
+                                    <option value="created_desc">
+                                        Recently added
+                                    </option>
+
+                                    <option value="created_asc">
+                                        Oldest added
+                                    </option>
+                                </select>
+                            </label>
+                        </>
+                    )}
 
                     {/* Reset filters */}
 
@@ -787,10 +864,11 @@ export default function Library() {
                     </button>
                 </div>
 
-                {/* Library content */}
+                {/* Collection content */}
 
                 <LibraryContent
-                    key={`${view}-${page}-${filters.category}-${filters.status}-${filters.sort}`}
+                    key={`${username ?? "me"}-${view}-${page}-${filters.category}-${filters.status}-${filters.sort}`}
+                    username={username}
                     page={page}
                     view={view}
                     filters={filters}
@@ -798,5 +876,19 @@ export default function Library() {
                 />
             </div>
         </main>
+    );
+}
+
+
+// Route entry point
+
+export default function Library() {
+    const { username } = useParams();
+
+    return (
+        <LibraryPage
+            key={username ?? "me"}
+            username={username}
+        />
     );
 }

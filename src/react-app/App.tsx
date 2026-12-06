@@ -32,6 +32,7 @@ function App() {
                 <Route path="/login" element={<Login />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/profile/:username" element={<ProfilePage />} />
+                <Route path="/profile/:username/favorites" element={<Library />} />
                 <Route path="/discover/people" element={<DiscoverPeople />} />
                 <Route path="/requests" element={<FollowRequests />} />
                 <Route path="/profile/:username/connections/:type" element={<Connections />} />
@@ -39,12 +40,14 @@ function App() {
                 <Route path="/movies/:id" element={<MovieDetails />} />
                 <Route path="/discover/series" element={<Series />} />
                 <Route path="/series/:id" element={<SeriesDetails />} />
+
                 <Route path="/discover/music" element={<Music />}>
                     <Route index element={<Navigate to="artists" replace />} />
                     <Route path="artists" element={<Artists />} />
                     <Route path="albums" element={<Albums />} />
                     <Route path="tracks" element={<Tracks />} />
                 </Route>
+
                 <Route path="/music/artists/:id" element={<ArtistDetails />} />
                 <Route path="/music/albums/:id" element={<AlbumDetails />} />
                 <Route path="/music/tracks/:id" element={<TrackDetails />} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams, useLocation } from "react-router-dom";
-import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS, } from "../services/profile";
+import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS } from "../services/profile";
 
 import type { FormEvent } from "react";
 import type { PublicProfile, ProfileImageKind } from "../services/profile";
@@ -290,13 +290,16 @@ function ProfileContent({ username }: ProfileContentProps) {
         }
     }
 
-    async function handleFollowStatusChange(relationshipStatus: RelationshipStatus) {
-
+    // Refresh profile after follow status changes
+    async function handleFollowStatusChange(
+        relationshipStatus: RelationshipStatus
+    ) {
         if (!profile) return;
 
         // Immediately update content visibility
         setCanViewContent(
-            profile.is_public === 1 || relationshipStatus === "accepted"
+            profile.is_public === 1 ||
+            relationshipStatus === "accepted"
         );
 
         setError("");
@@ -361,7 +364,10 @@ function ProfileContent({ username }: ProfileContentProps) {
             <main className="min-h-screen bg-neutral-950 text-white">
                 <div className="max-w-3xl mx-auto p-8">
 
-                    <Link to={backPath} className="text-orange-500">
+                    <Link
+                        to={backPath}
+                        className="text-orange-500"
+                    >
                         {backLabel}
                     </Link>
 
@@ -385,7 +391,10 @@ function ProfileContent({ username }: ProfileContentProps) {
             <div className="max-w-3xl mx-auto p-8">
 
                 {/* Back navigation */}
-                <Link to={backPath} className="text-orange-500">
+                <Link
+                    to={backPath}
+                    className="text-orange-500"
+                >
                     {backLabel}
                 </Link>
 
@@ -668,7 +677,9 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 state={{ from: backPath }}
                                                 className="text-sm hover:text-orange-500"
                                             >
-                                                <strong>{profile.followers_count}</strong> Followers
+                                                <strong>
+                                                    {profile.followers_count}
+                                                </strong> Followers
                                             </Link>
 
                                             <Link
@@ -676,17 +687,23 @@ function ProfileContent({ username }: ProfileContentProps) {
                                                 state={{ from: backPath }}
                                                 className="text-sm hover:text-orange-500"
                                             >
-                                                <strong>{profile.following_count}</strong> Following
+                                                <strong>
+                                                    {profile.following_count}
+                                                </strong> Following
                                             </Link>
                                         </>
                                     ) : (
                                         <>
                                             <span className="text-sm">
-                                                <strong>{profile.followers_count}</strong> Followers
+                                                <strong>
+                                                    {profile.followers_count}
+                                                </strong> Followers
                                             </span>
 
                                             <span className="text-sm">
-                                                <strong>{profile.following_count}</strong> Following
+                                                <strong>
+                                                    {profile.following_count}
+                                                </strong> Following
                                             </span>
                                         </>
                                     )}
@@ -710,6 +727,70 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 year: "numeric",
                             })}
                         </p>
+
+                        {/* Cultural favorites */}
+                        {canViewContent && !editing && (
+                            <section className="mt-8 border-t border-neutral-800 pt-8">
+
+                                <div className="flex flex-wrap items-center justify-between gap-4">
+
+                                    <div>
+                                        <h2 className="text-xl font-bold">
+                                            Favorites
+                                        </h2>
+
+                                        <p className="mt-2 text-sm text-neutral-400">
+                                            {isOwner
+                                                ? "Explore the cultural content you love."
+                                                : `Discover ${profile.display_name}'s favorite cultural content.`}
+                                        </p>
+                                    </div>
+
+                                    <Link
+                                        to={`/profile/${encodeURIComponent(profile.username)}/favorites`}
+                                        className="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium hover:border-orange-500 hover:text-orange-500 transition-colors"
+                                    >
+                                        View favorites →
+                                    </Link>
+
+                                </div>
+
+                                {/* Favorite categories */}
+                                <div className="mt-5 flex flex-wrap gap-2">
+
+                                    {[
+                                        "Movies",
+                                        "Series",
+                                        "Books",
+                                        "Albums",
+                                        "Tracks",
+                                        "Artists",
+                                        "Authors",
+                                    ].map(category => (
+                                        <span
+                                            key={category}
+                                            className="rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-400"
+                                        >
+                                            {category}
+                                        </span>
+                                    ))}
+
+                                </div>
+
+                                {/* Personal library access */}
+                                {isOwner && (
+                                    <div className="mt-6">
+                                        <Link
+                                            to="/library"
+                                            className="inline-block rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-black hover:bg-orange-400 transition-colors"
+                                        >
+                                            My Library
+                                        </Link>
+                                    </div>
+                                )}
+
+                            </section>
+                        )}
 
                         {/* Protected profile content */}
                         {!canViewContent && (

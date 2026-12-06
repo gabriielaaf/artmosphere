@@ -79,3 +79,8 @@ export const libraryContributorSchema = z.discriminatedUnion("type", [
         id: authorIdSchema,
     }).strict(),
 ]);
+
+export const profileFavoritesSchema = libraryListSchema.pick({
+    page: true,
+    category: true,
+}).strict();

@@ -77,3 +77,11 @@ export interface LibraryFilters {
     status: LibraryStatusFilter;
     sort: LibrarySort;
 }
+
+export interface ProfileFavoriteEntry {
+    item: LibraryEntry["item"];
+    status: null;
+    is_favorite: true;
+}
+
+export type ProfileFavoritesResponse = PaginatedResponse<ProfileFavoriteEntry>;
