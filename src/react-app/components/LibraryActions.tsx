@@ -1,8 +1,9 @@
 import { useLibraryState } from "../hooks/useLibraryState";
-import type { SupportedLibraryType, LibraryStatus } from "../services/library";
+import { isContributorType } from "../services/library";
+import type { LibraryActionType, SupportedLibraryType, LibraryStatus } from "../services/library";
 
 interface LibraryActionsProps {
-    type: SupportedLibraryType;
+    type: LibraryActionType;
     id: number | string;
 }
 
@@ -52,6 +53,10 @@ export default function LibraryActions({
     const isFavorite = state?.is_favorite ?? false;
     const disabled = state === null || busy;
 
+    const availableStatuses = isContributorType(type)
+        ? null
+        : statusLabels[type];
+
     return (
         <div className="mt-6">
             <div className="flex flex-wrap items-center gap-3">
@@ -95,33 +100,36 @@ export default function LibraryActions({
                 </button>
 
                 {/* Consumption status */}
-                <select
-                    value={state?.status ?? ""}
-                    disabled={disabled}
-                    aria-label="Consumption status"
-                    onChange={event => {
-                        const value = event.target.value;
 
-                        void changeStatus(
-                            value
-                                ? value as LibraryStatus
-                                : null
-                        );
-                    }}
-                    className="h-11 min-w-44 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white transition-colors hover:border-orange-500 focus:border-orange-500 focus:outline-none disabled:cursor-not-allowed"
-                >
-                    <option value="">
-                        {state === null && !error
-                            ? "Loading library..."
-                            : "Add to library"}
-                    </option>
+                {availableStatuses && (
+                    <select
+                        value={state?.status ?? ""}
+                        disabled={disabled}
+                        aria-label="Consumption status"
+                        onChange={event => {
+                            const value = event.target.value;
 
-                    {Object.entries(statusLabels[type]).map(([value, label]) => (
-                        <option key={value} value={value}>
-                            {label}
+                            void changeStatus(
+                                value
+                                    ? value as LibraryStatus
+                                    : null
+                            );
+                        }}
+                        className="h-11 min-w-44 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white transition-colors hover:border-orange-500 focus:border-orange-500 focus:outline-none disabled:cursor-not-allowed"
+                    >
+                        <option value="">
+                            {state === null && !error
+                                ? "Loading library..."
+                                : "Add to library"}
                         </option>
-                    ))}
-                </select>
+
+                        {Object.entries(availableStatuses).map(([value, label]) => (
+                            <option key={value} value={value}>
+                                {label}
+                            </option>
+                        ))}
+                    </select>
+                )}
             </div>
 
             {error && (

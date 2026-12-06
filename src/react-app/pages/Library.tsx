@@ -4,9 +4,14 @@ import CulturalCard from "../components/CulturalCard";
 import MusicCard from "../components/MusicCard";
 import Pagination from "../components/Pagination";
 import { getMyLibrary } from "../services/library";
-import { getAlbumDetails, getTrackDetails } from "../services/music";
-import type { AlbumSummary, TrackSummary } from "../services/music";
-import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryMusicReference } from "../../shared/types/library.types";
+import { getAlbumDetails, getTrackDetails, getArtistDetails } from "../services/music";
+import { getAuthorDetails } from "../services/books";
+import type { MusicSearchItem } from "../services/music";
+import type { AuthorDetails } from "../services/books";
+import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry } from "../../shared/types/library.types";
+
+
+// Consumption status labels
 
 const statusLabels: Record<LibraryItemType, Partial<Record<LibraryStatus, string>>> = {
     movie: {
@@ -39,19 +44,33 @@ const statusLabels: Record<LibraryItemType, Partial<Record<LibraryStatus, string
     },
 };
 
-const categoryLabels: Record<LibraryItemType, string> = {
+
+// Category labels
+
+const categoryLabels: Record<LibraryItemType | LibraryContributorType, string> = {
     movie: "Movie",
     tv_show: "Series",
     book: "Book",
     album: "Album",
     track: "Track",
+    artist: "Artist",
+    author: "Author",
 };
 
-type MusicDetails = AlbumSummary | TrackSummary;
 
-interface LibraryMusicCardProps {
-    item: LibraryMusicReference;
-    details: MusicDetails | null | undefined;
+// Types
+
+type LibraryReference =
+    | LibraryMusicReference
+    | LibraryContributorReference;
+
+type ReferenceDetails =
+    | MusicSearchItem
+    | (Omit<AuthorDetails, "type"> & { type: "author" });
+
+interface LibraryReferenceCardProps {
+    item: LibraryReference;
+    details: ReferenceDetails | null | undefined;
 }
 
 interface LibraryContentProps {
@@ -61,47 +80,122 @@ interface LibraryContentProps {
 }
 
 
-// Music library card
+// Reference helpers
 
-function LibraryMusicCard({
+function isLibraryReference(
+    item: LibraryEntry["item"]
+): item is LibraryReference {
+    return (
+        item.type === "album" ||
+        item.type === "track" ||
+        item.type === "artist" ||
+        item.type === "author"
+    );
+}
+
+function getItemKey(item: LibraryEntry["item"]): string {
+    return `${item.type}:${item.id}`;
+}
+
+
+// Load external reference details
+
+async function getReferenceDetails(
+    reference: LibraryReference,
+    signal: AbortSignal
+): Promise<ReferenceDetails> {
+    switch (reference.type) {
+        case "album":
+            return getAlbumDetails(reference.id, signal);
+
+        case "track":
+            return getTrackDetails(reference.id, signal);
+
+        case "artist":
+            return getArtistDetails(reference.id, signal);
+
+        case "author": {
+            const author = await getAuthorDetails(
+                reference.id,
+                signal
+            );
+
+            return {
+                ...author,
+                type: "author",
+            };
+        }
+    }
+}
+
+
+// Library reference card
+
+function LibraryReferenceCard({
     item,
     details,
-}: LibraryMusicCardProps) {
-    if (details) {
+}: LibraryReferenceCardProps) {
+    if (details && details.type !== "author") {
         return <MusicCard item={details} />;
     }
+
+    const isAuthor = item.type === "author";
+
+    const path = isAuthor
+        ? `/books/authors/${item.id}`
+        : `/music/${item.type}s/${item.id}`;
+
+    const author = details?.type === "author"
+        ? details
+        : null;
 
     return (
         <article className="min-w-0">
             <Link
-                to={`/music/${item.type}s/${item.id}`}
-                className="block"
+                to={path}
+                className="group block"
             >
                 <div
-                    className={`flex aspect-square items-center justify-center rounded-lg bg-neutral-800 ${
-                        details === undefined ? "animate-pulse" : ""
-                    }`}
+                    className={`relative aspect-square overflow-hidden rounded-lg bg-neutral-800 ${details === undefined ? "animate-pulse" : ""
+                        }`}
                 >
-                    <span className="text-sm text-neutral-500">
+                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-neutral-500">
                         {details === undefined
                             ? "Loading..."
-                            : "Content unavailable"}
-                    </span>
+                            : details === null
+                                ? "Content unavailable"
+                                : "No image available"}
+                    </div>
+
+                    {author?.image_url && (
+                        <img
+                            key={author.image_url}
+                            src={author.image_url}
+                            alt={author.name}
+                            loading="lazy"
+                            className="absolute inset-0 h-full w-full object-contain"
+                            onError={event => {
+                                event.currentTarget.style.display = "none";
+                            }}
+                        />
+                    )}
                 </div>
 
-                <h3 className="mt-3 font-semibold text-neutral-300">
-                    {categoryLabels[item.type]}
+                <h3 className="mt-3 break-words font-semibold text-white group-hover:text-orange-500">
+                    {author?.name ?? categoryLabels[item.type]}
                 </h3>
             </Link>
 
-            <a
-                href={`https://open.spotify.com/${item.type}/${item.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
-            >
-                Open Spotify ↗
-            </a>
+            {!isAuthor && (
+                <a
+                    href={`https://open.spotify.com/${item.type}/${item.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
+                >
+                    Open Spotify ↗
+                </a>
+            )}
         </article>
     );
 }
@@ -117,8 +211,8 @@ function LibraryContent({
     const [data, setData] = useState<LibraryResponse | null | undefined>(undefined);
     const [error, setError] = useState("");
 
-    const [musicDetails, setMusicDetails] = useState<
-        Partial<Record<number, MusicDetails | null>>
+    const [referenceDetails, setReferenceDetails] = useState<
+        Partial<Record<string, ReferenceDetails | null>>
     >({});
 
 
@@ -147,28 +241,18 @@ function LibraryContent({
     }, [page, view]);
 
 
-    // Load music metadata
+    // Load external metadata
 
     useEffect(() => {
         if (!data) return;
 
         const controller = new AbortController();
 
-        const references = data.results.flatMap(entry => {
-            const item = entry.item;
+        const references = data.results
+            .map(entry => entry.item)
+            .filter(isLibraryReference);
 
-            if (item.type !== "album" && item.type !== "track") {
-                return [];
-            }
-
-            return [{
-                key: entry.cultural_item_id,
-                type: item.type,
-                id: item.id,
-            }];
-        });
-
-        async function loadMusic() {
+        async function loadReferences() {
             const CONCURRENCY = 3;
 
             for (
@@ -185,26 +269,21 @@ function LibraryContent({
 
                 await Promise.all(
                     batch.map(async reference => {
-                        let details: MusicDetails | null = null;
+                        let details: ReferenceDetails | null = null;
 
                         try {
-                            details = reference.type === "album"
-                                ? await getAlbumDetails(
-                                    reference.id,
-                                    controller.signal
-                                )
-                                : await getTrackDetails(
-                                    reference.id,
-                                    controller.signal
-                                );
+                            details = await getReferenceDetails(
+                                reference,
+                                controller.signal
+                            );
                         } catch {
-                            // Preserve the saved reference if Spotify is unavailable.
+                            // Preserve saved references if a provider is unavailable.
                         }
 
                         if (!controller.signal.aborted) {
-                            setMusicDetails(previous => ({
+                            setReferenceDetails(previous => ({
                                 ...previous,
-                                [reference.key]: details,
+                                [getItemKey(reference)]: details,
                             }));
                         }
                     })
@@ -212,7 +291,7 @@ function LibraryContent({
             }
         }
 
-        void loadMusic();
+        void loadReferences();
 
         return () => controller.abort();
     }, [data]);
@@ -233,7 +312,7 @@ function LibraryContent({
 
     if (data === undefined) {
         return (
-            <p className="text-neutral-400">
+            <p role="status" className="text-neutral-400">
                 Loading library...
             </p>
         );
@@ -307,7 +386,8 @@ function LibraryContent({
 
     const containsMusic = data.results.some(entry =>
         entry.item.type === "album" ||
-        entry.item.type === "track"
+        entry.item.type === "track" ||
+        entry.item.type === "artist"
     );
 
 
@@ -342,19 +422,22 @@ function LibraryContent({
                 </div>
             )}
 
-            {/* Cultural items */}
+            {/* Library items */}
 
             <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                 {data.results.map(entry => (
                     <div
-                        key={entry.cultural_item_id}
+                        key={getItemKey(entry.item)}
                         className="min-w-0"
                     >
-                        {entry.item.type === "album" ||
-                        entry.item.type === "track" ? (
-                            <LibraryMusicCard
+                        {isLibraryReference(entry.item) ? (
+                            <LibraryReferenceCard
                                 item={entry.item}
-                                details={musicDetails[entry.cultural_item_id]}
+                                details={
+                                    referenceDetails[
+                                    getItemKey(entry.item)
+                                    ]
+                                }
                             />
                         ) : (
                             <CulturalCard item={entry.item} />
@@ -459,11 +542,10 @@ export default function Library() {
                         type="button"
                         aria-pressed={view === "all"}
                         onClick={() => changeView("all")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${
-                            view === "all"
+                        className={`border-b-2 pb-4 font-medium transition-colors ${view === "all"
                                 ? "border-orange-500 text-orange-500"
                                 : "border-transparent text-neutral-400 hover:text-white"
-                        }`}
+                            }`}
                     >
                         All items
                     </button>
@@ -472,11 +554,10 @@ export default function Library() {
                         type="button"
                         aria-pressed={view === "favorites"}
                         onClick={() => changeView("favorites")}
-                        className={`border-b-2 pb-4 font-medium transition-colors ${
-                            view === "favorites"
+                        className={`border-b-2 pb-4 font-medium transition-colors ${view === "favorites"
                                 ? "border-orange-500 text-orange-500"
                                 : "border-transparent text-neutral-400 hover:text-white"
-                        }`}
+                            }`}
                     >
                         Favorites
                     </button>

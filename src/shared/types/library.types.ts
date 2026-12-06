@@ -30,8 +30,34 @@ export interface LibraryItem extends LibraryState {
 
 export type LibraryView = "all" | "favorites";
 
-export interface LibraryEntry extends LibraryItem {
-    item: MovieSummary | SeriesSummary | BookSummary | LibraryMusicReference;
-}
+export type LibraryContributorReference =
+    | { id: string; type: "artist" }
+    | { id: string; type: "author" };
+
+export type LibraryEntry =
+    | (LibraryItem & {
+        item: MovieSummary | SeriesSummary | BookSummary | LibraryMusicReference;
+    })
+    | {
+        contributor_id: number;
+        status: null;
+        is_favorite: true;
+        created_at: number;
+        updated_at: number;
+        item: LibraryContributorReference;
+    };
 
 export type LibraryResponse = PaginatedResponse<LibraryEntry>;
+
+export type LibraryContributorType = "artist" | "author";
+
+export interface ContributorFavoriteState {
+    is_favorite: boolean;
+}
+
+export interface ContributorFavorite {
+    id: string;
+    type: LibraryContributorType;
+    contributor_id: number;
+    created_at: number;
+}

@@ -3,10 +3,10 @@ import { requireAuth } from "../middleware/auth.middleware";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
 import { SpotifyRequestError } from "../clients/spotify.client";
-import { findLibraryItemId, ensureLibraryItem } from "../services/library.service";
-import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem, getUserLibrary } from "../repositories/library.repository";
-import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema, libraryListSchema } from "../schemas/library.schemas";
-import type { LibraryState } from "../../shared/types/library.types";
+import { findLibraryItemId, ensureLibraryItem, findLibraryContributorId, ensureLibraryContributor } from "../services/library.service";
+import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem, getUserLibrary, getContributorFavoriteState, setContributorFavorite } from "../repositories/library.repository";
+import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema, libraryListSchema, libraryContributorSchema } from "../schemas/library.schemas";
+import type { LibraryState, ContributorFavoriteState } from "../../shared/types/library.types";
 
 const library = new Hono<{
     Bindings: Env;
@@ -23,6 +23,10 @@ library.use("*", requireAuth);
 
 const EMPTY_STATE: LibraryState = {
     status: null,
+    is_favorite: false,
+};
+
+const EMPTY_CONTRIBUTOR_STATE: ContributorFavoriteState = {
     is_favorite: false,
 };
 
@@ -49,6 +53,76 @@ library.get("/", async (c) => {
     );
 
     return c.json(result);
+});
+
+
+// Get contributor favorite state
+
+library.get("/contributors/:type/:id", async (c) => {
+    const validation = libraryContributorSchema.safeParse(c.req.param());
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid contributor",
+        }, 400);
+    }
+
+    const { type, id } = validation.data;
+    const user = c.get("user");
+
+    const contributorId = await findLibraryContributorId(
+        c.env,
+        type,
+        id
+    );
+
+    if (contributorId === null) {
+        return c.json(EMPTY_CONTRIBUTOR_STATE);
+    }
+
+    const state = await getContributorFavoriteState(
+        c.env.database,
+        user.id,
+        contributorId
+    );
+
+    return c.json(state);
+});
+
+
+// Set contributor favorite
+
+library.put("/contributors/:type/:id/favorite", async (c) => {
+    const itemValidation = libraryContributorSchema.safeParse(c.req.param());
+    const body = await c.req.json().catch(() => null);
+    const bodyValidation = libraryFavoriteSchema.safeParse(body);
+
+    if (!itemValidation.success || !bodyValidation.success) {
+        return c.json({
+            error: "Invalid contributor favorite parameters",
+        }, 400);
+    }
+
+    const { type, id } = itemValidation.data;
+    const { is_favorite } = bodyValidation.data;
+    const user = c.get("user");
+
+    const contributorId = is_favorite
+        ? await ensureLibraryContributor(c.env, type, id)
+        : await findLibraryContributorId(c.env, type, id);
+
+    if (contributorId === null) {
+        return c.json(EMPTY_CONTRIBUTOR_STATE);
+    }
+
+    const state = await setContributorFavorite(
+        c.env.database,
+        user.id,
+        contributorId,
+        is_favorite
+    );
+
+    return c.json(state);
 });
 
 

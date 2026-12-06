@@ -3,13 +3,14 @@ import { mapTMDBMovie } from "../mappers/tmdb-movie.mapper";
 import { mapTMDBSeries } from "../mappers/tmdb-series.mapper";
 import { findMovieIdByExternalReference, saveMovie } from "../repositories/movie.repository";
 import { findSeriesIdByExternalReference, saveSeries } from "../repositories/series.repository";
-import { getHardcoverBook } from "../clients/hardcover.client";
 import { mapHardcoverBookDetails } from "../mappers/hardcover.mapper";
 import { findBookIdByExternalReference, saveBook } from "../repositories/book.repository";
-import { getSpotifyAlbumDetails, getSpotifyTrackDetails } from "../clients/spotify.client";
+import { getSpotifyAlbumDetails, getSpotifyTrackDetails, getSpotifyArtistDetails } from "../clients/spotify.client";
+import { getHardcoverBook, getHardcoverAuthor } from "../clients/hardcover.client";
 import { findMusicIdByExternalReference, saveMusicReference } from "../repositories/music.repository";
+import { findContributorIdByExternalReference, saveContributorReference } from "../repositories/contributor.repository";
 
-import type { LibraryItemType } from "../../shared/types/library.types";
+import type { LibraryItemType, LibraryContributorType } from "../../shared/types/library.types";
 import type { ExternalReference } from "../types/cultural.types";
 
 // Movie persistence
@@ -197,5 +198,64 @@ export async function ensureMusic(
         env.database,
         type,
         id
+    );
+}
+
+// Contributor external reference
+
+function getContributorReference(
+    type: LibraryContributorType,
+    id: string
+): ExternalReference {
+    return {
+        source: type === "artist" ? "spotify" : "hardcover",
+        external_type: type,
+        external_id: id,
+    };
+}
+
+
+// Find contributor
+
+export function findLibraryContributorId(
+    env: Env,
+    type: LibraryContributorType,
+    id: string
+): Promise<number | null> {
+    return findContributorIdByExternalReference(
+        env.database,
+        getContributorReference(type, id)
+    );
+}
+
+
+// Ensure contributor persistence
+
+export async function ensureLibraryContributor(
+    env: Env,
+    type: LibraryContributorType,
+    id: string
+): Promise<number> {
+    const reference = getContributorReference(type, id);
+
+    const existingId = await findContributorIdByExternalReference(
+        env.database,
+        reference
+    );
+
+    if (existingId !== null) {
+        return existingId;
+    }
+
+    if (type === "artist") {
+        await getSpotifyArtistDetails(env, id);
+    } else {
+        await getHardcoverAuthor(env, id);
+    }
+
+    return saveContributorReference(
+        env.database,
+        reference,
+        type === "author" ? "person" : "other"
     );
 }

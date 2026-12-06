@@ -1,4 +1,5 @@
-import type { LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
+import type { LibraryState, LibraryStatus, LibraryResponse, LibraryView, LibraryItemType, LibraryContributorType, ContributorFavoriteState, LibraryEntry } from "../../shared/types/library.types";
+
 
 // Get library state
 
@@ -18,13 +19,14 @@ export async function getLibraryState(
     ).first<{
         status: LibraryStatus | null;
         is_favorite: number;
-    }>();   
+    }>();
 
     return {
         status: result?.status ?? null,
         is_favorite: result?.is_favorite === 1,
     };
 }
+
 
 // Set favorite
 
@@ -76,6 +78,7 @@ export async function setFavorite(
         culturalItemId
     );
 }
+
 
 // Set consumption status
 
@@ -129,7 +132,8 @@ export async function setLibraryStatus(
     );
 }
 
-// Remove item from library
+
+// Remove library item
 
 export async function removeLibraryItem(
     database: D1Database,
@@ -146,10 +150,76 @@ export async function removeLibraryItem(
     ).run();
 }
 
+
+// Get contributor favorite state
+
+export async function getContributorFavoriteState(
+    database: D1Database,
+    userId: number,
+    contributorId: number
+): Promise<ContributorFavoriteState> {
+    const result = await database.prepare(`
+        SELECT 1 AS is_favorite
+        FROM user_contributor_favorites
+        WHERE user_id = ?
+            AND contributor_id = ?
+    `).bind(
+        userId,
+        contributorId
+    ).first<{ is_favorite: number }>();
+
+    return {
+        is_favorite: result?.is_favorite === 1,
+    };
+}
+
+
+// Set contributor favorite
+
+export async function setContributorFavorite(
+    database: D1Database,
+    userId: number,
+    contributorId: number,
+    isFavorite: boolean
+): Promise<ContributorFavoriteState> {
+    if (isFavorite) {
+        await database.prepare(`
+            INSERT INTO user_contributor_favorites (
+                user_id,
+                contributor_id
+            )
+            VALUES (?, ?)
+            ON CONFLICT(user_id, contributor_id)
+            DO NOTHING
+        `).bind(
+            userId,
+            contributorId
+        ).run();
+    } else {
+        await database.prepare(`
+            DELETE FROM user_contributor_favorites
+            WHERE user_id = ?
+                AND contributor_id = ?
+        `).bind(
+            userId,
+            contributorId
+        ).run();
+    }
+
+    return getContributorFavoriteState(
+        database,
+        userId,
+        contributorId
+    );
+}
+
+
+// Library listing
+
 interface LibraryRow {
-    cultural_item_id: number;
+    internal_id: number;
     id: string;
-    type: "movie" | "tv_show" | "book" | "album" | "track";
+    type: LibraryItemType | LibraryContributorType;
     title: string | null;
     description: string | null;
     image_url: string | null;
@@ -164,34 +234,172 @@ interface LibraryRow {
 const LIBRARY_PAGE_SIZE = 24;
 
 const LIBRARY_QUERY = `
-    FROM user_library_items AS l
+    WITH entries AS (
+        SELECT
+            l.cultural_item_id AS internal_id,
+            e.external_id AS id,
+            c.type,
+            c.title,
+            c.description,
+            c.image_url,
+            c.release_date,
+            (
+                SELECT json_group_array(g.genre)
+                FROM cultural_item_genres AS g
+                WHERE g.cultural_item_id = c.id
+            ) AS genres_json,
+            l.status,
+            l.is_favorite,
+            l.created_at,
+            l.updated_at
 
-    JOIN cultural_items AS c
-        ON c.id = l.cultural_item_id
+        FROM user_library_items AS l
 
-    JOIN external_references AS e
-        ON e.id = (
-            SELECT r.id
-            FROM external_references AS r
-            WHERE r.cultural_item_id = c.id
-                AND r.source = CASE c.type
-                    WHEN 'book' THEN 'hardcover'
-                    WHEN 'album' THEN 'spotify'
-                    WHEN 'track' THEN 'spotify'
-                    ELSE 'tmdb'
-                END
-                AND r.external_type = CASE c.type
-                    WHEN 'tv_show' THEN 'tv'
-                    ELSE c.type
-                END
-            ORDER BY r.id
-            LIMIT 1
-        )
+        JOIN cultural_items AS c
+            ON c.id = l.cultural_item_id
 
-    WHERE l.user_id = ?
-        AND c.type IN ('movie', 'tv_show', 'book', 'album', 'track')
-        AND (? = 'all' OR l.is_favorite = 1)
+        JOIN external_references AS e
+            ON e.id = (
+                SELECT r.id
+                FROM external_references AS r
+                WHERE r.cultural_item_id = c.id
+                    AND r.source = CASE c.type
+                        WHEN 'book' THEN 'hardcover'
+                        WHEN 'album' THEN 'spotify'
+                        WHEN 'track' THEN 'spotify'
+                        ELSE 'tmdb'
+                    END
+                    AND r.external_type = CASE c.type
+                        WHEN 'tv_show' THEN 'tv'
+                        ELSE c.type
+                    END
+                ORDER BY r.id
+                LIMIT 1
+            )
+
+        WHERE l.user_id = ?1
+            AND (?2 = 'all' OR l.is_favorite = 1)
+
+        UNION ALL
+
+        SELECT
+            f.contributor_id AS internal_id,
+            e.external_id AS id,
+            e.external_type AS type,
+            NULL AS title,
+            NULL AS description,
+            NULL AS image_url,
+            NULL AS release_date,
+            '[]' AS genres_json,
+            NULL AS status,
+            1 AS is_favorite,
+            f.created_at,
+            f.created_at AS updated_at
+
+        FROM user_contributor_favorites AS f
+
+        JOIN contributor_external_references AS e
+            ON e.id = (
+                SELECT r.id
+                FROM contributor_external_references AS r
+                WHERE r.contributor_id = f.contributor_id
+                    AND (
+                        (r.source = 'spotify' AND r.external_type = 'artist')
+                        OR
+                        (r.source = 'hardcover' AND r.external_type = 'author')
+                    )
+                ORDER BY r.id
+                LIMIT 1
+            )
+
+        WHERE f.user_id = ?1
+    )
 `;
+
+
+// Map library entries
+
+function mapLibraryRow(row: LibraryRow): LibraryEntry {
+    const timestamps = {
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    };
+
+    // Artists and authors
+
+    if (row.type === "artist" || row.type === "author") {
+        return {
+            ...timestamps,
+            contributor_id: row.internal_id,
+            status: null,
+            is_favorite: true,
+            item: {
+                id: row.id,
+                type: row.type,
+            },
+        };
+    }
+
+    const entry = {
+        ...timestamps,
+        cultural_item_id: row.internal_id,
+        status: row.status,
+        is_favorite: row.is_favorite === 1,
+    };
+
+    // Albums and tracks
+
+    if (row.type === "album" || row.type === "track") {
+        return {
+            ...entry,
+            item: {
+                id: row.id,
+                type: row.type,
+            },
+        };
+    }
+
+    if (row.title === null) {
+        throw new Error("Missing cultural item title");
+    }
+
+    const common = {
+        title: row.title,
+        image_url: row.image_url,
+        release_date: row.release_date,
+    };
+
+    // Books
+
+    if (row.type === "book") {
+        return {
+            ...entry,
+            item: {
+                ...common,
+                id: row.id,
+                type: "book",
+                authors: [],
+            },
+        };
+    }
+
+    // Movies and series
+
+    return {
+        ...entry,
+        item: {
+            ...common,
+            id: Number(row.id),
+            type: row.type,
+            description: row.description,
+            backdrop_url: null,
+            genres: JSON.parse(row.genres_json) as string[],
+        },
+    };
+}
+
+
+// Get personal library
 
 export async function getUserLibrary(
     database: D1Database,
@@ -203,31 +411,17 @@ export async function getUserLibrary(
 
     const [data, count] = await Promise.all([
         database.prepare(`
-            SELECT
-                l.cultural_item_id,
-                l.status,
-                l.is_favorite,
-                l.created_at,
-                l.updated_at,
-                e.external_id AS id,
-                c.type,
-                c.title,
-                c.description,
-                c.image_url,
-                c.release_date,
-                (
-                    SELECT json_group_array(g.genre)
-                    FROM cultural_item_genres AS g
-                    WHERE g.cultural_item_id = c.id
-                ) AS genres_json
-
             ${LIBRARY_QUERY}
 
-            ORDER BY
-                l.updated_at DESC,
-                l.cultural_item_id DESC
+            SELECT *
+            FROM entries
 
-            LIMIT ? OFFSET ?
+            ORDER BY
+                updated_at DESC,
+                type,
+                internal_id DESC
+
+            LIMIT ?3 OFFSET ?4
         `).bind(
             userId,
             view,
@@ -236,8 +430,10 @@ export async function getUserLibrary(
         ).all<LibraryRow>(),
 
         database.prepare(`
-            SELECT COUNT(*) AS total
             ${LIBRARY_QUERY}
+
+            SELECT COUNT(*) AS total
+            FROM entries
         `).bind(
             userId,
             view
@@ -250,75 +446,6 @@ export async function getUserLibrary(
         page,
         total_pages: Math.ceil(total / LIBRARY_PAGE_SIZE),
         total_results: total,
-
-        results: data.results.map(row => {
-            const entry = {
-                cultural_item_id: row.cultural_item_id,
-                status: row.status,
-                is_favorite: row.is_favorite === 1,
-                created_at: row.created_at,
-                updated_at: row.updated_at,
-            };
-
-            // Music references
-
-            if (row.type === "album") {
-                return {
-                    ...entry,
-                    item: {
-                        id: row.id,
-                        type: "album" as const,
-                    },
-                };
-            }
-
-            if (row.type === "track") {
-                return {
-                    ...entry,
-                    item: {
-                        id: row.id,
-                        type: "track" as const,
-                    },
-                };
-            }
-
-            if (row.title === null) {
-                throw new Error("Missing cultural item title");
-            }
-
-            const common = {
-                title: row.title,
-                image_url: row.image_url,
-                release_date: row.release_date,
-            };
-
-            // Books
-
-            if (row.type === "book") {
-                return {
-                    ...entry,
-                    item: {
-                        ...common,
-                        id: row.id,
-                        type: "book" as const,
-                        authors: [],
-                    },
-                };
-            }
-
-            // Movies and series
-
-            return {
-                ...entry,
-                item: {
-                    ...common,
-                    id: Number(row.id),
-                    type: row.type,
-                    description: row.description,
-                    backdrop_url: null,
-                    genres: JSON.parse(row.genres_json) as string[],
-                },
-            };
-        }),
+        results: data.results.map(mapLibraryRow),
     };
 }

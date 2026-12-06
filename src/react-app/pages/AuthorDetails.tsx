@@ -4,6 +4,7 @@ import { getAuthorDetails, getAuthorWorks } from "../services/books";
 import type { AuthorDetails as Author, AuthorWorksResponse } from "../services/books";
 import CulturalCard from "../components/CulturalCard";
 import Pagination from "../components/Pagination";
+import LibraryActions from "../components/LibraryActions";
 
 interface AuthorResult {
     data: Author | null;
@@ -171,6 +172,14 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
                                         </span>
                                     )}
                                 </div>
+
+                                {/* Favorite author */}
+
+                                <LibraryActions
+                                    key={`author-${authorId}`}
+                                    type="author"
+                                    id={authorId}
+                                />
 
                                 {/* Biography */}
 

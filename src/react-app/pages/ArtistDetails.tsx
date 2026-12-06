@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getArtistDetails, getArtistAlbums } from "../services/music";
 import type { ArtistSummary, AlbumSummary, MusicListResponse } from "../services/music";
+import LibraryActions from "../components/LibraryActions";
 
 interface ArtistResult {
     data: ArtistSummary | null;
@@ -226,6 +227,14 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
                                 >
                                     Open in Spotify ↗
                                 </a>
+
+                                {/* Favorite artist */}
+
+                                <LibraryActions
+                                    key={`artist-${artistId}`}
+                                    type="artist"
+                                    id={artistId}
+                                />
                             </div>
                         </section>
 

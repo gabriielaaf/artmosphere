@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { getLibraryState, setFavorite, setLibraryStatus } from "../services/library";
-import type { SupportedLibraryType, LibraryState, LibraryStatus } from "../services/library";
+import { getLibraryState, setFavorite, setLibraryStatus, isContributorType } from "../services/library";
+import type { LibraryActionType, LibraryState, LibraryStatus } from "../services/library";
 
 export function useLibraryState(
-    type: SupportedLibraryType,
+    type: LibraryActionType,
     id: number | string
 ) {
     const [state, setState] = useState<LibraryState | null>(null);
@@ -87,9 +87,9 @@ export function useLibraryState(
         );
     }
 
-    // Change consumption status
-
     async function changeStatus(status: LibraryStatus | null) {
+        if (isContributorType(type)) return;
+
         if (!state || state.status === status) return;
 
         await updateState(

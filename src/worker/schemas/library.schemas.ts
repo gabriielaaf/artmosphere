@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { tmdbIdSchema } from "./tmdb.schemas";
 import { musicIdSchema } from "./music.schemas";
+import { authorIdSchema } from "./book.schemas";
 
 export const libraryItemSchema = z.union([
     z.object({
@@ -36,3 +37,15 @@ export const libraryListSchema = z.object({
     page: z.coerce.number().int().min(1).max(100000).default(1),
     view: z.enum(["all", "favorites"]).default("all"),
 }).strict();
+
+export const libraryContributorSchema = z.discriminatedUnion("type", [
+    z.object({
+        type: z.literal("artist"),
+        id: musicIdSchema,
+    }).strict(),
+
+    z.object({
+        type: z.literal("author"),
+        id: authorIdSchema,
+    }).strict(),
+]);

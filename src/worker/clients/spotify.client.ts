@@ -34,6 +34,7 @@ export class SpotifyRequestError extends Error {
     }
 }
 
+
 // Authentication
 
 async function getSpotifyAccessToken(env: Env): Promise<string> {
@@ -74,6 +75,7 @@ async function getSpotifyAccessToken(env: Env): Promise<string> {
     return cachedToken.value;
 }
 
+
 // Shared HTTP client
 
 export async function spotifyGet<T>(
@@ -108,14 +110,28 @@ export async function spotifyGet<T>(
         }
 
         return await response.json() as T;
+
     } catch (error) {
         if (error instanceof SpotifyRequestError) {
             throw error;
         }
 
+        console.error("Spotify upstream error:", {
+            path,
+            name: error instanceof Error
+                ? error.name
+                : "Unknown",
+            message: error instanceof Error
+                ? error.message
+                : String(error),
+        });
+
         throw new SpotifyRequestError(null);
     }
 }
+
+
+// Pagination
 
 function getPaginationParams(
     page: number,
@@ -126,6 +142,9 @@ function getPaginationParams(
         offset: String((page - 1) * limit),
     };
 }
+
+
+// Search
 
 export function searchSpotify(
     env: Env,
@@ -145,6 +164,9 @@ export function searchSpotify(
     );
 }
 
+
+// Artist details
+
 export function getSpotifyArtistDetails(
     env: Env,
     artistId: string
@@ -154,6 +176,9 @@ export function getSpotifyArtistDetails(
         `/artists/${encodeURIComponent(artistId)}`
     );
 }
+
+
+// Artist albums
 
 export function getSpotifyArtistAlbums(
     env: Env,
@@ -170,6 +195,9 @@ export function getSpotifyArtistAlbums(
     );
 }
 
+
+// Album details
+
 export function getSpotifyAlbumDetails(
     env: Env,
     albumId: string
@@ -182,6 +210,9 @@ export function getSpotifyAlbumDetails(
         }
     );
 }
+
+
+// Album tracks
 
 export function getSpotifyAlbumTracks(
     env: Env,
@@ -197,6 +228,9 @@ export function getSpotifyAlbumTracks(
         }
     );
 }
+
+
+// Track details
 
 export function getSpotifyTrackDetails(
     env: Env,
