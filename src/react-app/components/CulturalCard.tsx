@@ -1,5 +1,6 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { formatAuthors } from "../services/books";
+import { formatAuthors, getBookDetails } from "../services/books";
 import type { MovieSummary, SeriesSummary, BookSummary } from "../../shared/types/cultural.types";
 
 interface CulturalCardProps {
@@ -8,6 +9,36 @@ interface CulturalCardProps {
 
 export default function CulturalCard({ item }: CulturalCardProps) {
     const isBook = item.type === "book";
+    const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (prefetchTimer.current !== null) {
+                clearTimeout(prefetchTimer.current);
+            }
+        };
+    }, [item.id]);
+
+    function cancelPrefetch() {
+        if (prefetchTimer.current !== null) {
+            clearTimeout(prefetchTimer.current);
+            prefetchTimer.current = null;
+        }
+    }
+
+    function schedulePrefetch() {
+        if (!isBook) return;
+
+        cancelPrefetch();
+
+        prefetchTimer.current = setTimeout(() => {
+            prefetchTimer.current = null;
+
+            void getBookDetails(item.id).catch(() => {
+                // Prefetch failures must not interrupt navigation.
+            });
+        }, 200);
+    }
     const year = item.release_date?.slice(0, 4) ?? "Unknown year";
 
     const category = item.type === "movie"
@@ -28,6 +59,14 @@ export default function CulturalCard({ item }: CulturalCardProps) {
         <Link
             to={`/${category}/${item.id}`}
             className="group block min-w-0"
+            onPointerEnter={event => {
+                if (event.pointerType === "mouse") {
+                    schedulePrefetch();
+                }
+            }}
+            onPointerLeave={cancelPrefetch}
+            onFocus={schedulePrefetch}
+            onBlur={cancelPrefetch}
         >
             <article>
                 <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-neutral-800">
@@ -41,9 +80,8 @@ export default function CulturalCard({ item }: CulturalCardProps) {
                             src={item.image_url}
                             alt={item.title}
                             loading="lazy"
-                            className={`absolute inset-0 h-full w-full transition-transform duration-300 group-hover:scale-105 ${
-                                isBook ? "object-contain" : "object-cover"
-                            }`}
+                            className={`absolute inset-0 h-full w-full transition-transform duration-300 group-hover:scale-105 ${isBook ? "object-contain" : "object-cover"
+                                }`}
                             onError={(event) => {
                                 event.currentTarget.style.display = "none";
                             }}

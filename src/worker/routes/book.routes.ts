@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
 import { bookIdSchema, authorIdSchema, bookPaginationSchema, bookSearchSchema, bookDiscoverSchema, authorSearchSchema } from "../schemas/book.schemas";
 import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/book.types";
-import type { BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
+import type { BookSummary, BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
 import { HardcoverRequestError, HARDCOVER_PAGE_SIZE, BOOK_MAX_PAGES, searchHardcoverBooks, searchHardcoverAuthors, discoverHardcoverBooks, getHardcoverBook, getHardcoverAuthor, getHardcoverAuthorWorks } from "../clients/hardcover.client";
 import { mapHardcoverBook, mapHardcoverAuthorSummary, mapHardcoverPage, mapHardcoverBookDetails, mapHardcoverAuthorDetails } from "../mappers/hardcover.mapper";
 
@@ -28,6 +28,20 @@ function toBookResponse(book: BookDetails): BookDetailsResponse {
         ...data,
         id: external_reference.external_id,
         authors: authors.map((author) => ({
+            id: author.external_reference?.external_id ?? null,
+            name: author.name,
+        })),
+    };
+}
+
+function toBookSummaryResponse(book: BookDetails): BookSummary {
+    return {
+        id: book.external_reference.external_id,
+        type: "book",
+        title: book.title,
+        image_url: book.image_url,
+        release_date: book.release_date,
+        authors: book.authors.map(author => ({
             id: author.external_reference?.external_id ?? null,
             name: author.name,
         })),
@@ -102,7 +116,7 @@ books.get("/search", async (c) => {
             (item) => {
                 const book = mapHardcoverBook(item);
 
-                return book ? toBookResponse(book) : null;
+                return book ? toBookSummaryResponse(book) : null;
             }
         )
     );
@@ -135,7 +149,7 @@ books.get("/discover", async (c) => {
             (item) => {
                 const book = mapHardcoverBook(item);
 
-                return book ? toBookResponse(book) : null;
+                return book ? toBookSummaryResponse(book) : null;
             }
         )
     );
@@ -234,7 +248,7 @@ books.get("/authors/:id/works", async (c) => {
             (item) => {
                 const book = mapHardcoverBookDetails(item);
 
-                return book ? toBookResponse(book) : null;
+                return book ? toBookSummaryResponse(book) : null;
             }
         ),
     } satisfies AuthorWorksResponse);

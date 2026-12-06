@@ -162,18 +162,19 @@ export interface BookSummary {
     id: string;
     type: "book";
     title: string;
-    subtitle: string | null;
-    description: string | null;
     image_url: string | null;
     release_date: string | null;
-    genres: string[];
     authors: BookAuthorReference[];
+}
+
+export interface BookDetails extends BookSummary {
+    subtitle: string | null;
+    description: string | null;
+    genres: string[];
     edition_count: number | null;
     languages: string[];
     number_of_pages_median: number | null;
 }
-
-export type BookDetails = BookSummary;
 
 // Authors
 
