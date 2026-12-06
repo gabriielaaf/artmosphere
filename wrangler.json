@@ -89,7 +89,25 @@
 				"OpenLibraryLimiter"
 			]
 		}
-	]
+	],
+	"queues": {
+		"producers": [
+			{
+				"binding": "CULTURAL_REFRESH_QUEUE",
+				"queue": "artmosphere-cultural-refresh"
+			}
+		],
+		"consumers": [
+			{
+				"queue": "artmosphere-cultural-refresh",
+				"max_batch_size": 1,
+				"max_batch_timeout": 1,
+				"max_concurrency": 1,
+				"max_retries": 2,
+				"retry_delay": 10
+			}
+		]
+	}
 	/**
 	 * Smart Placement
 	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement

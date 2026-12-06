@@ -1,5 +1,24 @@
 import type { OpenLibrarySearchResponse, OpenLibraryWork, OpenLibraryAuthor, OpenLibraryAuthorSearchResponse, OpenLibraryAuthorWorksResponse, OpenLibrarySubjectResponse } from "../types/openlibrary.types";
 
+export interface CulturalRefreshJob {
+    path: "/search.json" | "/search/authors.json";
+    params: Record<string, string>;
+}
+
+interface CacheMetadata {
+    freshUntil: number;
+}
+
+const SEARCH_FRESH_TTL = 15 * 60;
+const SEARCH_STALE_TTL = 60 * 60;
+
+function isSearchPath(
+    path: string
+): path is CulturalRefreshJob["path"] {
+    return path === "/search.json" ||
+        path === "/search/authors.json";
+}
+
 const OPEN_LIBRARY_BASE_URL = "https://openlibrary.org";
 
 export class OpenLibraryRequestError extends Error {
@@ -17,7 +36,9 @@ export class OpenLibraryRequestError extends Error {
 export async function openLibraryGet<T>(
     env: Env,
     path: string,
-    params: Record<string, string> = {}
+    params: Record<string, string> = {},
+    ctx?: Pick<ExecutionContext, "waitUntil">,
+    refresh = false
 ): Promise<T> {
     const url = new URL(`${OPEN_LIBRARY_BASE_URL}${path}`);
 
@@ -27,21 +48,59 @@ export async function openLibraryGet<T>(
 
     const cacheKey = await getCacheKey(url);
 
+    const refreshable = isSearchPath(path) &&
+        (ctx !== undefined || refresh);
+
     // Check the cultural cache.
+
     try {
-        const cached = await env.CULTURAL_CACHE.get<T>(
+        const cached = await env.CULTURAL_CACHE.getWithMetadata<T, CacheMetadata>(
             cacheKey,
             "json"
         );
 
-        if (cached !== null) {
-            return cached;
+        if (cached.value !== null) {
+            const stale = refreshable &&
+                cached.metadata !== null &&
+                cached.metadata.freshUntil <= Date.now();
+
+            // Fresh data does not require an upstream request.
+
+            if (!stale) {
+                return cached.value;
+            }
+
+            // Return stale data and schedule a background refresh.
+
+            if (!refresh && ctx && isSearchPath(path)) {
+                const job: CulturalRefreshJob = {
+                    path,
+                    params,
+                };
+
+                ctx.waitUntil(
+                    env.CULTURAL_REFRESH_QUEUE.send(job)
+                        .then(() => {
+                            console.info("Cultural refresh queued");
+                        })
+                        .catch(error => {
+                            console.warn("Unable to queue cultural refresh", error);
+                        })
+                );
+
+                return cached.value;
+            }
         }
     } catch (error) {
+        if (refresh) {
+            throw error;
+        }
+
         console.warn("Open Library cache read failed", error);
     }
 
     // Use the shared rate limiter.
+
     const limiter = env.OPEN_LIBRARY_LIMITER.get(
         env.OPEN_LIBRARY_LIMITER.idFromName("global")
     );
@@ -53,7 +112,6 @@ export async function openLibraryGet<T>(
             response.headers.get("X-Artmosphere-Retry-Ms")
         );
 
-        // Retry once if a local request slot becomes available shortly.
         if (
             response.status === 429 &&
             retryMs > 0 &&
@@ -72,17 +130,37 @@ export async function openLibraryGet<T>(
 
         const data = await response.json() as T;
 
-        // Cache successful responses only.
-        try {
-            await env.CULTURAL_CACHE.put(
-                cacheKey,
-                JSON.stringify(data),
-                {
-                    expirationTtl: getCacheTTL(path),
-                }
-            );
-        } catch (error) {
+        // Store the successful response.
+
+        const cacheWrite = env.CULTURAL_CACHE.put(
+            cacheKey,
+            JSON.stringify(data),
+            {
+                expirationTtl: refreshable
+                    ? SEARCH_STALE_TTL
+                    : getCacheTTL(path),
+
+                metadata: refreshable
+                    ? {
+                        freshUntil: Date.now() +
+                            SEARCH_FRESH_TTL * 1000,
+                    }
+                    : undefined,
+            }
+        ).catch(error => {
+            if (refresh) {
+                throw error;
+            }
+
             console.warn("Open Library cache write failed", error);
+        });
+
+        // Interactive requests do not need to wait for the cache write.
+
+        if (ctx) {
+            ctx.waitUntil(cacheWrite);
+        } else {
+            await cacheWrite;
         }
 
         return data;
@@ -94,7 +172,6 @@ export async function openLibraryGet<T>(
         throw new OpenLibraryRequestError(null);
     }
 }
-
 export const BOOK_PAGE_SIZE = 20;
 export const BOOK_MAX_PAGES = 100;
 
@@ -127,7 +204,8 @@ function getPaginationParams(
 export function searchOpenLibraryBooks(
     env: Env,
     query: string,
-    page = 1
+    page = 1,
+    ctx?: Pick<ExecutionContext, "waitUntil">
 ): Promise<OpenLibrarySearchResponse> {
     return openLibraryGet<OpenLibrarySearchResponse>(
         env,
@@ -137,7 +215,8 @@ export function searchOpenLibraryBooks(
             fields: BOOK_SEARCH_FIELDS,
             page: String(page),
             limit: String(BOOK_PAGE_SIZE),
-        }
+        },
+        ctx
     );
 }
 
@@ -170,7 +249,8 @@ export function getOpenLibrarySubject(
 export function searchOpenLibraryAuthors(
     env: Env,
     query: string,
-    page = 1
+    page = 1,
+    ctx?: Pick<ExecutionContext, "waitUntil">
 ): Promise<OpenLibraryAuthorSearchResponse> {
     return openLibraryGet<OpenLibraryAuthorSearchResponse>(
         env,
@@ -178,7 +258,8 @@ export function searchOpenLibraryAuthors(
         {
             q: query,
             ...getPaginationParams(page),
-        }
+        },
+        ctx
     );
 }
 
@@ -254,4 +335,22 @@ async function getCacheKey(url: URL): Promise<string> {
     ).join("");
 
     return `openlibrary:v1:${hash}`;
+}
+
+export async function refreshOpenLibrarySearch(
+    env: Env,
+    job: CulturalRefreshJob
+): Promise<void> {
+    if (!job || !isSearchPath(job.path)) {
+        console.warn("Invalid cultural refresh job");
+        return;
+    }
+
+    await openLibraryGet(
+        env,
+        job.path,
+        job.params,
+        undefined,
+        true
+    );
 }

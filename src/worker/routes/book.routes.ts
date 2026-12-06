@@ -106,7 +106,8 @@ books.get("/search", async (c) => {
     const response = await searchOpenLibraryBooks(
         c.env,
         terms.join(" AND "),
-        page
+        page,
+        c.executionCtx
     );
 
     return c.json(
@@ -172,7 +173,8 @@ books.get("/authors/search", async (c) => {
     const response = await searchOpenLibraryAuthors(
         c.env,
         quoteSearchTerm(query),
-        page
+        page,
+        c.executionCtx
     );
 
     return c.json(
