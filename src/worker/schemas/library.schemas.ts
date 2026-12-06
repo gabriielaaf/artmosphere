@@ -2,9 +2,14 @@ import { z } from "zod";
 import { tmdbIdSchema } from "./tmdb.schemas";
 
 export const libraryItemSchema = z.object({
-    type: z.enum(["movie", "tv_show"]),
+    type: z.enum(["movie", "tv_show", "book"]),
     id: tmdbIdSchema,
-}).strict();
+}).strict().refine(
+    ({ type, id }) => type !== "book" || id <= 2147483647,
+    {
+        message: "Invalid cultural item ID",
+    }
+);
 
 export const libraryFavoriteSchema = z.object({
     is_favorite: z.boolean(),

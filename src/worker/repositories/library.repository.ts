@@ -148,8 +148,8 @@ export async function removeLibraryItem(
 
 interface LibraryRow {
     cultural_item_id: number;
-    id: number;
-    type: "movie" | "tv_show";
+    id: string;
+    type: "movie" | "tv_show" | "book";
     title: string;
     description: string | null;
     image_url: string | null;
@@ -174,17 +174,20 @@ const LIBRARY_QUERY = `
             SELECT r.id
             FROM external_references AS r
             WHERE r.cultural_item_id = c.id
-                AND r.source = 'tmdb'
+                AND r.source = CASE c.type
+                    WHEN 'book' THEN 'hardcover'
+                    ELSE 'tmdb'
+                END
                 AND r.external_type = CASE c.type
-                    WHEN 'movie' THEN 'movie'
                     WHEN 'tv_show' THEN 'tv'
+                    ELSE c.type
                 END
             ORDER BY r.id
             LIMIT 1
         )
 
     WHERE l.user_id = ?
-        AND c.type IN ('movie', 'tv_show')
+        AND c.type IN ('movie', 'tv_show', 'book')
         AND (? = 'all' OR l.is_favorite = 1)
 `;
 
@@ -204,7 +207,7 @@ export async function getUserLibrary(
                 l.is_favorite,
                 l.created_at,
                 l.updated_at,
-                CAST(e.external_id AS INTEGER) AS id,
+                e.external_id AS id,
                 c.type,
                 c.title,
                 c.description,
@@ -246,23 +249,36 @@ export async function getUserLibrary(
         total_pages: Math.ceil(total / LIBRARY_PAGE_SIZE),
         total_results: total,
 
-        results: data.results.map(row => ({
-            cultural_item_id: row.cultural_item_id,
-            status: row.status,
-            is_favorite: row.is_favorite === 1,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-
-            item: {
-                id: row.id,
-                type: row.type,
+        results: data.results.map(row => {
+            const common = {
                 title: row.title,
-                description: row.description,
                 image_url: row.image_url,
-                backdrop_url: null,
                 release_date: row.release_date,
-                genres: JSON.parse(row.genres_json) as string[],
-            },
-        })),
+            };
+
+            return {
+                cultural_item_id: row.cultural_item_id,
+                status: row.status,
+                is_favorite: row.is_favorite === 1,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+
+                item: row.type === "book"
+                    ? {
+                        ...common,
+                        id: row.id,
+                        type: "book" as const,
+                        authors: [],
+                    }
+                    : {
+                        ...common,
+                        id: Number(row.id),
+                        type: row.type,
+                        description: row.description,
+                        backdrop_url: null,
+                        genres: JSON.parse(row.genres_json) as string[],
+                    },
+            };
+        }),
     };
 }

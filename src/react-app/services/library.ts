@@ -1,12 +1,11 @@
 import type { LibraryItemType, LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
 
 export type { LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
-
-export type SupportedLibraryType = Extract<LibraryItemType, "movie" | "tv_show">;
+export type SupportedLibraryType = Extract<LibraryItemType, "movie" | "tv_show" | "book">;
 
 async function requestLibrary(
     type: SupportedLibraryType,
-    id: number,
+    id: number | string,
     path = "",
     method = "GET",
     body?: object,
@@ -44,7 +43,7 @@ async function requestLibrary(
 
 export function getLibraryState(
     type: SupportedLibraryType,
-    id: number,
+    id: number | string,
     signal?: AbortSignal
 ) {
     return requestLibrary(type, id, "", "GET", undefined, signal);
@@ -54,7 +53,7 @@ export function getLibraryState(
 
 export function setFavorite(
     type: SupportedLibraryType,
-    id: number,
+    id: number | string,
     isFavorite: boolean
 ) {
     return requestLibrary(type, id, "/favorite", "PUT", {
@@ -66,7 +65,7 @@ export function setFavorite(
 
 export function setLibraryStatus(
     type: SupportedLibraryType,
-    id: number,
+    id: number | string,
     status: LibraryStatus | null
 ) {
     return requestLibrary(type, id, "/status", "PUT", {

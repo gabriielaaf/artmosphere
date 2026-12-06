@@ -5,6 +5,7 @@ import { findLibraryItemId, ensureLibraryItem } from "../services/library.servic
 import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem, getUserLibrary } from "../repositories/library.repository";
 import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema, libraryListSchema } from "../schemas/library.schemas";
 import type { LibraryState } from "../../shared/types/library.types";
+import { HardcoverRequestError } from "../clients/hardcover.client";
 
 const library = new Hono<{
     Bindings: Env;
@@ -171,7 +172,7 @@ library.delete("/:type/:id", async (c) => {
 library.onError((error, c) => {
     console.error("Library API error:", error);
 
-    if (error instanceof TMDBRequestError) {
+    if ( error instanceof TMDBRequestError || error instanceof HardcoverRequestError) {
         if (error.status === 404) {
             return c.json({ error: "Resource not found" }, 404);
         }

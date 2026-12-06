@@ -4,7 +4,7 @@ import type { SupportedLibraryType, LibraryState, LibraryStatus } from "../servi
 
 export function useLibraryState(
     type: SupportedLibraryType,
-    id: number
+    id: number | string
 ) {
     const [state, setState] = useState<LibraryState | null>(null);
     const [busy, setBusy] = useState(false);

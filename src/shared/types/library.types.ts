@@ -1,4 +1,4 @@
-import type { MovieSummary, SeriesSummary, PaginatedResponse } from "./cultural.types";
+import type { MovieSummary, SeriesSummary, BookSummary, PaginatedResponse } from "./cultural.types";
 
 export type LibraryItemType =
     | "movie"
@@ -27,7 +27,7 @@ export interface LibraryItem extends LibraryState {
 export type LibraryView = "all" | "favorites";
 
 export interface LibraryEntry extends LibraryItem {
-    item: MovieSummary | SeriesSummary;
+    item: MovieSummary | SeriesSummary | BookSummary;
 }
 
 export type LibraryResponse = PaginatedResponse<LibraryEntry>;

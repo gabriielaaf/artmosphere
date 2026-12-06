@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { getBookDetails } from "../services/books";
 import type { BookDetails as Book } from "../services/books";
 
+import LibraryActions from "../components/LibraryActions";
+
 interface BookResult {
     data: Book | null;
     error: string;
@@ -181,6 +183,12 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
                                         ))}
                                     </div>
                                 )}
+
+                                <LibraryActions
+                                    key={`book-${bookId}`}
+                                    type="book"
+                                    id={bookId}
+                                />
 
                                 {/* Description */}
 

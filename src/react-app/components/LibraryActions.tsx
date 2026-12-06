@@ -3,30 +3,32 @@ import type { SupportedLibraryType, LibraryStatus } from "../services/library";
 
 interface LibraryActionsProps {
     type: SupportedLibraryType;
-    id: number;
+    id: number | string;
 }
 
-const statuses: {
-    value: LibraryStatus;
-    label: string;
-}[] = [
-    {
-        value: "planned",
-        label: "Want to watch",
+const statusLabels: Record<
+    SupportedLibraryType,
+    Record<LibraryStatus, string>
+> = {
+    movie: {
+        planned: "Want to watch",
+        in_progress: "Watching",
+        completed: "Watched",
+        dropped: "Dropped",
     },
-    {
-        value: "in_progress",
-        label: "Watching",
+    tv_show: {
+        planned: "Want to watch",
+        in_progress: "Watching",
+        completed: "Watched",
+        dropped: "Dropped",
     },
-    {
-        value: "completed",
-        label: "Watched",
+    book: {
+        planned: "Want to read",
+        in_progress: "Reading",
+        completed: "Read",
+        dropped: "Dropped",
     },
-    {
-        value: "dropped",
-        label: "Dropped",
-    },
-];
+};
 
 export default function LibraryActions({
     type,
@@ -107,12 +109,9 @@ export default function LibraryActions({
                             : "Add to library"}
                     </option>
 
-                    {statuses.map(status => (
-                        <option
-                            key={status.value}
-                            value={status.value}
-                        >
-                            {status.label}
+                    {Object.entries(statusLabels[type]).map(([value, label]) => (
+                        <option key={value} value={value}>
+                            {label}
                         </option>
                     ))}
                 </select>

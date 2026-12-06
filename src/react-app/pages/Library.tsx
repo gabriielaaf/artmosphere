@@ -4,12 +4,35 @@ import CulturalCard from "../components/CulturalCard";
 import Pagination from "../components/Pagination";
 import { getMyLibrary } from "../services/library";
 import type { LibraryResponse, LibraryStatus, LibraryView } from "../services/library";
+import type { LibraryItemType } from "../../shared/types/library.types";
 
-const statusLabels: Record<LibraryStatus, string> = {
-    planned: "Want to watch",
-    in_progress: "Watching",
-    completed: "Watched",
-    dropped: "Dropped",
+const statusLabels: Record<"movie" | "tv_show" | "book", Record<LibraryStatus, string>> = {
+    movie: {
+        planned: "Want to watch",
+        in_progress: "Watching",
+        completed: "Watched",
+        dropped: "Dropped",
+    },
+    tv_show: {
+        planned: "Want to watch",
+        in_progress: "Watching",
+        completed: "Watched",
+        dropped: "Dropped",
+    },
+    book: {
+        planned: "Want to read",
+        in_progress: "Reading",
+        completed: "Read",
+        dropped: "Dropped",
+    },
+};
+
+const categoryLabels: Record<LibraryItemType, string> = {
+    movie: "Movie",
+    tv_show: "Series",
+    book: "Book",
+    album: "Album",
+    track: "Track",
 };
 
 interface LibraryContentProps {
@@ -138,14 +161,12 @@ function LibraryContent({
 
                         <div className="mt-3 flex flex-wrap items-center gap-2">
                             <span className="rounded border border-neutral-700 px-2 py-1 text-xs text-neutral-400">
-                                {entry.item.type === "movie"
-                                    ? "Movie"
-                                    : "Series"}
+                                {categoryLabels[entry.item.type]}
                             </span>
 
                             {entry.status && (
                                 <span className="rounded bg-orange-500/10 px-2 py-1 text-xs text-orange-400">
-                                    {statusLabels[entry.status]}
+                                    {statusLabels[entry.item.type][entry.status]}
                                 </span>
                             )}
                         </div>
