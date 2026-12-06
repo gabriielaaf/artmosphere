@@ -1,10 +1,10 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-import { OpenLibraryRequestError, BOOK_PAGE_SIZE, BOOK_MAX_PAGES, searchOpenLibraryBooks, getOpenLibraryWork, getOpenLibrarySubject, searchOpenLibraryAuthors, getOpenLibraryAuthor, getOpenLibraryAuthorWorks, getOpenLibraryAuthorReferences } from "../clients/openlibrary.client";
-import { mapOpenLibraryBookSummary, mapOpenLibraryWork, mapOpenLibrarySubjectWork, mapOpenLibraryAuthor, mapOpenLibraryAuthorSummary, mapOpenLibraryPage } from "../mappers/openlibrary.mapper";
 import { bookIdSchema, authorIdSchema, bookPaginationSchema, bookSearchSchema, bookDiscoverSchema, authorSearchSchema } from "../schemas/book.schemas";
-import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/book.types"; import type { BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
-
+import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/book.types";
+import type { BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
+import { HardcoverRequestError, HARDCOVER_PAGE_SIZE, BOOK_MAX_PAGES, searchHardcoverBooks, searchHardcoverAuthors, discoverHardcoverBooks, getHardcoverBook, getHardcoverAuthor, getHardcoverAuthorWorks } from "../clients/hardcover.client";
+import { mapHardcoverBook, mapHardcoverAuthorSummary, mapHardcoverPage, mapHardcoverBookDetails, mapHardcoverAuthorDetails } from "../mappers/hardcover.mapper";
 
 const books = new Hono<{
     Bindings: Env;
@@ -45,13 +45,17 @@ function toAuthorResponse<T extends AuthorDetails | AuthorSearchResult>(
     };
 }
 
-function buildPage<T, R>(items: T[], total: number, page: number, mapper: (item: T) => R | null): PaginatedResponse<R> {
-
-    const result = mapOpenLibraryPage(
+function buildPage<T, R>(
+    items: T[],
+    total: number,
+    page: number,
+    mapper: (item: T) => R | null
+): PaginatedResponse<R> {
+    const result = mapHardcoverPage(
         items,
         total,
         page,
-        BOOK_PAGE_SIZE,
+        HARDCOVER_PAGE_SIZE,
         mapper
     );
 
@@ -62,10 +66,6 @@ function buildPage<T, R>(items: T[], total: number, page: number, mapper: (item:
             BOOK_MAX_PAGES
         ),
     };
-}
-
-function quoteSearchTerm(value: string): string {
-    return `"${value.replace(/[\\"]/g, "\\$&")}"`;
 }
 
 // Search books
@@ -81,42 +81,26 @@ books.get("/search", async (c) => {
 
     const { query, author, subject, language, year, page } = validation.data;
 
-    const terms: string[] = [];
-
-    if (query) {
-        terms.push(`title:${quoteSearchTerm(query)}`);
+    if ((!query && !subject) || author || language || year) {
+        return c.json({
+            error: "Unsupported book search filters",
+        }, 400);
     }
 
-    if (author) {
-        terms.push(`author:${quoteSearchTerm(author)}`);
-    }
-
-    if (subject) {
-        terms.push(`subject:${quoteSearchTerm(subject)}`);
-    }
-
-    if (language) {
-        terms.push(`language:${language}`);
-    }
-
-    if (year) {
-        terms.push(`first_publish_year:${year}`);
-    }
-
-    const response = await searchOpenLibraryBooks(
+    const response = await searchHardcoverBooks(
         c.env,
-        terms.join(" AND "),
+        query ?? "",
         page,
-        c.executionCtx
+        subject
     );
 
     return c.json(
         buildPage(
-            response.docs,
-            response.numFound ?? response.num_found ?? 0,
+            response.hits.map(hit => hit.document),
+            response.found,
             page,
             (item) => {
-                const book = mapOpenLibraryBookSummary(item);
+                const book = mapHardcoverBook(item);
 
                 return book ? toBookResponse(book) : null;
             }
@@ -124,7 +108,7 @@ books.get("/search", async (c) => {
     );
 });
 
-// Discover books by subject
+// Discover books by genre
 
 books.get("/discover", async (c) => {
     const validation = bookDiscoverSchema.safeParse(c.req.query());
@@ -137,7 +121,7 @@ books.get("/discover", async (c) => {
 
     const { subject, page } = validation.data;
 
-    const response = await getOpenLibrarySubject(
+    const response = await discoverHardcoverBooks(
         c.env,
         subject,
         page
@@ -145,11 +129,11 @@ books.get("/discover", async (c) => {
 
     return c.json(
         buildPage(
-            response.works,
-            response.work_count,
+            response.hits.map(hit => hit.document),
+            response.found,
             page,
             (item) => {
-                const book = mapOpenLibrarySubjectWork(item);
+                const book = mapHardcoverBook(item);
 
                 return book ? toBookResponse(book) : null;
             }
@@ -170,22 +154,23 @@ books.get("/authors/search", async (c) => {
 
     const { query, page } = validation.data;
 
-    const response = await searchOpenLibraryAuthors(
+    const response = await searchHardcoverAuthors(
         c.env,
-        quoteSearchTerm(query),
-        page,
-        c.executionCtx
+        query,
+        page
     );
 
     return c.json(
         buildPage(
-            response.docs,
-            response.numFound,
+            response.hits.map(hit => hit.document),
+            response.found,
             page,
             (item) => {
-                const author = mapOpenLibraryAuthorSummary(item);
+                const author = mapHardcoverAuthorSummary(item);
 
-                return author ? toAuthorResponse(author) satisfies AuthorSummary : null;
+                return author
+                    ? toAuthorResponse(author) satisfies AuthorSummary
+                    : null;
             }
         )
     );
@@ -202,12 +187,12 @@ books.get("/authors/:id", async (c) => {
         }, 400);
     }
 
-    const response = await getOpenLibraryAuthor(
+    const response = await getHardcoverAuthor(
         c.env,
         validation.data
     );
 
-    const author = mapOpenLibraryAuthor(response);
+    const author = mapHardcoverAuthorDetails(response);
 
     if (!author) {
         return c.json({
@@ -215,7 +200,9 @@ books.get("/authors/:id", async (c) => {
         }, 502);
     }
 
-    return c.json(toAuthorResponse(author) satisfies AuthorDetailsResponse);
+    return c.json(
+        toAuthorResponse(author) satisfies AuthorDetailsResponse
+    );
 });
 
 // Author bibliography
@@ -232,7 +219,7 @@ books.get("/authors/:id/works", async (c) => {
 
     const { page } = queryValidation.data;
 
-    const response = await getOpenLibraryAuthorWorks(
+    const response = await getHardcoverAuthorWorks(
         c.env,
         idValidation.data,
         page
@@ -241,11 +228,11 @@ books.get("/authors/:id/works", async (c) => {
     return c.json({
         id: idValidation.data,
         ...buildPage(
-            response.entries,
-            response.size,
+            response.books,
+            response.books_aggregate.aggregate?.count ?? 0,
             page,
             (item) => {
-                const book = mapOpenLibraryWork(item);
+                const book = mapHardcoverBookDetails(item);
 
                 return book ? toBookResponse(book) : null;
             }
@@ -264,60 +251,17 @@ books.get("/:id", async (c) => {
         }, 400);
     }
 
-    const response = await getOpenLibraryWork(
+    const response = await getHardcoverBook(
         c.env,
         validation.data
     );
 
-    const book = mapOpenLibraryWork(response);
+    const book = mapHardcoverBookDetails(response);
 
     if (!book) {
         return c.json({
             error: "Invalid book data",
         }, 502);
-    }
-
-    // Retrieve author names using a single batch request.
-    const authorIds = [...new Set(
-        book.authors.flatMap((author) =>
-            author.external_reference
-                ? [author.external_reference.external_id]
-                : []
-        )
-    )].slice(0, 50);
-
-    if (authorIds.length > 0) {
-        try {
-            const response = await getOpenLibraryAuthorReferences(
-                c.env,
-                authorIds
-            );
-
-            const authors = new Map<string, string>();
-
-            for (const item of response.docs) {
-                const author = mapOpenLibraryAuthorSummary(item);
-
-                if (author) {
-                    authors.set(
-                        author.external_reference.external_id,
-                        author.name
-                    );
-                }
-            }
-
-            book.authors = book.authors.map((author) => ({
-                ...author,
-                name: author.external_reference
-                    ? authors.get(
-                        author.external_reference.external_id
-                    ) ?? author.name
-                    : author.name,
-            }));
-        } catch (error) {
-            // Keep book details available if author lookup fails.
-            console.warn("Unable to retrieve book author names", error);
-        }
     }
 
     return c.json(toBookResponse(book));
@@ -328,7 +272,13 @@ books.get("/:id", async (c) => {
 books.onError((error, c) => {
     console.error("Books API error:", error);
 
-    if (error instanceof OpenLibraryRequestError) {
+    if (error instanceof HardcoverRequestError) {
+        if (error.status === 400) {
+            return c.json({
+                error: "Invalid book parameters",
+            }, 400);
+        }
+
         if (error.status === 404) {
             return c.json({
                 error: "Resource not found",

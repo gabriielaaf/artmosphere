@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BOOK_MAX_PAGES } from "../clients/openlibrary.client";
+import { BOOK_MAX_PAGES } from "../clients/hardcover.client";
 
 const pageSchema = z.string()
     .regex(/^[1-9]\d*$/)
@@ -7,11 +7,16 @@ const pageSchema = z.string()
     .pipe(z.number().int().positive().max(BOOK_MAX_PAGES))
     .default(1);
 
-export const bookIdSchema = z.string()
-    .regex(/^OL[1-9]\d*W$/);
+const hardcoverIdSchema = z.string()
+    .regex(/^[1-9]\d*$/)
+    .refine(
+        (id) => Number(id) <= 2147483647,
+        "Invalid Hardcover ID"
+    );
 
-export const authorIdSchema = z.string()
-    .regex(/^OL[1-9]\d*A$/);
+export const bookIdSchema = hardcoverIdSchema;
+
+export const authorIdSchema = hardcoverIdSchema;
 
 export const bookPaginationSchema = z.object({
     page: pageSchema,

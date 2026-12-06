@@ -1,134 +1,71 @@
-/**
- * For more details on how to configure Wrangler, refer to:
- * https://developers.cloudflare.com/workers/wrangler/configuration/
- */
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "artmosphere",
-	"main": "./src/worker/index.ts",
-	"compatibility_date": "2025-10-08",
-	"compatibility_flags": [
-		"nodejs_compat"
-	],
-	"observability": {
-		"enabled": true
-	},
-	"upload_source_maps": true,
-	"assets": {
-		"directory": "./dist/client",
-		"not_found_handling": "single-page-application",
-		"run_worker_first": [
-			"/api/*"
-		]
-	},
-	"d1_databases": [
-		{
-			"binding": "database",
-			"database_name": "artmosphere-db",
-			"database_id": "0b3c1e04-4580-41d0-9446-b8fa6b5c2ba0"
-		}
-	],
-	"secrets": {
-		"required": [
-			"TURNSTILE_SECRET_KEY",
-			"TMDB_ACCESS_TOKEN",
-			"SPOTIFY_CLIENT_ID",
-			"SPOTIFY_CLIENT_SECRET"
-		]
-	},
-	"ratelimits": [
-		{
-			"name": "REGISTER_RATE_LIMITER",
-			"namespace_id": "1001",
-			"simple": {
-				"limit": 5,
-				"period": 60
-			}
-		},
-		{
-			"name": "LOGIN_RATE_LIMITER",
-			"namespace_id": "1002",
-			"simple": {
-				"limit": 10,
-				"period": 60
-			}
-		}
-	],
-	"triggers": {
-		"crons": [
-			"0 * * * *"
-		]
-	},
-	"r2_buckets": [
-		{
-			"binding": "media",
-			"bucket_name": "artmosphere-media"
-		}
-	],
-	"kv_namespaces": [
-		{
-			"binding": "CULTURAL_CACHE",
-			"id": "3d041c0321a14ab4a7a24df5fa9d2467"
-		}
-	],
-	"vars": {
-		"OPEN_LIBRARY_CONTACT": "YOUR_CONTACT_EMAIL"
-	},
-	"durable_objects": {
-		"bindings": [
-			{
-				"name": "OPEN_LIBRARY_LIMITER",
-				"class_name": "OpenLibraryLimiter"
-			}
-		]
-	},
-	"migrations": [
-		{
-			"tag": "v1",
-			"new_sqlite_classes": [
-				"OpenLibraryLimiter"
-			]
-		}
-	],
-	"queues": {
-		"producers": [
-			{
-				"binding": "CULTURAL_REFRESH_QUEUE",
-				"queue": "artmosphere-cultural-refresh"
-			}
-		],
-		"consumers": [
-			{
-				"queue": "artmosphere-cultural-refresh",
-				"max_batch_size": 1,
-				"max_batch_timeout": 1,
-				"max_concurrency": 1,
-				"max_retries": 2,
-				"retry_delay": 10
-			}
-		]
-	}
-	/**
-	 * Smart Placement
-	 * https://developers.cloudflare.com/workers/configuration/smart-placement/#smart-placement
-	 */
-	// "placement": {  "mode": "smart" }
-	/**
-	 * Bindings
-	 * Bindings allow your Worker to interact with resources on the Cloudflare Developer Platform, including
-	 * databases, object storage, AI inference, real-time communication and more.
-	 * https://developers.cloudflare.com/workers/runtime-apis/bindings/
-	 */
-	/**
-	 * Environment Variables
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#environment-variables
-	 * Note: Use secrets to store sensitive data.
-	 * https://developers.cloudflare.com/workers/configuration/secrets/
-	 */
-	// "vars": {  "MY_VARIABLE": "production_value" }
-	/**
-	 * Service Bindings (communicate between multiple Workers)
-	 * https://developers.cloudflare.com/workers/wrangler/configuration/#service-bindings
-	 */
-	// "services": [  {   "binding": "MY_SERVICE",   "service": "my-service"  } ]
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "artmosphere",
+    "main": "./src/worker/index.ts",
+    "compatibility_date": "2025-10-08",
+    "compatibility_flags": [
+        "nodejs_compat"
+    ],
+    "observability": {
+        "enabled": true
+    },
+    "upload_source_maps": true,
+    "assets": {
+        "directory": "./dist/client",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": [
+            "/api/*"
+        ]
+    },
+    "d1_databases": [
+        {
+            "binding": "database",
+            "database_name": "artmosphere-db",
+            "database_id": "0b3c1e04-4580-41d0-9446-b8fa6b5c2ba0"
+        }
+    ],
+    "secrets": {
+        "required": [
+            "TURNSTILE_SECRET_KEY",
+            "TMDB_ACCESS_TOKEN",
+            "SPOTIFY_CLIENT_ID",
+            "SPOTIFY_CLIENT_SECRET",
+            "HARDCOVER_API_TOKEN"
+        ]
+    },
+    "ratelimits": [
+        {
+            "name": "REGISTER_RATE_LIMITER",
+            "namespace_id": "1001",
+            "simple": {
+                "limit": 5,
+                "period": 60
+            }
+        },
+        {
+            "name": "LOGIN_RATE_LIMITER",
+            "namespace_id": "1002",
+            "simple": {
+                "limit": 10,
+                "period": 60
+            }
+        }
+    ],
+    "triggers": {
+        "crons": [
+            "0 * * * *"
+        ]
+    },
+    "r2_buckets": [
+        {
+            "binding": "media",
+            "bucket_name": "artmosphere-media"
+        }
+    ],
+    "kv_namespaces": [
+        {
+            "binding": "CULTURAL_CACHE",
+            "id": "3d041c0321a14ab4a7a24df5fa9d2467"
+        }
+    ]
 }

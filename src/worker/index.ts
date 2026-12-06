@@ -1,10 +1,6 @@
 import { Hono } from "hono";
 import { csrfProtection } from "./middleware/csrf.middleware";
 import { cleanupExpiredSessions } from "./jobs/session-cleanup.job";
-import { refreshOpenLibrarySearch } from "./clients/openlibrary.client";
-import type { CulturalRefreshJob } from "./clients/openlibrary.client";
-
-export { OpenLibraryLimiter } from "./durable-objects/openlibrary-limiter";
 
 import profile from "./routes/profile.routes";
 import auth from "./routes/auth.routes";
@@ -46,25 +42,4 @@ export default {
             await cleanupExpiredSessions(env);
         }
     },
-
-    async queue(batch, env) {
-        for (const message of batch.messages) {
-            try {
-                await refreshOpenLibrarySearch(
-                    env,
-                    message.body
-                );
-
-                console.info("Cultural refresh processed");
-
-                message.ack();
-            } catch (error) {
-                console.error("Cultural refresh failed", error);
-
-                message.retry({
-                    delaySeconds: 10,
-                });
-            }
-        }
-    },
-} satisfies ExportedHandler<Env, CulturalRefreshJob>;
+} satisfies ExportedHandler<Env>;

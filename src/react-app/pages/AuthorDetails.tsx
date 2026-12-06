@@ -242,7 +242,7 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
 export default function AuthorDetails() {
     const { id } = useParams();
 
-    if (!id || !/^OL[1-9]\d*A$/.test(id)) {
+    if (!id || !/^[1-9]\d*$/.test(id)) {
         return (
             <main className="min-h-screen bg-neutral-950 p-8 text-white">
                 <p>Invalid author ID.</p>

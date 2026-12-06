@@ -203,7 +203,7 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
 export default function BookDetails() {
     const { id } = useParams();
 
-    if (!id || !/^OL[1-9]\d*W$/.test(id)) {
+    if (!id || !/^[1-9]\d*$/.test(id)) {
         return (
             <main className="min-h-screen bg-neutral-950 p-8 text-white">
                 <p>Invalid book ID.</p>
