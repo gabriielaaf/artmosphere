@@ -18,3 +18,8 @@ export const libraryStatusSchema = z.object({
         "dropped",
     ]).nullable(),
 }).strict();
+
+export const libraryListSchema = z.object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    view: z.enum(["all", "favorites"]).default("all"),
+}).strict();

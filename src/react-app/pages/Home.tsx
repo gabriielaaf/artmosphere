@@ -127,6 +127,13 @@ function Home() {
                 </Link>
 
                 <Link
+                    to="/library"
+                    className="rounded bg-orange-500 px-4 py-2 text-black hover:bg-orange-600"
+                >
+                    My Library
+                </Link>
+
+                <Link
                     to="/discover/people"
                     className="text-orange-500 hover:underline"
                 >

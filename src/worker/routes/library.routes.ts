@@ -2,8 +2,8 @@ import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { findLibraryItemId, ensureLibraryItem } from "../services/library.service";
-import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem } from "../repositories/library.repository";
-import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema } from "../schemas/library.schemas";
+import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem, getUserLibrary } from "../repositories/library.repository";
+import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema, libraryListSchema } from "../schemas/library.schemas";
 import type { LibraryState } from "../../shared/types/library.types";
 
 const library = new Hono<{
@@ -23,6 +23,30 @@ const EMPTY_STATE: LibraryState = {
     status: null,
     is_favorite: false,
 };
+
+// Get personal library
+
+library.get("/", async (c) => {
+    const validation = libraryListSchema.safeParse(c.req.query());
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid library parameters",
+        }, 400);
+    }
+
+    const { page, view } = validation.data;
+    const user = c.get("user");
+
+    const result = await getUserLibrary(
+        c.env.database,
+        user.id,
+        page,
+        view
+    );
+
+    return c.json(result);
+});
 
 // Get library state
 

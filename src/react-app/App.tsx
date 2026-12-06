@@ -21,6 +21,7 @@ import TrackDetails from "./pages/TrackDetails";
 import Books from "./pages/Books";
 import BookDetails from "./pages/BookDetails";
 import AuthorDetails from "./pages/AuthorDetails";
+import Library from "./pages/Library";
 
 function App() {
     return (
@@ -50,6 +51,7 @@ function App() {
                 <Route path="/discover/books" element={<Books />} />
                 <Route path="/books/:id" element={<BookDetails />} />
                 <Route path="/books/authors/:id" element={<AuthorDetails />} />
+                <Route path="/library" element={<Library />} />
             </Routes>
         </BrowserRouter>
     );

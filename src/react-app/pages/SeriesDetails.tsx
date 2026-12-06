@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { getSeriesDetails, getSeriesCredits } from "../services/series";
 import type { SeriesDetails as SeriesDetailsData, SeriesContribution, SeriesContributor } from "../services/series";
 
+import LibraryActions from "../components/LibraryActions";
+
 interface SeriesDetailsContentProps {
     seriesId: number;
 }
@@ -292,6 +294,12 @@ function SeriesDetailsContent({
                                 </span>
                             ))}
                         </div>
+
+                        <LibraryActions
+                            key={`tv_show-${seriesId}`}
+                            type="tv_show"
+                            id={seriesId}
+                        />
 
                         {/* Overview */}
                         <div className="mt-8">

@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { getMovieDetails, getMovieCredits } from "../services/movies";
 import type { MovieDetails as MovieDetailsData, MovieContribution } from "../services/movies";
 
+import LibraryActions from "../components/LibraryActions";
+
 function formatRuntime(runtime: number | null) {
     if (!runtime) {
         return "Unknown duration";
@@ -213,6 +215,12 @@ function MovieDetailsContent({ movieId }: { movieId: number }) {
                                         </span>
                                     ))}
                                 </div>
+
+                                <LibraryActions
+                                    key={`movie-${movieId}`}
+                                    type="movie"
+                                    id={movieId}
+                                />
 
                                 {/* Synopsis */}
                                 <h2 className="mb-3 mt-8 text-xl font-semibold">
