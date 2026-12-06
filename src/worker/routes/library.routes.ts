@@ -1,0 +1,169 @@
+import { Hono } from "hono";
+import { requireAuth } from "../middleware/auth.middleware";
+import { TMDBRequestError } from "../clients/tmdb.client";
+import { findLibraryItemId, ensureLibraryItem } from "../services/library.service";
+import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem } from "../repositories/library.repository";
+import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema } from "../schemas/library.schemas";
+import type { LibraryState } from "../../shared/types/library.types";
+
+const library = new Hono<{
+    Bindings: Env;
+    Variables: {
+        user: {
+            id: number;
+            username: string;
+            email: string;
+        };
+    };
+}>();
+
+library.use("*", requireAuth);
+
+const EMPTY_STATE: LibraryState = {
+    status: null,
+    is_favorite: false,
+};
+
+// Get library state
+
+library.get("/:type/:id", async (c) => {
+    const validation = libraryItemSchema.safeParse(c.req.param());
+
+    if (!validation.success) {
+        return c.json({ error: "Invalid library item" }, 400);
+    }
+
+    const { type, id } = validation.data;
+    const user = c.get("user");
+
+    const itemId = await findLibraryItemId(c.env, type, id);
+
+    if (itemId === null) {
+        return c.json(EMPTY_STATE);
+    }
+
+    const state = await getLibraryState(
+        c.env.database,
+        user.id,
+        itemId
+    );
+
+    return c.json(state);
+});
+
+// Set favorite
+
+library.put("/:type/:id/favorite", async (c) => {
+    const itemValidation = libraryItemSchema.safeParse(c.req.param());
+    const body = await c.req.json().catch(() => null);
+    const bodyValidation = libraryFavoriteSchema.safeParse(body);
+
+    if (!itemValidation.success || !bodyValidation.success) {
+        return c.json({ error: "Invalid favorite parameters" }, 400);
+    }
+
+    const { type, id } = itemValidation.data;
+    const { is_favorite } = bodyValidation.data;
+    const user = c.get("user");
+
+    const itemId = is_favorite
+        ? await ensureLibraryItem(c.env, type, id)
+        : await findLibraryItemId(c.env, type, id);
+
+    if (itemId === null) {
+        return c.json(EMPTY_STATE);
+    }
+
+    const state = await setFavorite(
+        c.env.database,
+        user.id,
+        itemId,
+        is_favorite
+    );
+
+    return c.json(state);
+});
+
+// Set consumption status
+
+library.put("/:type/:id/status", async (c) => {
+    const itemValidation = libraryItemSchema.safeParse(c.req.param());
+    const body = await c.req.json().catch(() => null);
+    const bodyValidation = libraryStatusSchema.safeParse(body);
+
+    if (!itemValidation.success || !bodyValidation.success) {
+        return c.json({ error: "Invalid library status parameters" }, 400);
+    }
+
+    const { type, id } = itemValidation.data;
+    const { status } = bodyValidation.data;
+    const user = c.get("user");
+
+    const itemId = status !== null
+        ? await ensureLibraryItem(c.env, type, id)
+        : await findLibraryItemId(c.env, type, id);
+
+    if (itemId === null) {
+        return c.json(EMPTY_STATE);
+    }
+
+    const state = await setLibraryStatus(
+        c.env.database,
+        user.id,
+        itemId,
+        status
+    );
+
+    return c.json(state);
+});
+
+// Remove library item
+
+library.delete("/:type/:id", async (c) => {
+    const validation = libraryItemSchema.safeParse(c.req.param());
+
+    if (!validation.success) {
+        return c.json({ error: "Invalid library item" }, 400);
+    }
+
+    const { type, id } = validation.data;
+    const user = c.get("user");
+
+    const itemId = await findLibraryItemId(c.env, type, id);
+
+    if (itemId !== null) {
+        await removeLibraryItem(
+            c.env.database,
+            user.id,
+            itemId
+        );
+    }
+
+    return c.json(EMPTY_STATE);
+});
+
+// Error handling
+
+library.onError((error, c) => {
+    console.error("Library API error:", error);
+
+    if (error instanceof TMDBRequestError) {
+        if (error.status === 404) {
+            return c.json({ error: "Resource not found" }, 404);
+        }
+
+        if (error.status === 429 || error.status === null) {
+            return c.json({
+                error: "Cultural service temporarily unavailable",
+            }, 503);
+        }
+
+        return c.json({
+            error: "Failed to retrieve cultural item",
+        }, 502);
+    }
+
+    return c.json({ error: "Internal server error" }, 500);
+});
+
+export default library;

@@ -1,0 +1,23 @@
+export type LibraryItemType =
+    | "movie"
+    | "tv_show"
+    | "book"
+    | "album"
+    | "track";
+
+export type LibraryStatus =
+    | "planned"
+    | "in_progress"
+    | "completed"
+    | "dropped";
+
+export interface LibraryState {
+    status: LibraryStatus | null;
+    is_favorite: boolean;
+}
+
+export interface LibraryItem extends LibraryState {
+    cultural_item_id: number;
+    created_at: number;
+    updated_at: number;
+}
