@@ -3,11 +3,13 @@ import { mapTMDBMovie } from "../mappers/tmdb-movie.mapper";
 import { mapTMDBSeries } from "../mappers/tmdb-series.mapper";
 import { findMovieIdByExternalReference, saveMovie } from "../repositories/movie.repository";
 import { findSeriesIdByExternalReference, saveSeries } from "../repositories/series.repository";
-
 import { getHardcoverBook } from "../clients/hardcover.client";
 import { mapHardcoverBookDetails } from "../mappers/hardcover.mapper";
 import { findBookIdByExternalReference, saveBook } from "../repositories/book.repository";
+import { getSpotifyAlbumDetails, getSpotifyTrackDetails } from "../clients/spotify.client";
+import { findMusicIdByExternalReference, saveMusicReference } from "../repositories/music.repository";
 
+import type { LibraryItemType } from "../../shared/types/library.types";
 import type { ExternalReference } from "../types/cultural.types";
 
 // Movie persistence
@@ -66,11 +68,17 @@ export async function ensureSeries(
 
 export async function findLibraryItemId(
     env: Env,
-    type: "movie" | "tv_show" | "book",
-    id: number
+    type: LibraryItemType,
+    id: number | string
 ): Promise<number | null> {
     const reference: ExternalReference = {
-        source: type === "book" ? "hardcover" : "tmdb",
+        source:
+            type === "book"
+                ? "hardcover"
+                : type === "album" || type === "track"
+                    ? "spotify"
+                    : "tmdb",
+
         external_type: type === "tv_show" ? "tv" : type,
         external_id: String(id),
     };
@@ -93,23 +101,34 @@ export async function findLibraryItemId(
                 env.database,
                 reference
             );
+
+        case "album":
+        case "track":
+            return findMusicIdByExternalReference(
+                env.database,
+                reference
+            );
     }
 }
 
 export function ensureLibraryItem(
     env: Env,
-    type: "movie" | "tv_show" | "book",
-    id: number
+    type: LibraryItemType,
+    id: number | string
 ): Promise<number> {
     switch (type) {
         case "movie":
-            return ensureMovie(env, id);
+            return ensureMovie(env, Number(id));
 
         case "tv_show":
-            return ensureSeries(env, id);
+            return ensureSeries(env, Number(id));
 
         case "book":
-            return ensureBook(env, id);
+            return ensureBook(env, Number(id));
+
+        case "album":
+        case "track":
+            return ensureMusic(env, type, String(id));
     }
 }
 
@@ -144,4 +163,39 @@ export async function ensureBook(
         description: null,
         genres: [],
     });
+}
+
+// Music persistence
+
+export async function ensureMusic(
+    env: Env,
+    type: "album" | "track",
+    id: string
+): Promise<number> {
+    const reference: ExternalReference = {
+        source: "spotify",
+        external_type: type,
+        external_id: id,
+    };
+
+    const existingId = await findMusicIdByExternalReference(
+        env.database,
+        reference
+    );
+
+    if (existingId !== null) {
+        return existingId;
+    }
+
+    if (type === "album") {
+        await getSpotifyAlbumDetails(env, id);
+    } else {
+        await getSpotifyTrackDetails(env, id);
+    }
+
+    return saveMusicReference(
+        env.database,
+        type,
+        id
+    );
 }

@@ -1,11 +1,12 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
 import { TMDBRequestError } from "../clients/tmdb.client";
+import { HardcoverRequestError } from "../clients/hardcover.client";
+import { SpotifyRequestError } from "../clients/spotify.client";
 import { findLibraryItemId, ensureLibraryItem } from "../services/library.service";
 import { getLibraryState, setFavorite, setLibraryStatus, removeLibraryItem, getUserLibrary } from "../repositories/library.repository";
 import { libraryItemSchema, libraryFavoriteSchema, libraryStatusSchema, libraryListSchema } from "../schemas/library.schemas";
 import type { LibraryState } from "../../shared/types/library.types";
-import { HardcoverRequestError } from "../clients/hardcover.client";
 
 const library = new Hono<{
     Bindings: Env;
@@ -24,6 +25,7 @@ const EMPTY_STATE: LibraryState = {
     status: null,
     is_favorite: false,
 };
+
 
 // Get personal library
 
@@ -49,19 +51,26 @@ library.get("/", async (c) => {
     return c.json(result);
 });
 
+
 // Get library state
 
 library.get("/:type/:id", async (c) => {
     const validation = libraryItemSchema.safeParse(c.req.param());
 
     if (!validation.success) {
-        return c.json({ error: "Invalid library item" }, 400);
+        return c.json({
+            error: "Invalid library item",
+        }, 400);
     }
 
     const { type, id } = validation.data;
     const user = c.get("user");
 
-    const itemId = await findLibraryItemId(c.env, type, id);
+    const itemId = await findLibraryItemId(
+        c.env,
+        type,
+        id
+    );
 
     if (itemId === null) {
         return c.json(EMPTY_STATE);
@@ -76,6 +85,7 @@ library.get("/:type/:id", async (c) => {
     return c.json(state);
 });
 
+
 // Set favorite
 
 library.put("/:type/:id/favorite", async (c) => {
@@ -84,7 +94,9 @@ library.put("/:type/:id/favorite", async (c) => {
     const bodyValidation = libraryFavoriteSchema.safeParse(body);
 
     if (!itemValidation.success || !bodyValidation.success) {
-        return c.json({ error: "Invalid favorite parameters" }, 400);
+        return c.json({
+            error: "Invalid favorite parameters",
+        }, 400);
     }
 
     const { type, id } = itemValidation.data;
@@ -109,6 +121,7 @@ library.put("/:type/:id/favorite", async (c) => {
     return c.json(state);
 });
 
+
 // Set consumption status
 
 library.put("/:type/:id/status", async (c) => {
@@ -117,12 +130,25 @@ library.put("/:type/:id/status", async (c) => {
     const bodyValidation = libraryStatusSchema.safeParse(body);
 
     if (!itemValidation.success || !bodyValidation.success) {
-        return c.json({ error: "Invalid library status parameters" }, 400);
+        return c.json({
+            error: "Invalid library status parameters",
+        }, 400);
     }
 
     const { type, id } = itemValidation.data;
     const { status } = bodyValidation.data;
     const user = c.get("user");
+
+    if (
+        type === "track" &&
+        status !== null &&
+        status !== "planned" &&
+        status !== "completed"
+    ) {
+        return c.json({
+            error: "Invalid track consumption status",
+        }, 400);
+    }
 
     const itemId = status !== null
         ? await ensureLibraryItem(c.env, type, id)
@@ -142,19 +168,26 @@ library.put("/:type/:id/status", async (c) => {
     return c.json(state);
 });
 
+
 // Remove library item
 
 library.delete("/:type/:id", async (c) => {
     const validation = libraryItemSchema.safeParse(c.req.param());
 
     if (!validation.success) {
-        return c.json({ error: "Invalid library item" }, 400);
+        return c.json({
+            error: "Invalid library item",
+        }, 400);
     }
 
     const { type, id } = validation.data;
     const user = c.get("user");
 
-    const itemId = await findLibraryItemId(c.env, type, id);
+    const itemId = await findLibraryItemId(
+        c.env,
+        type,
+        id
+    );
 
     if (itemId !== null) {
         await removeLibraryItem(
@@ -167,17 +200,30 @@ library.delete("/:type/:id", async (c) => {
     return c.json(EMPTY_STATE);
 });
 
+
 // Error handling
 
 library.onError((error, c) => {
     console.error("Library API error:", error);
 
-    if ( error instanceof TMDBRequestError || error instanceof HardcoverRequestError) {
+    if (
+        error instanceof TMDBRequestError ||
+        error instanceof HardcoverRequestError ||
+        error instanceof SpotifyRequestError
+    ) {
         if (error.status === 404) {
-            return c.json({ error: "Resource not found" }, 404);
+            return c.json({
+                error: "Resource not found",
+            }, 404);
         }
 
-        if (error.status === 429 || error.status === null) {
+        if (error.status === 429) {
+            return c.json({
+                error: "Too many requests. Please try again later",
+            }, 429);
+        }
+
+        if (error.status === 503 || error.status === null) {
             return c.json({
                 error: "Cultural service temporarily unavailable",
             }, 503);
@@ -188,7 +234,9 @@ library.onError((error, c) => {
         }, 502);
     }
 
-    return c.json({ error: "Internal server error" }, 500);
+    return c.json({
+        error: "Internal server error",
+    }, 500);
 });
 
 export default library;

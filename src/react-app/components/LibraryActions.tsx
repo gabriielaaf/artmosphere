@@ -6,10 +6,7 @@ interface LibraryActionsProps {
     id: number | string;
 }
 
-const statusLabels: Record<
-    SupportedLibraryType,
-    Record<LibraryStatus, string>
-> = {
+const statusLabels: Record<SupportedLibraryType, Partial<Record<LibraryStatus, string>>> = {
     movie: {
         planned: "Want to watch",
         in_progress: "Watching",
@@ -27,6 +24,16 @@ const statusLabels: Record<
         in_progress: "Reading",
         completed: "Read",
         dropped: "Dropped",
+    },
+    album: {
+        planned: "Want to listen",
+        in_progress: "Listening",
+        completed: "Listened",
+        dropped: "Dropped",
+    },
+    track: {
+        planned: "Want to listen",
+        completed: "Listened",
     },
 };
 

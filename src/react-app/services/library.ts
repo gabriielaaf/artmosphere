@@ -1,7 +1,7 @@
 import type { LibraryItemType, LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
 
 export type { LibraryState, LibraryStatus, LibraryResponse, LibraryView } from "../../shared/types/library.types";
-export type SupportedLibraryType = Extract<LibraryItemType, "movie" | "tv_show" | "book">;
+export type SupportedLibraryType = LibraryItemType;
 
 async function requestLibrary(
     type: SupportedLibraryType,

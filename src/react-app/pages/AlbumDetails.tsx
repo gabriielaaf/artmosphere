@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getAlbumDetails, getAlbumTracks, formatArtists, formatTrackDuration } from "../services/music";
 import type { AlbumSummary, AlbumTrack, MusicListResponse } from "../services/music";
 import Pagination from "../components/Pagination";
+import LibraryActions from "../components/LibraryActions";
 
 interface AlbumResult {
     data: AlbumSummary | null;
@@ -237,6 +238,12 @@ function AlbumDetailsContent({ albumId }: { albumId: string }) {
                                 >
                                     Open in Spotify ↗
                                 </a>
+
+                                <LibraryActions
+                                    key={`album-${albumId}`}
+                                    type="album"
+                                    id={albumId}
+                                />
                             </div>
                         </section>
 

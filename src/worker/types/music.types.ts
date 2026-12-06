@@ -31,8 +31,9 @@ export interface AlbumDetails extends Album {
 
 export type AlbumSearchResult = AlbumDetails;
 
-export interface StoredAlbum extends Album {
+export interface StoredAlbum extends Omit<Album, "title"> {
     id: number;
+    title: string | null;
     external_references: ExternalReference[];
 }
 
@@ -58,8 +59,9 @@ export interface TrackDetails extends Track {
 
 export type TrackSearchResult = TrackDetails;
 
-export interface StoredTrack extends Track {
+export interface StoredTrack extends Omit<Track, "title"> {
     id: number;
+    title: string | null;
     external_references: ExternalReference[];
 }
 

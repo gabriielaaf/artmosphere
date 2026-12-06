@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getTrackDetails, formatTrackDuration } from "../services/music";
 import type { TrackSummary } from "../services/music";
+import LibraryActions from "../components/LibraryActions";
 
 interface TrackResult {
     data: TrackSummary | null;
@@ -173,6 +174,12 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
                                         className="h-auto w-20"
                                     />
                                 </div>
+
+                                <LibraryActions
+                                    key={`track-${trackId}`}
+                                    type="track"
+                                    id={trackId}
+                                />
                             </div>
                         </section>
 

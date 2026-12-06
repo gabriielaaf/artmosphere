@@ -378,3 +378,70 @@ export async function getMusicContributions(
 
     return result.results;
 }
+
+// Music references
+
+export async function findMusicIdByExternalReference(
+    database: D1Database,
+    reference: ExternalReference
+): Promise<number | null> {
+    const result = await database.prepare(MUSIC_ID_QUERY)
+        .bind(...getReferenceParams(reference))
+        .first<{ cultural_item_id: number }>();
+
+    return result?.cultural_item_id ?? null;
+}
+
+export async function saveMusicReference(
+    database: D1Database,
+    type: "album" | "track",
+    spotifyId: string
+): Promise<number> {
+    const reference: ExternalReference = {
+        source: "spotify",
+        external_type: type,
+        external_id: spotifyId,
+    };
+
+    const params = getReferenceParams(reference);
+
+    const table = type === "album" ? "albums" : "tracks";
+
+    const results = await database.batch<{
+        cultural_item_id: number;
+    }>([
+        database.prepare(`
+            INSERT INTO cultural_items (type)
+            SELECT ?
+            WHERE NOT EXISTS (${MUSIC_ID_QUERY})
+        `).bind(type, ...params),
+
+        database.prepare(`
+            INSERT INTO external_references (
+                source,
+                external_type,
+                external_id,
+                cultural_item_id
+            )
+            SELECT ?, ?, ?, last_insert_rowid()
+            WHERE NOT EXISTS (${MUSIC_ID_QUERY})
+        `).bind(...params, ...params),
+
+        database.prepare(`
+            INSERT INTO ${table} (id)
+            ${MUSIC_ID_QUERY}
+            ON CONFLICT(id) DO NOTHING
+        `).bind(...params),
+
+        database.prepare(MUSIC_ID_QUERY)
+            .bind(...params),
+    ]);
+
+    const result = results[results.length - 1].results[0];
+
+    if (!result) {
+        throw new Error("Failed to save music reference");
+    }
+
+    return result.cultural_item_id;
+}
