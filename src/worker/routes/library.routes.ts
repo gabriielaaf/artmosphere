@@ -30,9 +30,6 @@ const EMPTY_CONTRIBUTOR_STATE: ContributorFavoriteState = {
     is_favorite: false,
 };
 
-
-// Get personal library
-
 library.get("/", async (c) => {
     const validation = libraryListSchema.safeParse(c.req.query());
 
@@ -42,19 +39,23 @@ library.get("/", async (c) => {
         }, 400);
     }
 
-    const { page, view } = validation.data;
+    const { page, view, category, status, sort } = validation.data;
     const user = c.get("user");
 
     const result = await getUserLibrary(
         c.env.database,
         user.id,
         page,
-        view
+        view,
+        {
+            category,
+            status,
+            sort,
+        }
     );
 
     return c.json(result);
 });
-
 
 // Get contributor favorite state
 
