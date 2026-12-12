@@ -1,7 +1,9 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Navbar from "./components/Navbar";
+import OnboardingGate from "./components/OnboardingGate";
 
+import Onboarding from "./pages/Onboarding";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import Home from "./pages/Home";
@@ -38,81 +40,94 @@ function App() {
 
                 {/* Authenticated routes */}
 
-                <Route element={<Navbar />}>
+                <Route element={<OnboardingGate />}>
 
-                    {/* Social feed */}
-
-                    <Route path="/" element={<Home />} />
+                    {/* Cultural onboarding */}
 
                     <Route
-                        path="/following"
-                        element={<Home feed="following" />}
+                        path="/onboarding"
+                        element={<Onboarding />}
                     />
 
-                    {/* Explore */}
+                    {/* Main application */}
 
-                    <Route path="/discover" element={<Explore />} />
+                    <Route element={<Navbar />}>
 
-                    <Route
-                        path="/discover/people"
-                        element={<DiscoverPeople />}
-                    />
+                        {/* Social feed */}
 
-                    {/* Profiles */}
-
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/profile/:username" element={<ProfilePage />} />
-
-                    <Route
-                        path="/profile/:username/favorites"
-                        element={<Library />}
-                    />
-
-                    <Route
-                        path="/profile/:username/connections/:type"
-                        element={<Connections />}
-                    />
-
-                    <Route path="/requests" element={<FollowRequests />} />
-
-                    {/* Movies */}
-
-                    <Route path="/discover/movies" element={<Movies />} />
-                    <Route path="/movies/:id" element={<MovieDetails />} />
-
-                    {/* Series */}
-
-                    <Route path="/discover/series" element={<Series />} />
-                    <Route path="/series/:id" element={<SeriesDetails />} />
-
-                    {/* Music */}
-
-                    <Route path="/discover/music" element={<Music />}>
+                        <Route path="/" element={<Home />} />
 
                         <Route
-                            index
-                            element={<Navigate to="artists" replace />}
+                            path="/following"
+                            element={<Home feed="following" />}
                         />
 
-                        <Route path="artists" element={<Artists />} />
-                        <Route path="albums" element={<Albums />} />
-                        <Route path="tracks" element={<Tracks />} />
+                        {/* Explore */}
+
+                        <Route path="/discover" element={<Explore />} />
+
+                        <Route
+                            path="/discover/people"
+                            element={<DiscoverPeople />}
+                        />
+
+                        {/* Profiles */}
+
+                        <Route path="/profile" element={<ProfilePage />} />
+                        <Route path="/profile/:username" element={<ProfilePage />} />
+
+                        <Route
+                            path="/profile/:username/favorites"
+                            element={<Library />}
+                        />
+
+                        <Route
+                            path="/profile/:username/connections/:type"
+                            element={<Connections />}
+                        />
+
+                        <Route path="/requests" element={<FollowRequests />} />
+
+                        {/* Movies */}
+
+                        <Route path="/discover/movies" element={<Movies />} />
+                        <Route path="/movies/:id" element={<MovieDetails />} />
+
+                        {/* Series */}
+
+                        <Route path="/discover/series" element={<Series />} />
+                        <Route path="/series/:id" element={<SeriesDetails />} />
+
+                        {/* Music */}
+
+                        <Route path="/discover/music" element={<Music />}>
+
+                            <Route
+                                index
+                                element={<Navigate to="artists" replace />}
+                            />
+
+                            <Route path="artists" element={<Artists />} />
+                            <Route path="albums" element={<Albums />} />
+                            <Route path="tracks" element={<Tracks />} />
+
+                        </Route>
+
+                        <Route path="/music/artists/:id" element={<ArtistDetails />} />
+                        <Route path="/music/albums/:id" element={<AlbumDetails />} />
+                        <Route path="/music/tracks/:id" element={<TrackDetails />} />
+
+                        {/* Books */}
+
+                        <Route path="/discover/books" element={<Books />} />
+                        <Route path="/books/:id" element={<BookDetails />} />
+                        <Route path="/books/authors/:id" element={<AuthorDetails />} />
+
+                        {/* Personal library */}
+
+                        <Route path="/library" element={<Library />} />
 
                     </Route>
-
-                    <Route path="/music/artists/:id" element={<ArtistDetails />} />
-                    <Route path="/music/albums/:id" element={<AlbumDetails />} />
-                    <Route path="/music/tracks/:id" element={<TrackDetails />} />
-
-                    {/* Books */}
-
-                    <Route path="/discover/books" element={<Books />} />
-                    <Route path="/books/:id" element={<BookDetails />} />
-                    <Route path="/books/authors/:id" element={<AuthorDetails />} />
-
-                    {/* Personal library */}
-
-                    <Route path="/library" element={<Library />} />
 
                 </Route>
 
