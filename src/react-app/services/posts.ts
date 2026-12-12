@@ -1,4 +1,4 @@
-import type { Post, PostListResponse, CreatePostInput, UpdatePostInput } from "../../shared/types/post.types";
+import type { Post, PostListResponse, CreatePostInput, UpdatePostInput, PostLikeState, PostLikeListResponse } from "../../shared/types/post.types";
 
 // Prepare publication request
 
@@ -134,5 +134,44 @@ export function deletePost(id: number) {
     return requestPosts<void>(
         `/${id}`,
         "DELETE"
+    );
+}
+
+// Like post
+
+export function likePost(id: number) {
+    return requestPosts<PostLikeState>(
+        `/${id}/like`,
+        "PUT"
+    );
+}
+
+// Unlike post
+
+export function unlikePost(id: number) {
+    return requestPosts<PostLikeState>(
+        `/${id}/like`,
+        "DELETE"
+    );
+}
+
+// Get publication likes
+
+export function getPostLikes(
+    id: number,
+    page = 1,
+    limit = 20,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+    });
+
+    return requestPosts<PostLikeListResponse>(
+        `/${id}/likes?${params}`,
+        "GET",
+        undefined,
+        signal
     );
 }

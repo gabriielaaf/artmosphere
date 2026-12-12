@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getAlbumDetails, getTrackDetails } from "../services/music";
 import { deletePost } from "../services/posts";
 import CreatePostModal from "./CreatePostModal";
+import PostInteractions from "./PostInteractions";
 import type { Post, PostCulturalItem } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 
@@ -102,14 +103,8 @@ function CulturalAttachment({
         async function loadMetadata() {
             try {
                 const result = item.type === "album"
-                    ? await getAlbumDetails(
-                        item.id,
-                        controller.signal
-                    )
-                    : await getTrackDetails(
-                        item.id,
-                        controller.signal
-                    );
+                    ? await getAlbumDetails(item.id, controller.signal)
+                    : await getTrackDetails(item.id, controller.signal);
 
                 if (!controller.signal.aborted) {
                     setMetadata({
@@ -148,10 +143,9 @@ function CulturalAttachment({
 
                 {/* Cultural artwork */}
 
-                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${isMusic
-                        ? "h-24 w-24"
-                        : "h-28 w-20"
-                    }`}>
+                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${
+                    isMusic ? "h-24 w-24" : "h-28 w-20"
+                }`}>
 
                     {imageUrl ? (
 
@@ -174,22 +168,9 @@ function CulturalAttachment({
                             className="h-8 w-8 text-muted"
                             aria-hidden="true"
                         >
-                            <rect
-                                x="3"
-                                y="3"
-                                width="18"
-                                height="18"
-                                rx="2"
-                            />
-
-                            <circle
-                                cx="8.5"
-                                cy="8.5"
-                                r="1.5"
-                            />
-
+                            <rect x="3" y="3" width="18" height="18" rx="2" />
+                            <circle cx="8.5" cy="8.5" r="1.5" />
                             <path d="m21 15-5-5L5 21" />
-
                         </svg>
 
                     )}
@@ -357,20 +338,12 @@ export default function PostCard({
                             ·
                         </span>
 
-                        <time
-                            dateTime={new Date(
-                                post.created_at * 1000
-                            ).toISOString()}
-                        >
+                        <time dateTime={new Date(post.created_at * 1000).toISOString()}>
                             {formatDate(post.created_at)}
                         </time>
 
                         {post.updated_at > post.created_at && (
-
-                            <span>
-                                · Edited
-                            </span>
-
+                            <span>· Edited</span>
                         )}
 
                     </div>
@@ -467,9 +440,7 @@ export default function PostCard({
                                     <path d="M10 10v7M14 10v7" />
                                 </svg>
 
-                                {deleting
-                                    ? "Deleting..."
-                                    : "Delete post"}
+                                {deleting ? "Deleting..." : "Delete post"}
 
                             </button>
 
@@ -519,14 +490,20 @@ export default function PostCard({
 
             )}
 
+            {/* Publication interactions */}
+
+            <PostInteractions
+                key={post.id}
+                postId={post.id}
+                likesCount={post.likes_count}
+                likedByMe={post.liked_by_me}
+            />
+
             {/* Delete status */}
 
             {deleting && (
 
-                <p
-                    role="status"
-                    className="mt-3 text-sm text-muted"
-                >
+                <p role="status" className="mt-3 text-sm text-muted">
                     Deleting post...
                 </p>
 
@@ -536,10 +513,7 @@ export default function PostCard({
 
             {deleteError && (
 
-                <p
-                    role="alert"
-                    className="mt-3 text-sm text-red-400"
-                >
+                <p role="alert" className="mt-3 text-sm text-red-400">
                     {deleteError}
                 </p>
 
