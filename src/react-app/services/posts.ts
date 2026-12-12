@@ -1,4 +1,4 @@
-import type { Post, PostListResponse, CreatePostInput, UpdatePostInput, PostLikeState, PostLikeListResponse } from "../../shared/types/post.types";
+import type { Post, PostListResponse, CreatePostInput, UpdatePostInput, PostLikeState, PostLikeListResponse, PostCommentListResponse, PostCommentMutationResponse, CreateCommentInput, UpdateCommentInput } from "../../shared/types/post.types";
 
 // Prepare publication request
 
@@ -6,9 +6,7 @@ function preparePostBody(
     data: CreatePostInput | UpdatePostInput,
     image?: File
 ): object | FormData {
-    if (!image) {
-        return data;
-    }
+    if (!image) return data;
 
     const formData = new FormData();
 
@@ -35,9 +33,7 @@ async function requestPosts<T>(
         signal,
         ...(body !== undefined && (
             isFormData
-                ? {
-                    body,
-                }
+                ? { body }
                 : {
                     headers: {
                         "Content-Type": "application/json",
@@ -68,10 +64,7 @@ async function requestPosts<T>(
 
 // Create post
 
-export function createPost(
-    data: CreatePostInput,
-    image?: File
-) {
+export function createPost(data: CreatePostInput, image?: File) {
     return requestPosts<Post>(
         "",
         "POST",
@@ -81,10 +74,7 @@ export function createPost(
 
 // Get post
 
-export function getPost(
-    id: number,
-    signal?: AbortSignal
-) {
+export function getPost(id: number, signal?: AbortSignal) {
     return requestPosts<Post>(
         `/${id}`,
         "GET",
@@ -131,28 +121,19 @@ export function updatePost(
 // Delete post
 
 export function deletePost(id: number) {
-    return requestPosts<void>(
-        `/${id}`,
-        "DELETE"
-    );
+    return requestPosts<void>(`/${id}`, "DELETE");
 }
 
 // Like post
 
 export function likePost(id: number) {
-    return requestPosts<PostLikeState>(
-        `/${id}/like`,
-        "PUT"
-    );
+    return requestPosts<PostLikeState>(`/${id}/like`, "PUT");
 }
 
 // Unlike post
 
 export function unlikePost(id: number) {
-    return requestPosts<PostLikeState>(
-        `/${id}/like`,
-        "DELETE"
-    );
+    return requestPosts<PostLikeState>(`/${id}/like`, "DELETE");
 }
 
 // Get publication likes
@@ -173,5 +154,65 @@ export function getPostLikes(
         "GET",
         undefined,
         signal
+    );
+}
+
+// Get publication comments
+
+export function getPostComments(
+    id: number,
+    page = 1,
+    limit = 20,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+    });
+
+    return requestPosts<PostCommentListResponse>(
+        `/${id}/comments?${params}`,
+        "GET",
+        undefined,
+        signal
+    );
+}
+
+// Create comment
+
+export function createComment(
+    postId: number,
+    data: CreateCommentInput
+) {
+    return requestPosts<PostCommentMutationResponse>(
+        `/${postId}/comments`,
+        "POST",
+        data
+    );
+}
+
+// Update comment
+
+export function updateComment(
+    postId: number,
+    commentId: number,
+    data: UpdateCommentInput
+) {
+    return requestPosts<PostCommentMutationResponse>(
+        `/${postId}/comments/${commentId}`,
+        "PATCH",
+        data
+    );
+}
+
+// Delete comment
+
+export function deleteComment(
+    postId: number,
+    commentId: number
+) {
+    return requestPosts<PostCommentMutationResponse>(
+        `/${postId}/comments/${commentId}`,
+        "DELETE"
     );
 }

@@ -143,9 +143,8 @@ function CulturalAttachment({
 
                 {/* Cultural artwork */}
 
-                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${
-                    isMusic ? "h-24 w-24" : "h-28 w-20"
-                }`}>
+                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${isMusic ? "h-24 w-24" : "h-28 w-20"
+                    }`}>
 
                     {imageUrl ? (
 
@@ -497,6 +496,8 @@ export default function PostCard({
                 postId={post.id}
                 likesCount={post.likes_count}
                 likedByMe={post.liked_by_me}
+                commentsCount={post.comments_count}
+                latestComment={post.latest_comment}
             />
 
             {/* Delete status */}

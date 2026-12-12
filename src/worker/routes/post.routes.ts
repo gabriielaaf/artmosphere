@@ -9,6 +9,7 @@ import { SpotifyRequestError } from "../clients/spotify.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
 import { MAX_IMAGE_SIZE } from "../utils/image";
 import { likePost, unlikePost, listPostLikes } from "../services/post-like.service";
+import comments from "./post-comment.routes";
 
 const posts = new Hono<{
     Bindings: Env;
@@ -371,6 +372,10 @@ posts.get("/:id/likes", async (c) => {
 
     return c.json(result);
 });
+
+// Publication comments
+
+posts.route("/", comments);
 
 // Error handling
 

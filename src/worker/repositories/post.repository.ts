@@ -1,7 +1,28 @@
-import type { Post, PostListResponse } from "../../shared/types/post.types";
+import type { Post, PostListResponse, PostComment, PostCommentState } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 
-interface PostRow {
+// Comment database row
+
+export interface CommentRow {
+    id: number;
+    post_id: number;
+    user_id: number;
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    content: string;
+    created_at: number;
+    updated_at: number;
+}
+
+export interface CommentStateRow {
+    comments_count: number;
+    latest_comment_json: string | null;
+}
+
+// Publication database row
+
+interface PostRow extends CommentStateRow {
     id: number;
     user_id: number;
     username: string;
@@ -15,7 +36,6 @@ interface PostRow {
     item_image_url: string | null;
     image_key: string | null;
     likes_count: number;
-    comments_count: number;
     liked_by_me: number;
     created_at: number;
     updated_at: number;
@@ -50,6 +70,45 @@ export const POST_LIKE_FIELDS = `
     ) AS liked_by_me
 `;
 
+// Publication comment fields
+
+export const POST_COMMENT_FIELDS = `
+    (
+        SELECT COUNT(*)
+        FROM post_comments pc
+        WHERE pc.post_id = p.id
+    ) AS comments_count,
+
+    (
+        SELECT json_object(
+            'id', pc.id,
+            'post_id', pc.post_id,
+            'user_id', pc.user_id,
+            'username', cu.username,
+            'display_name', COALESCE(cp.display_name, cu.username),
+            'avatar_key', cp.avatar_key,
+            'content', pc.content,
+            'created_at', pc.created_at,
+            'updated_at', pc.updated_at
+        )
+
+        FROM post_comments pc
+
+        JOIN users cu
+            ON cu.id = pc.user_id
+
+        LEFT JOIN profiles cp
+            ON cp.user_id = cu.id
+
+        WHERE pc.post_id = p.id
+
+        ORDER BY pc.created_at DESC, pc.id DESC
+
+        LIMIT 1
+
+    ) AS latest_comment_json
+`;
+
 // Common publication select
 
 const POST_SELECT = `
@@ -69,11 +128,7 @@ const POST_SELECT = `
 
         ${POST_LIKE_FIELDS},
 
-        (
-            SELECT COUNT(*)
-            FROM post_comments pc
-            WHERE pc.post_id = p.id
-        ) AS comments_count,
+        ${POST_COMMENT_FIELDS},
 
         p.created_at,
         p.updated_at
@@ -116,7 +171,46 @@ export const CAN_VIEW = `(
     )
 )`;
 
-// Map database row to publication response
+// Map comment database row
+
+export function mapComment(row: CommentRow): PostComment {
+    return {
+        id: row.id,
+        post_id: row.post_id,
+
+        author: {
+            user_id: row.user_id,
+            username: row.username,
+            display_name: row.display_name,
+
+            avatar_url: row.avatar_key
+                ? `/api/profile/users/${encodeURIComponent(row.username)}/avatar`
+                : null,
+        },
+
+        content: row.content,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    };
+}
+
+// Map publication comment state
+
+export function mapCommentState(
+    row: CommentStateRow
+): PostCommentState {
+    return {
+        comments_count: row.comments_count,
+
+        latest_comment: row.latest_comment_json
+            ? mapComment(
+                JSON.parse(row.latest_comment_json) as CommentRow
+            )
+            : null,
+    };
+}
+
+// Map publication database row
 
 function mapPost(row: PostRow): Post {
     return {
@@ -153,8 +247,9 @@ function mapPost(row: PostRow): Post {
             : null,
 
         likes_count: row.likes_count,
-        comments_count: row.comments_count,
         liked_by_me: Boolean(row.liked_by_me),
+
+        ...mapCommentState(row),
 
         created_at: row.created_at,
         updated_at: row.updated_at,

@@ -3,6 +3,7 @@ import type { PaginatedResponse } from "./cultural.types";
 
 export const POST_MAX_CONTENT_LENGTH = 2000;
 export const POST_MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+export const POST_MAX_COMMENT_LENGTH = 1000;
 
 // Cultural reference
 
@@ -10,8 +11,6 @@ export interface PostCulturalReference {
     type: LibraryItemType;
     id: string;
 }
-
-// Associated cultural item
 
 export interface PostCulturalItem extends PostCulturalReference {
     cultural_item_id: number;
@@ -28,29 +27,46 @@ export interface PostAuthor {
     avatar_url: string | null;
 }
 
-// Publication like state
+// Publication likes
 
 export interface PostLikeState {
     likes_count: number;
     liked_by_me: boolean;
 }
 
-// Publication like
-
 export interface PostLike {
     user: PostAuthor;
     created_at: number;
 }
 
+// Publication comments
+
+export interface PostComment {
+    id: number;
+    post_id: number;
+    author: PostAuthor;
+    content: string;
+    created_at: number;
+    updated_at: number;
+}
+
+export interface PostCommentState {
+    comments_count: number;
+    latest_comment: PostComment | null;
+}
+
+export interface PostCommentMutationResponse extends PostCommentState {
+    comment: PostComment | null;
+}
+
 // Publication
 
-export interface Post extends PostLikeState {
+export interface Post extends PostLikeState, PostCommentState {
     id: number;
     author: PostAuthor;
     content: string;
     item: PostCulturalItem | null;
     image_url: string | null;
-    comments_count: number;
     created_at: number;
     updated_at: number;
 }
@@ -70,8 +86,18 @@ export interface UpdatePostInput {
     remove_image?: true;
 }
 
+// Comment inputs
+
+export interface CreateCommentInput {
+    content: string;
+}
+
+export interface UpdateCommentInput {
+    content: string;
+}
+
 // Paginated responses
 
 export type PostListResponse = PaginatedResponse<Post>;
-
 export type PostLikeListResponse = PaginatedResponse<PostLike>;
+export type PostCommentListResponse = PaginatedResponse<PostComment>;
