@@ -14,6 +14,9 @@ interface PostRow {
     item_title: string | null;
     item_image_url: string | null;
     image_key: string | null;
+    likes_count: number;
+    comments_count: number;
+    liked_by_me: number;
     created_at: number;
     updated_at: number;
 }
@@ -24,11 +27,30 @@ interface PostImageRow {
 
 // Common publication query
 
-const POST_FROM = `
+export const POST_FROM = `
     FROM posts p
     JOIN users u ON u.id = p.user_id
     LEFT JOIN profiles pr ON pr.user_id = u.id
 `;
+
+// Publication like fields
+
+export const POST_LIKE_FIELDS = `
+    (
+        SELECT COUNT(*)
+        FROM post_likes l
+        WHERE l.post_id = p.id
+    ) AS likes_count,
+
+    EXISTS (
+        SELECT 1
+        FROM post_likes l
+        WHERE l.post_id = p.id
+        AND l.user_id = ?1
+    ) AS liked_by_me
+`;
+
+// Common publication select
 
 const POST_SELECT = `
     SELECT
@@ -44,6 +66,15 @@ const POST_SELECT = `
         ci.title AS item_title,
         ci.image_url AS item_image_url,
         p.image_key,
+
+        ${POST_LIKE_FIELDS},
+
+        (
+            SELECT COUNT(*)
+            FROM post_comments pc
+            WHERE pc.post_id = p.id
+        ) AS comments_count,
+
         p.created_at,
         p.updated_at
 
@@ -73,7 +104,7 @@ const POST_SELECT = `
 
 // Publication visibility
 
-const CAN_VIEW = `(
+export const CAN_VIEW = `(
     p.user_id = ?1
     OR COALESCE(pr.is_public, 1) = 1
     OR EXISTS (
@@ -120,6 +151,10 @@ function mapPost(row: PostRow): Post {
                 row.image_key.split("/").pop() ?? ""
             )}`
             : null,
+
+        likes_count: row.likes_count,
+        comments_count: row.comments_count,
+        liked_by_me: Boolean(row.liked_by_me),
 
         created_at: row.created_at,
         updated_at: row.updated_at,

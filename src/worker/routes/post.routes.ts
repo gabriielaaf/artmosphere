@@ -8,6 +8,7 @@ import { TMDBRequestError } from "../clients/tmdb.client";
 import { SpotifyRequestError } from "../clients/spotify.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
 import { MAX_IMAGE_SIZE } from "../utils/image";
+import { likePost, unlikePost, listPostLikes } from "../services/post-like.service";
 
 const posts = new Hono<{
     Bindings: Env;
@@ -290,6 +291,85 @@ posts.delete("/:id", async (c) => {
     );
 
     return c.body(null, 204);
+});
+
+// Like publication
+
+posts.put("/:id/like", async (c) => {
+    const validation = postIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid publication ID",
+        }, 400);
+    }
+
+    const user = c.get("user");
+
+    const result = await likePost(
+        c.env,
+        user.id,
+        validation.data
+    );
+
+    return c.json(result);
+});
+
+// Unlike publication
+
+posts.delete("/:id/like", async (c) => {
+    const validation = postIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid publication ID",
+        }, 400);
+    }
+
+    const user = c.get("user");
+
+    const result = await unlikePost(
+        c.env,
+        user.id,
+        validation.data
+    );
+
+    return c.json(result);
+});
+
+// List publication likes
+
+posts.get("/:id/likes", async (c) => {
+    const id = postIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    const pagination = postListSchema.safeParse(
+        c.req.query()
+    );
+
+    if (!id.success || !pagination.success) {
+        return c.json({
+            error: "Invalid publication likes parameters",
+        }, 400);
+    }
+
+    const user = c.get("user");
+    const { page, limit } = pagination.data;
+
+    const result = await listPostLikes(
+        c.env,
+        user.id,
+        id.data,
+        page,
+        limit
+    );
+
+    return c.json(result);
 });
 
 // Error handling

@@ -1,136 +1,173 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import type { ReactElement } from "react";
 
 import Navbar from "./components/Navbar";
 import OnboardingGate from "./components/OnboardingGate";
 
-import Register from "./pages/Register";
-import Login from "./pages/Login";
-import Onboarding from "./pages/Onboarding";
-import Preferences from "./pages/Preferences";
-import Home from "./pages/Home";
-import Explore from "./pages/Explore";
-import ProfilePage from "./pages/Profile";
-import DiscoverPeople from "./pages/DiscoverPeople";
-import FollowRequests from "./pages/FollowRequests";
-import Connections from "./pages/Connections";
-import Movies from "./pages/Movies";
-import MovieDetails from "./pages/MovieDetails";
-import Series from "./pages/Series";
-import SeriesDetails from "./pages/SeriesDetails";
-import Music from "./pages/Music";
-import ArtistDetails from "./pages/ArtistDetails";
-import AlbumDetails from "./pages/AlbumDetails";
-import Artists from "./pages/Artists";
-import Albums from "./pages/Albums";
-import Tracks from "./pages/Tracks";
-import TrackDetails from "./pages/TrackDetails";
-import Books from "./pages/Books";
-import BookDetails from "./pages/BookDetails";
-import AuthorDetails from "./pages/AuthorDetails";
-import Library from "./pages/Library";
+// Authentication
+
+const Register = lazy(() => import("./pages/Register"));
+const Login = lazy(() => import("./pages/Login"));
+
+// Cultural preferences
+
+const Onboarding = lazy(() => import("./pages/Onboarding"));
+const Preferences = lazy(() => import("./pages/Preferences"));
+
+// Social features
+
+const Home = lazy(() => import("./pages/Home"));
+const ProfilePage = lazy(() => import("./pages/Profile"));
+const DiscoverPeople = lazy(() => import("./pages/DiscoverPeople"));
+const FollowRequests = lazy(() => import("./pages/FollowRequests"));
+const Connections = lazy(() => import("./pages/Connections"));
+
+// Explore
+
+const Explore = lazy(() => import("./pages/Explore"));
+
+// Movies
+
+const Movies = lazy(() => import("./pages/Movies"));
+const MovieDetails = lazy(() => import("./pages/MovieDetails"));
+
+// Series
+
+const Series = lazy(() => import("./pages/Series"));
+const SeriesDetails = lazy(() => import("./pages/SeriesDetails"));
+
+// Music
+
+const Music = lazy(() => import("./pages/Music"));
+const Artists = lazy(() => import("./pages/Artists"));
+const Albums = lazy(() => import("./pages/Albums"));
+const Tracks = lazy(() => import("./pages/Tracks"));
+const ArtistDetails = lazy(() => import("./pages/ArtistDetails"));
+const AlbumDetails = lazy(() => import("./pages/AlbumDetails"));
+const TrackDetails = lazy(() => import("./pages/TrackDetails"));
+
+// Books
+
+const Books = lazy(() => import("./pages/Books"));
+const BookDetails = lazy(() => import("./pages/BookDetails"));
+const AuthorDetails = lazy(() => import("./pages/AuthorDetails"));
+
+// Personal library
+
+const Library = lazy(() => import("./pages/Library"));
+
+// Page loading indicator
+
+function PageLoading({ fullScreen = false }: { fullScreen?: boolean }) {
+    return (
+        <div
+            role="status"
+            aria-label="Loading page"
+            className={`flex items-center justify-center bg-background ${
+                fullScreen ? "min-h-screen" : "min-h-[40vh]"
+            }`}
+        >
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-primary" />
+        </div>
+    );
+}
+
+// Lazy page wrapper
+
+function lazyPage(element: ReactElement, fullScreen = false) {
+    return (
+        <Suspense fallback={<PageLoading fullScreen={fullScreen} />}>
+            {element}
+        </Suspense>
+    );
+}
+
+// Application routes
 
 function App() {
     return (
         <BrowserRouter>
+
             <Routes>
 
                 {/* Public routes */}
 
-                <Route path="/register" element={<Register />} />
-                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={lazyPage(<Register />, true)} />
+                <Route path="/login" element={lazyPage(<Login />, true)} />
 
                 {/* Authenticated routes */}
 
                 <Route element={<OnboardingGate />}>
 
-                    {/* Onboarding and cultural preferences */}
+                    {/* Cultural preferences */}
 
-                    <Route path="/onboarding" element={<Onboarding />} />
-                    <Route path="/preferences" element={<Preferences />} />
+                    <Route path="/onboarding" element={lazyPage(<Onboarding />, true)} />
+                    <Route path="/preferences" element={lazyPage(<Preferences />, true)} />
 
                     {/* Main application layout */}
 
                     <Route element={<Navbar />}>
 
-                        {/* Social feed */}
+                        {/* Social feeds */}
 
-                        <Route path="/" element={<Home />} />
-
-                        <Route
-                            path="/following"
-                            element={<Home feed="following" />}
-                        />
+                        <Route path="/" element={lazyPage(<Home />)} />
+                        <Route path="/following" element={lazyPage(<Home feed="following" />)} />
 
                         {/* Explore */}
 
-                        <Route path="/discover" element={<Explore />} />
-
-                        <Route
-                            path="/discover/people"
-                            element={<DiscoverPeople />}
-                        />
+                        <Route path="/discover" element={lazyPage(<Explore />)} />
+                        <Route path="/discover/people" element={lazyPage(<DiscoverPeople />)} />
 
                         {/* Profiles */}
 
-                        <Route path="/profile" element={<ProfilePage />} />
-                        <Route path="/profile/:username" element={<ProfilePage />} />
-
-                        <Route
-                            path="/profile/:username/favorites"
-                            element={<Library />}
-                        />
-
-                        <Route
-                            path="/profile/:username/connections/:type"
-                            element={<Connections />}
-                        />
-
-                        <Route path="/requests" element={<FollowRequests />} />
+                        <Route path="/profile" element={lazyPage(<ProfilePage />)} />
+                        <Route path="/profile/:username" element={lazyPage(<ProfilePage />)} />
+                        <Route path="/profile/:username/favorites" element={lazyPage(<Library />)} />
+                        <Route path="/profile/:username/connections/:type" element={lazyPage(<Connections />)} />
+                        <Route path="/requests" element={lazyPage(<FollowRequests />)} />
 
                         {/* Movies */}
 
-                        <Route path="/discover/movies" element={<Movies />} />
-                        <Route path="/movies/:id" element={<MovieDetails />} />
+                        <Route path="/discover/movies" element={lazyPage(<Movies />)} />
+                        <Route path="/movies/:id" element={lazyPage(<MovieDetails />)} />
 
                         {/* Series */}
 
-                        <Route path="/discover/series" element={<Series />} />
-                        <Route path="/series/:id" element={<SeriesDetails />} />
+                        <Route path="/discover/series" element={lazyPage(<Series />)} />
+                        <Route path="/series/:id" element={lazyPage(<SeriesDetails />)} />
 
                         {/* Music */}
 
-                        <Route path="/discover/music" element={<Music />}>
+                        <Route path="/discover/music" element={lazyPage(<Music />)}>
 
-                            <Route
-                                index
-                                element={<Navigate to="artists" replace />}
-                            />
-
-                            <Route path="artists" element={<Artists />} />
-                            <Route path="albums" element={<Albums />} />
-                            <Route path="tracks" element={<Tracks />} />
+                            <Route index element={<Navigate to="artists" replace />} />
+                            <Route path="artists" element={lazyPage(<Artists />)} />
+                            <Route path="albums" element={lazyPage(<Albums />)} />
+                            <Route path="tracks" element={lazyPage(<Tracks />)} />
 
                         </Route>
 
-                        <Route path="/music/artists/:id" element={<ArtistDetails />} />
-                        <Route path="/music/albums/:id" element={<AlbumDetails />} />
-                        <Route path="/music/tracks/:id" element={<TrackDetails />} />
+                        <Route path="/music/artists/:id" element={lazyPage(<ArtistDetails />)} />
+                        <Route path="/music/albums/:id" element={lazyPage(<AlbumDetails />)} />
+                        <Route path="/music/tracks/:id" element={lazyPage(<TrackDetails />)} />
 
                         {/* Books */}
 
-                        <Route path="/discover/books" element={<Books />} />
-                        <Route path="/books/:id" element={<BookDetails />} />
-                        <Route path="/books/authors/:id" element={<AuthorDetails />} />
+                        <Route path="/discover/books" element={lazyPage(<Books />)} />
+                        <Route path="/books/:id" element={lazyPage(<BookDetails />)} />
+                        <Route path="/books/authors/:id" element={lazyPage(<AuthorDetails />)} />
 
                         {/* Personal library */}
 
-                        <Route path="/library" element={<Library />} />
+                        <Route path="/library" element={lazyPage(<Library />)} />
 
                     </Route>
 
                 </Route>
 
             </Routes>
+
         </BrowserRouter>
     );
 }

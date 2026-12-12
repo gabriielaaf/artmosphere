@@ -28,14 +28,29 @@ export interface PostAuthor {
     avatar_url: string | null;
 }
 
+// Publication like state
+
+export interface PostLikeState {
+    likes_count: number;
+    liked_by_me: boolean;
+}
+
+// Publication like
+
+export interface PostLike {
+    user: PostAuthor;
+    created_at: number;
+}
+
 // Publication
 
-export interface Post {
+export interface Post extends PostLikeState {
     id: number;
     author: PostAuthor;
     content: string;
     item: PostCulturalItem | null;
     image_url: string | null;
+    comments_count: number;
     created_at: number;
     updated_at: number;
 }
@@ -55,6 +70,8 @@ export interface UpdatePostInput {
     remove_image?: true;
 }
 
-// Paginated publications
+// Paginated responses
 
 export type PostListResponse = PaginatedResponse<Post>;
+
+export type PostLikeListResponse = PaginatedResponse<PostLike>;
