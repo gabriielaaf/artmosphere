@@ -199,29 +199,31 @@ async function getGenreOptions(
     }
 }
 
-// Genre selection step
+// Genre selection component properties
 
-interface StepProps {
+type StepProps = {
     category: PreferenceCategory;
     selected: string[];
     busy: boolean;
-    last: boolean;
-    first: boolean;
     onToggle: (value: string) => void;
-    onSave: (genres: string[]) => void;
-    onBack: () => void;
-}
+} & (
+    {
+        showNavigation: false;
+    } |
+    {
+        showNavigation?: true;
+        last: boolean;
+        first: boolean;
+        onSave: (genres: string[]) => void;
+        onBack: () => void;
+    }
+);
 
-function GenreStep({
-    category,
-    selected,
-    busy,
-    last,
-    first,
-    onToggle,
-    onSave,
-    onBack,
-}: StepProps) {
+// Reusable genre selection component
+
+export function GenreStep(props: StepProps) {
+    const { category, selected, busy, onToggle } = props;
+
     const [options, setOptions] = useState<GenreOption[] | null>(null);
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
@@ -310,12 +312,13 @@ function GenreStep({
                         }, (_, index) => (
                             <div
                                 key={index}
-                                className={`animate-pulse rounded-lg border border-border bg-surface ${isBook
-                                    ? "h-52 sm:h-56 lg:h-60"
-                                    : isMusic
-                                        ? "aspect-square"
-                                        : "aspect-[16/10] lg:aspect-[2/1]"
-                                    }`}
+                                className={`animate-pulse rounded-lg border border-border bg-surface ${
+                                    isBook
+                                        ? "h-52 sm:h-56 lg:h-60"
+                                        : isMusic
+                                            ? "aspect-square"
+                                            : "aspect-[16/10] lg:aspect-[2/1]"
+                                }`}
                             />
                         ))}
 
@@ -334,10 +337,11 @@ function GenreStep({
                                 return (
                                     <article
                                         key={genre.value}
-                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${active
-                                            ? "border-primary"
-                                            : "border-border hover:border-muted"
-                                            }`}
+                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${
+                                            active
+                                                ? "border-primary"
+                                                : "border-border hover:border-muted"
+                                        }`}
                                     >
 
                                         <button
@@ -351,10 +355,11 @@ function GenreStep({
                                             {/* Artist photograph or book cover */}
 
                                             <div
-                                                className={`flex items-center justify-center bg-background ${isBook
-                                                    ? "h-36 p-2 sm:h-40 lg:h-44"
-                                                    : "aspect-square p-1.5 lg:aspect-[5/4]"
-                                                    }`}
+                                                className={`flex items-center justify-center bg-background ${
+                                                    isBook
+                                                        ? "h-36 p-2 sm:h-40 lg:h-44"
+                                                        : "aspect-square p-1.5 lg:aspect-[5/4]"
+                                                }`}
                                             >
 
                                                 {genre.imageUrl ? (
@@ -368,10 +373,11 @@ function GenreStep({
                                                         onError={event => {
                                                             event.currentTarget.style.display = "none";
                                                         }}
-                                                        className={`object-contain ${isBook
-                                                            ? "h-full max-w-full rounded-sm shadow-lg"
-                                                            : "h-full w-full rounded-sm"
-                                                            }`}
+                                                        className={`object-contain ${
+                                                            isBook
+                                                                ? "h-full max-w-full rounded-sm shadow-lg"
+                                                                : "h-full w-full rounded-sm"
+                                                        }`}
                                                     />
 
                                                 ) : (
@@ -412,10 +418,11 @@ function GenreStep({
 
                                                 <span
                                                     aria-hidden="true"
-                                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${active
-                                                        ? "border-primary bg-primary text-black"
-                                                        : "border-muted/40 text-muted"
-                                                        }`}
+                                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                                        active
+                                                            ? "border-primary bg-primary text-black"
+                                                            : "border-muted/40 text-muted"
+                                                    }`}
                                                 >
 
                                                     {active ? (
@@ -527,10 +534,11 @@ function GenreStep({
                                     disabled={busy}
                                     title={genre.artworkTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`group relative isolate aspect-[16/10] cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed lg:aspect-[2/1] ${active
-                                        ? "border-primary bg-primary/10"
-                                        : "border-border bg-surface hover:border-muted"
-                                        }`}
+                                    className={`group relative isolate aspect-[16/10] cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed lg:aspect-[2/1] ${
+                                        active
+                                            ? "border-primary bg-primary/10"
+                                            : "border-border bg-surface hover:border-muted"
+                                    }`}
                                 >
 
                                     {/* Backdrop */}
@@ -562,12 +570,13 @@ function GenreStep({
                                     {/* Genre name */}
 
                                     <span
-                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${genre.imageUrl
-                                            ? "text-white"
-                                            : active
-                                                ? "text-primary"
-                                                : "text-foreground"
-                                            }`}
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
+                                            genre.imageUrl
+                                                ? "text-white"
+                                                : active
+                                                    ? "text-primary"
+                                                    : "text-foreground"
+                                        }`}
                                     >
                                         {genre.label}
                                     </span>
@@ -647,100 +656,108 @@ function GenreStep({
 
             </div>
 
-            {/* Navigation */}
+            {/* Onboarding navigation */}
 
-            <footer className="mt-6 flex flex-wrap items-center justify-between gap-5 border-t border-border pt-6">
+            {props.showNavigation !== false && (
 
-                <button
-                    type="button"
-                    onClick={onBack}
-                    disabled={first || busy}
-                    className="flex cursor-pointer items-center gap-3 text-base text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
-                >
-
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.7"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-5 w-5"
-                        aria-hidden="true"
-                    >
-                        <path d="m12 19-7-7 7-7" />
-                        <path d="M19 12H5" />
-                    </svg>
-
-                    Back
-
-                </button>
-
-                <p className="hidden text-sm text-muted lg:block">
-                    You can change your preferences later.
-                </p>
-
-                <div className="flex items-center gap-6 sm:gap-8">
+                <footer className="mt-6 flex flex-wrap items-center justify-between gap-5 border-t border-border pt-6">
 
                     <button
                         type="button"
-                        onClick={() => onSave([])}
-                        disabled={busy}
-                        className="cursor-pointer text-base text-muted transition-colors hover:text-foreground disabled:opacity-40"
-                    >
-                        {selected.length
-                            ? "Skip and clear"
-                            : "Skip"}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => onSave(selected)}
-                        disabled={
-                            busy ||
-                            options === null ||
-                            selected.length === 0
-                        }
-                        className="flex min-w-36 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-44"
+                        onClick={props.onBack}
+                        disabled={props.first || busy}
+                        className="flex cursor-pointer items-center gap-3 text-base text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                     >
 
-                        {busy
-                            ? "Saving..."
-                            : last
-                                ? "Finish"
-                                : "Continue"}
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="h-5 w-5"
+                            aria-hidden="true"
+                        >
+                            <path d="m12 19-7-7 7-7" />
+                            <path d="M19 12H5" />
+                        </svg>
 
-                        {!busy && (
-
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className="h-5 w-5"
-                                aria-hidden="true"
-                            >
-
-                                {last ? (
-                                    <path d="m5 12 4 4L19 6" />
-                                ) : (
-                                    <>
-                                        <path d="M5 12h14" />
-                                        <path d="m12 5 7 7-7 7" />
-                                    </>
-                                )}
-
-                            </svg>
-
-                        )}
+                        Back
 
                     </button>
 
-                </div>
+                    <p className="hidden text-sm text-muted lg:block">
+                        You can change your preferences later.
+                    </p>
 
-            </footer>
+                    <div className="flex items-center gap-6 sm:gap-8">
+
+                        <button
+                            type="button"
+                            onClick={() => props.onSave([])}
+                            disabled={busy}
+                            className="cursor-pointer text-base text-muted transition-colors hover:text-foreground disabled:opacity-40"
+                        >
+                            {selected.length
+                                ? "Skip and clear"
+                                : "Skip"}
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => props.onSave(selected)}
+                            disabled={
+                                busy ||
+                                options === null ||
+                                selected.length === 0
+                            }
+                            className="flex min-w-36 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-44"
+                        >
+
+                            {busy
+                                ? "Saving..."
+                                : props.last
+                                    ? "Finish"
+                                    : "Continue"}
+
+                            {!busy && (
+
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.8"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="h-5 w-5"
+                                    aria-hidden="true"
+                                >
+
+                                    {props.last ? (
+
+                                        <path d="m5 12 4 4L19 6" />
+
+                                    ) : (
+
+                                        <>
+                                            <path d="M5 12h14" />
+                                            <path d="m12 5 7 7-7 7" />
+                                        </>
+
+                                    )}
+
+                                </svg>
+
+                            )}
+
+                        </button>
+
+                    </div>
+
+                </footer>
+
+            )}
 
         </>
     );
@@ -817,6 +834,7 @@ export default function Onboarding() {
                     ? error.message
                     : "Unable to save preferences."
             );
+
         } finally {
             setBusy(false);
         }
@@ -837,6 +855,7 @@ export default function Onboarding() {
 
         } catch {
             setError("Unable to log out. Please try again.");
+
         } finally {
             setBusy(false);
         }
@@ -880,10 +899,11 @@ export default function Onboarding() {
                         {steps.map((item, index) => (
                             <div
                                 key={item.label}
-                                className={`flex items-center ${index < total - 1
-                                    ? "flex-1"
-                                    : ""
-                                    }`}
+                                className={`flex items-center ${
+                                    index < total - 1
+                                        ? "flex-1"
+                                        : ""
+                                }`}
                             >
 
                                 <span
@@ -893,19 +913,21 @@ export default function Onboarding() {
                                             ? "step"
                                             : undefined
                                     }
-                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${index <= step
-                                        ? "border-primary bg-primary"
-                                        : "border-muted/40 bg-background"
-                                        }`}
+                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                                        index <= step
+                                            ? "border-primary bg-primary"
+                                            : "border-muted/40 bg-background"
+                                    }`}
                                 />
 
                                 {index < total - 1 && (
 
                                     <div
-                                        className={`h-0.5 flex-1 ${index < step
-                                            ? "bg-primary"
-                                            : "bg-border"
-                                            }`}
+                                        className={`h-0.5 flex-1 ${
+                                            index < step
+                                                ? "bg-primary"
+                                                : "bg-border"
+                                        }`}
                                     />
 
                                 )}
@@ -975,7 +997,7 @@ export default function Onboarding() {
 
                 )}
 
-                {/* Genres */}
+                {/* Reusable genre selection */}
 
                 <GenreStep
                     key={category}

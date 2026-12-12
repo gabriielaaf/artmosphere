@@ -3,9 +3,10 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import OnboardingGate from "./components/OnboardingGate";
 
-import Onboarding from "./pages/Onboarding";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
+import Onboarding from "./pages/Onboarding";
+import Preferences from "./pages/Preferences";
 import Home from "./pages/Home";
 import Explore from "./pages/Explore";
 import ProfilePage from "./pages/Profile";
@@ -42,14 +43,12 @@ function App() {
 
                 <Route element={<OnboardingGate />}>
 
-                    {/* Cultural onboarding */}
+                    {/* Onboarding and cultural preferences */}
 
-                    <Route
-                        path="/onboarding"
-                        element={<Onboarding />}
-                    />
+                    <Route path="/onboarding" element={<Onboarding />} />
+                    <Route path="/preferences" element={<Preferences />} />
 
-                    {/* Main application */}
+                    {/* Main application layout */}
 
                     <Route element={<Navbar />}>
 

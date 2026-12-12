@@ -540,6 +540,30 @@ function ProfileContent({ username }: ProfileContentProps) {
                                         Edit Profile
                                     </button>
 
+                                    <Link
+                                        to="/preferences"
+                                        className="inline-flex items-center gap-2 rounded border border-neutral-700 px-4 py-2 transition-colors hover:border-primary hover:text-primary"
+                                    >
+
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.7"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            className="h-4 w-4"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M4 7h16M4 17h16" />
+                                            <circle cx="8" cy="7" r="2" fill="currentColor" />
+                                            <circle cx="16" cy="17" r="2" fill="currentColor" />
+                                        </svg>
+
+                                        Edit interests
+
+                                    </Link>
+
                                 </div>
                             )}
 
