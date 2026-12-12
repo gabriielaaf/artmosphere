@@ -1,0 +1,58 @@
+import type { LibraryItemType } from "./library.types";
+import type { PaginatedResponse } from "./cultural.types";
+
+export const POST_MAX_CONTENT_LENGTH = 2000;
+
+// Cultural reference
+
+export interface PostCulturalReference {
+    type: LibraryItemType;
+    id: string;
+}
+
+// Associated cultural item
+
+export interface PostCulturalItem extends PostCulturalReference {
+    cultural_item_id: number;
+    title: string | null;
+    image_url: string | null;
+}
+
+// Publication author
+
+export interface PostAuthor {
+    user_id: number;
+    username: string;
+    display_name: string;
+    avatar_url: string | null;
+}
+
+// Publication
+
+export interface Post {
+    id: number;
+    author: PostAuthor;
+    content: string;
+    item: PostCulturalItem | null;
+    image_url: string | null;
+    created_at: number;
+    updated_at: number;
+}
+
+// Create publication
+
+export interface CreatePostInput {
+    content?: string;
+    item?: PostCulturalReference | null;
+}
+
+// Update publication
+
+export interface UpdatePostInput {
+    content?: string;
+    item?: PostCulturalReference | null;
+}
+
+// Paginated publications
+
+export type PostListResponse = PaginatedResponse<Post>;

@@ -1,0 +1,304 @@
+import type { Post, PostListResponse } from "../../shared/types/post.types";
+import type { LibraryItemType } from "../../shared/types/library.types";
+
+interface PostRow {
+    id: number;
+    user_id: number;
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    content: string;
+    cultural_item_id: number | null;
+    item_type: LibraryItemType | null;
+    external_id: string | null;
+    item_title: string | null;
+    item_image_url: string | null;
+    created_at: number;
+    updated_at: number;
+}
+
+// Common publication query
+
+const POST_FROM = `
+    FROM posts p
+    JOIN users u ON u.id = p.user_id
+    LEFT JOIN profiles pr ON pr.user_id = u.id
+`;
+
+const POST_SELECT = `
+    SELECT
+        p.id,
+        p.user_id,
+        u.username,
+        COALESCE(pr.display_name, u.username) AS display_name,
+        pr.avatar_key,
+        p.content,
+        p.cultural_item_id,
+        ci.type AS item_type,
+        er.external_id,
+        ci.title AS item_title,
+        ci.image_url AS item_image_url,
+        p.created_at,
+        p.updated_at
+
+    ${POST_FROM}
+
+    LEFT JOIN cultural_items ci
+        ON ci.id = p.cultural_item_id
+
+    LEFT JOIN external_references er ON er.id = (
+        SELECT r.id
+        FROM external_references r
+        WHERE r.cultural_item_id = ci.id
+        AND r.source = CASE ci.type
+            WHEN 'book' THEN 'hardcover'
+            WHEN 'album' THEN 'spotify'
+            WHEN 'track' THEN 'spotify'
+            ELSE 'tmdb'
+        END
+        AND r.external_type = CASE ci.type
+            WHEN 'tv_show' THEN 'tv'
+            ELSE ci.type
+        END
+        ORDER BY r.id
+        LIMIT 1
+    )
+`;
+
+// Publication visibility
+
+const CAN_VIEW = `(
+    p.user_id = ?1
+    OR COALESCE(pr.is_public, 1) = 1
+    OR EXISTS (
+        SELECT 1
+        FROM follows f
+        WHERE f.follower_id = ?1
+        AND f.following_id = p.user_id
+        AND f.status = 'accepted'
+    )
+)`;
+
+// Map database row to publication response
+
+function mapPost(row: PostRow): Post {
+    return {
+        id: row.id,
+
+        author: {
+            user_id: row.user_id,
+            username: row.username,
+            display_name: row.display_name,
+
+            avatar_url: row.avatar_key
+                ? `/api/profile/users/${encodeURIComponent(row.username)}/avatar`
+                : null,
+        },
+
+        content: row.content,
+
+        item: row.cultural_item_id !== null &&
+            row.item_type &&
+            row.external_id
+            ? {
+                cultural_item_id: row.cultural_item_id,
+                type: row.item_type,
+                id: row.external_id,
+                title: row.item_title,
+                image_url: row.item_image_url,
+            }
+            : null,
+
+        image_url: null,
+
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    };
+}
+
+// Create publication
+
+export async function insertPost(
+    database: D1Database,
+    userId: number,
+    content: string,
+    culturalItemId: number | null
+): Promise<number> {
+    const row = await database.prepare(`
+        INSERT INTO posts (
+            user_id,
+            content,
+            cultural_item_id
+        )
+        VALUES (?, ?, ?)
+        RETURNING id
+    `).bind(
+        userId,
+        content,
+        culturalItemId
+    ).first<{ id: number }>();
+
+    if (!row) {
+        throw new Error("Failed to create post");
+    }
+
+    return row.id;
+}
+
+// Get a visible publication
+
+export async function getVisiblePost(
+    database: D1Database,
+    viewerId: number,
+    postId: number
+): Promise<Post | null> {
+    const row = await database.prepare(`
+        ${POST_SELECT}
+        WHERE ${CAN_VIEW}
+        AND p.id = ?2
+    `).bind(
+        viewerId,
+        postId
+    ).first<PostRow>();
+
+    return row ? mapPost(row) : null;
+}
+
+// Get paginated publications from a user
+
+export async function getUserPosts(
+    database: D1Database,
+    viewerId: number,
+    authorId: number,
+    page: number,
+    limit: number
+): Promise<PostListResponse> {
+    const where = `
+        WHERE ${CAN_VIEW}
+        AND p.user_id = ?2
+    `;
+
+    const [count, rows] = await database.batch<PostRow & {
+        total: number;
+    }>([
+        database.prepare(`
+            SELECT COUNT(*) AS total
+            ${POST_FROM}
+            ${where}
+        `).bind(
+            viewerId,
+            authorId
+        ),
+
+        database.prepare(`
+            ${POST_SELECT}
+            ${where}
+            ORDER BY p.created_at DESC, p.id DESC
+            LIMIT ?3 OFFSET ?4
+        `).bind(
+            viewerId,
+            authorId,
+            limit,
+            (page - 1) * limit
+        ),
+    ]);
+
+    const total = count.results[0]?.total ?? 0;
+
+    return {
+        page,
+        total_pages: Math.ceil(total / limit),
+        total_results: total,
+        results: rows.results.map(mapPost),
+    };
+}
+
+// Check publication ownership
+
+export async function ownsPost(
+    database: D1Database,
+    userId: number,
+    postId: number
+): Promise<boolean> {
+    const row = await database.prepare(`
+        SELECT id
+        FROM posts
+        WHERE user_id = ?
+        AND id = ?
+    `).bind(
+        userId,
+        postId
+    ).first<{ id: number }>();
+
+    return row !== null;
+}
+
+// Update an owned publication
+
+export async function updateOwnedPost(
+    database: D1Database,
+    userId: number,
+    postId: number,
+    content: string | undefined,
+    culturalItemId: number | null | undefined
+): Promise<boolean> {
+    const result = await database.prepare(`
+        UPDATE posts
+
+        SET content = COALESCE(?1, content),
+
+            cultural_item_id = CASE
+                WHEN ?2 = 1 THEN ?3
+                ELSE cultural_item_id
+            END,
+
+            updated_at = unixepoch()
+
+        WHERE user_id = ?4
+        AND id = ?5
+
+        AND (
+            length(trim(
+                COALESCE(?1, content),
+                char(9) || char(10) || char(11) ||
+                char(12) || char(13) || ' '
+            )) > 0
+
+            OR (
+                CASE
+                    WHEN ?2 = 1 THEN ?3
+                    ELSE cultural_item_id
+                END
+            ) IS NOT NULL
+
+            OR image_key IS NOT NULL
+        )
+    `).bind(
+        content ?? null,
+        culturalItemId === undefined ? 0 : 1,
+        culturalItemId ?? null,
+        userId,
+        postId
+    ).run();
+
+    return result.meta.changes > 0;
+}
+
+// Delete an owned publication
+
+export async function deleteOwnedPost(
+    database: D1Database,
+    userId: number,
+    postId: number
+): Promise<boolean> {
+    const result = await database.prepare(`
+        DELETE FROM posts
+        WHERE user_id = ?
+        AND id = ?
+    `).bind(
+        userId,
+        postId
+    ).run();
+
+    return result.meta.changes > 0;
+}
