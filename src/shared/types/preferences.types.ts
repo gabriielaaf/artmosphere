@@ -48,6 +48,14 @@ export const BOOK_PREFERENCE_GENRES = [
     "biography",
     "adventure",
     "poetry",
+    "thriller",
+    "young_adult",
+    "historical_fiction",
+    "self_help",
+    "psychology",
+    "philosophy",
+    "manga",
+    "classics",
 ] as const;
 
 export const CUSTOM_SERIES_GENRES = [

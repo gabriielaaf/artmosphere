@@ -134,3 +134,23 @@ export function formatAuthors(
         ? names.join(", ")
         : "Unknown author";
 }
+
+export interface BookGenreArtwork {
+    id: string;
+    image_url: string | null;
+    book_id: string | null;
+    book_title: string | null;
+    author_name: string | null;
+}
+
+// Genre artwork
+
+export async function getBookGenreArtwork(
+    signal?: AbortSignal
+): Promise<BookGenreArtwork[]> {
+    const response = await fetchCulturalData<{
+        genres: BookGenreArtwork[];
+    }>("books", "/genres/artwork", signal);
+
+    return response.genres;
+}

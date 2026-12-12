@@ -5,6 +5,7 @@ import type { BookDetails, AuthorDetails, AuthorSearchResult } from "../types/bo
 import type { BookSummary, BookDetails as BookDetailsResponse, AuthorDetails as AuthorDetailsResponse, AuthorSummary, AuthorWorksResponse, PaginatedResponse } from "../../shared/types/cultural.types";
 import { HardcoverRequestError, HARDCOVER_PAGE_SIZE, BOOK_MAX_PAGES, searchHardcoverBooks, searchHardcoverAuthors, discoverHardcoverBooks, getHardcoverBook, getHardcoverAuthor, getHardcoverAuthorWorks } from "../clients/hardcover.client";
 import { mapHardcoverBook, mapHardcoverAuthorSummary, mapHardcoverPage, mapHardcoverBookDetails, mapHardcoverAuthorDetails } from "../mappers/hardcover.mapper";
+import { getBookGenreArtwork } from "../services/book-genres.service";
 
 const books = new Hono<{
     Bindings: Env;
@@ -18,6 +19,14 @@ const books = new Hono<{
 }>();
 
 books.use("*", requireAuth);
+
+// Genre artwork
+
+books.get("/genres/artwork", async c => {
+    const genres = await getBookGenreArtwork(c.env);
+
+    return c.json({ genres });
+});
 
 // Response helpers
 

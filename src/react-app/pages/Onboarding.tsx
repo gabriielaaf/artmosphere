@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from "react-router-dom";
 import { getMovieGenres, getMovieGenreArtwork } from "../services/movies";
 import { getSeriesGenres, getSeriesGenreArtwork } from "../services/series";
 import { getMusicGenreArtwork } from "../services/music";
+import { getBookGenreArtwork } from "../services/books";
 import { updatePreferences } from "../services/preferences";
 import { logout } from "../services/auth";
 import { PREFERENCE_CATEGORIES, MUSIC_PREFERENCE_GENRES, BOOK_PREFERENCE_GENRES, CUSTOM_SERIES_GENRES } from "../../shared/types/preferences.types";
@@ -172,10 +173,30 @@ async function getGenreOptions(
 
     // Books
 
-    return BOOK_PREFERENCE_GENRES.map(value => ({
-        value,
-        label: formatGenre(value),
-    }));
+    try {
+        const genres = await getBookGenreArtwork(signal);
+
+        return BOOK_PREFERENCE_GENRES.map(value => {
+            const artwork = genres.find(
+                genre => genre.id === value
+            );
+
+            return {
+                value,
+                label: formatGenre(value),
+                imageUrl: artwork?.image_url,
+                artworkTitle: artwork?.book_title,
+            };
+        });
+
+    } catch {
+        signal.throwIfAborted();
+
+        return BOOK_PREFERENCE_GENRES.map(value => ({
+            value,
+            label: formatGenre(value),
+        }));
+    }
 }
 
 // Genre selection step
@@ -206,24 +227,18 @@ function GenreStep({
     const [retry, setRetry] = useState(0);
 
     const isMusic = category === "music";
+    const isBook = category === "book";
 
-    const hasArtwork =
-        category === "movie" ||
-        category === "tv_show" ||
-        isMusic;
-
-    const gridStyle = isMusic
+    const gridStyle = isMusic || isBook
         ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 lg:gap-4"
-        : hasArtwork
-            ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
-            : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4";
+        : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4";
 
     const skeletonCount =
         category === "movie"
             ? 19
             : category === "tv_show"
                 ? 18
-                : category === "music"
+                : isMusic
                     ? MUSIC_PREFERENCE_GENRES.length
                     : BOOK_PREFERENCE_GENRES.length;
 
@@ -295,13 +310,12 @@ function GenreStep({
                         }, (_, index) => (
                             <div
                                 key={index}
-                                className={`animate-pulse rounded-lg border border-border bg-surface ${
-                                    isMusic
+                                className={`animate-pulse rounded-lg border border-border bg-surface ${isBook
+                                    ? "h-52 sm:h-56 lg:h-60"
+                                    : isMusic
                                         ? "aspect-square"
-                                        : hasArtwork
-                                            ? "aspect-[16/10] lg:aspect-[2/1]"
-                                            : "h-24"
-                                }`}
+                                        : "aspect-[16/10] lg:aspect-[2/1]"
+                                    }`}
                             />
                         ))}
 
@@ -314,17 +328,16 @@ function GenreStep({
                         {options.map(genre => {
                             const active = selected.includes(genre.value);
 
-                            // Music cards
+                            // Music and book cards
 
-                            if (isMusic) {
+                            if (isMusic || isBook) {
                                 return (
                                     <article
                                         key={genre.value}
-                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${
-                                            active
-                                                ? "border-primary"
-                                                : "border-border hover:border-muted"
-                                        }`}
+                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${active
+                                            ? "border-primary"
+                                            : "border-border hover:border-muted"
+                                            }`}
                                     >
 
                                         <button
@@ -335,9 +348,14 @@ function GenreStep({
                                             className="block w-full cursor-pointer text-left disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-primary"
                                         >
 
-                                            {/* Artist photograph */}
+                                            {/* Artist photograph or book cover */}
 
-                                            <div className="flex aspect-square items-center justify-center bg-background p-1.5 lg:aspect-[5/4]">
+                                            <div
+                                                className={`flex items-center justify-center bg-background ${isBook
+                                                    ? "h-36 p-2 sm:h-40 lg:h-44"
+                                                    : "aspect-square p-1.5 lg:aspect-[5/4]"
+                                                    }`}
+                                            >
 
                                                 {genre.imageUrl ? (
 
@@ -350,7 +368,10 @@ function GenreStep({
                                                         onError={event => {
                                                             event.currentTarget.style.display = "none";
                                                         }}
-                                                        className="h-full w-full rounded-sm object-contain"
+                                                        className={`object-contain ${isBook
+                                                            ? "h-full max-w-full rounded-sm shadow-lg"
+                                                            : "h-full w-full rounded-sm"
+                                                            }`}
                                                     />
 
                                                 ) : (
@@ -365,9 +386,14 @@ function GenreStep({
                                                         className="h-10 w-10 text-muted"
                                                         aria-hidden="true"
                                                     >
-                                                        <path d="M9 18V5l12-3v13" />
-                                                        <path d="M9 18a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z" />
-                                                        <path d="M21 15a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z" />
+
+                                                        {categoryIcons[category].map((path, index) => (
+                                                            <path
+                                                                key={index}
+                                                                d={path}
+                                                            />
+                                                        ))}
+
                                                     </svg>
 
                                                 )}
@@ -386,11 +412,10 @@ function GenreStep({
 
                                                 <span
                                                     aria-hidden="true"
-                                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                                                        active
-                                                            ? "border-primary bg-primary text-black"
-                                                            : "border-muted/40 text-muted"
-                                                    }`}
+                                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${active
+                                                        ? "border-primary bg-primary text-black"
+                                                        : "border-muted/40 text-muted"
+                                                        }`}
                                                 >
 
                                                     {active ? (
@@ -415,6 +440,7 @@ function GenreStep({
                                                             stroke="currentColor"
                                                             strokeWidth="1.7"
                                                             strokeLinecap="round"
+                                                            strokeLinejoin="round"
                                                             className="h-3.5 w-3.5"
                                                         >
                                                             <path d="M12 5v14M5 12h14" />
@@ -426,53 +452,72 @@ function GenreStep({
 
                                             </div>
 
+                                            {/* Book title */}
+
+                                            {isBook && (
+                                                <div className="min-h-8 px-3 pb-2.5">
+
+                                                    <p
+                                                        title={genre.artworkTitle ?? undefined}
+                                                        className="truncate text-xs text-muted"
+                                                    >
+                                                        {genre.artworkTitle}
+                                                    </p>
+
+                                                </div>
+                                            )}
+
                                         </button>
 
                                         {/* Artist attribution */}
 
-                                        <div className="min-h-8 px-3 pb-2.5">
+                                        {isMusic && (
 
-                                            {genre.externalUrl && genre.artworkTitle && (
+                                            <div className="min-h-8 px-3 pb-2.5">
 
-                                                <a
-                                                    href={genre.externalUrl}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    aria-label={`Open ${genre.artworkTitle} on Spotify`}
-                                                    className="flex items-center gap-1 text-xs text-muted transition-colors hover:text-foreground hover:underline"
-                                                >
+                                                {genre.externalUrl && genre.artworkTitle && (
 
-                                                    <span
-                                                        className="truncate"
-                                                        title={genre.artworkTitle}
+                                                    <a
+                                                        href={genre.externalUrl}
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        aria-label={`Open ${genre.artworkTitle} on Spotify`}
+                                                        className="flex items-center gap-1 text-xs text-muted transition-colors hover:text-foreground hover:underline"
                                                     >
-                                                        {genre.artworkTitle}
-                                                    </span>
 
-                                                    <svg
-                                                        viewBox="0 0 24 24"
-                                                        fill="none"
-                                                        stroke="currentColor"
-                                                        strokeWidth="1.5"
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                        className="h-3 w-3 shrink-0"
-                                                        aria-hidden="true"
-                                                    >
-                                                        <path d="M7 17 17 7M7 7h10v10" />
-                                                    </svg>
+                                                        <span
+                                                            className="truncate"
+                                                            title={genre.artworkTitle}
+                                                        >
+                                                            {genre.artworkTitle}
+                                                        </span>
 
-                                                </a>
+                                                        <svg
+                                                            viewBox="0 0 24 24"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            strokeWidth="1.5"
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            className="h-3 w-3 shrink-0"
+                                                            aria-hidden="true"
+                                                        >
+                                                            <path d="M7 17 17 7M7 7h10v10" />
+                                                        </svg>
 
-                                            )}
+                                                    </a>
 
-                                        </div>
+                                                )}
+
+                                            </div>
+
+                                        )}
 
                                     </article>
                                 );
                             }
 
-                            // Movie, series and book cards
+                            // Movie and series cards
 
                             return (
                                 <button
@@ -482,15 +527,10 @@ function GenreStep({
                                     disabled={busy}
                                     title={genre.artworkTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${
-                                        hasArtwork
-                                            ? "aspect-[16/10] lg:aspect-[2/1]"
-                                            : "min-h-24"
-                                    } ${
-                                        active
-                                            ? "border-primary bg-primary/10"
-                                            : "border-border bg-surface hover:border-muted"
-                                    }`}
+                                    className={`group relative isolate aspect-[16/10] cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed lg:aspect-[2/1] ${active
+                                        ? "border-primary bg-primary/10"
+                                        : "border-border bg-surface hover:border-muted"
+                                        }`}
                                 >
 
                                     {/* Backdrop */}
@@ -522,13 +562,12 @@ function GenreStep({
                                     {/* Genre name */}
 
                                     <span
-                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
-                                            genre.imageUrl
-                                                ? "text-white"
-                                                : active
-                                                    ? "text-primary"
-                                                    : "text-foreground"
-                                        }`}
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${genre.imageUrl
+                                            ? "text-white"
+                                            : active
+                                                ? "text-primary"
+                                                : "text-foreground"
+                                            }`}
                                     >
                                         {genre.label}
                                     </span>
@@ -683,8 +722,16 @@ function GenreStep({
                                 className="h-5 w-5"
                                 aria-hidden="true"
                             >
-                                <path d="M5 12h14" />
-                                <path d="m12 5 7 7-7 7" />
+
+                                {last ? (
+                                    <path d="m5 12 4 4L19 6" />
+                                ) : (
+                                    <>
+                                        <path d="M5 12h14" />
+                                        <path d="m12 5 7 7-7 7" />
+                                    </>
+                                )}
+
                             </svg>
 
                         )}
@@ -833,11 +880,10 @@ export default function Onboarding() {
                         {steps.map((item, index) => (
                             <div
                                 key={item.label}
-                                className={`flex items-center ${
-                                    index < total - 1
-                                        ? "flex-1"
-                                        : ""
-                                }`}
+                                className={`flex items-center ${index < total - 1
+                                    ? "flex-1"
+                                    : ""
+                                    }`}
                             >
 
                                 <span
@@ -847,21 +893,19 @@ export default function Onboarding() {
                                             ? "step"
                                             : undefined
                                     }
-                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
-                                        index <= step
-                                            ? "border-primary bg-primary"
-                                            : "border-muted/40 bg-background"
-                                    }`}
+                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${index <= step
+                                        ? "border-primary bg-primary"
+                                        : "border-muted/40 bg-background"
+                                        }`}
                                 />
 
                                 {index < total - 1 && (
 
                                     <div
-                                        className={`h-0.5 flex-1 ${
-                                            index < step
-                                                ? "bg-primary"
-                                                : "bg-border"
-                                        }`}
+                                        className={`h-0.5 flex-1 ${index < step
+                                            ? "bg-primary"
+                                            : "bg-border"
+                                            }`}
                                     />
 
                                 )}
@@ -990,6 +1034,21 @@ export default function Onboarding() {
                                 className="h-6 w-auto"
                             />
 
+                        </a>
+
+                    )}
+
+                    {/* Hardcover attribution */}
+
+                    {category === "book" && (
+
+                        <a
+                            href="https://hardcover.app/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-auto transition-colors hover:text-foreground"
+                        >
+                            Book covers provided by Hardcover
                         </a>
 
                     )}
