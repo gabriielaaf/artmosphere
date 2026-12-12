@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import { getMovieGenres } from "../services/movies";
+import { getMovieGenres, getMovieGenreArtwork } from "../services/movies";
 import { getSeriesGenres } from "../services/series";
 import { updatePreferences } from "../services/preferences";
 import { logout } from "../services/auth";
@@ -12,31 +12,55 @@ const steps = [
     {
         label: "Movies",
         title: "What kind of movies do you enjoy?",
-        description: "Choose the genres you love watching.",
+        description: "Select the genres you love watching.",
     },
     {
         label: "Series",
         title: "What kind of series do you enjoy?",
-        description: "Tell us what keeps you coming back for another episode.",
+        description: "Select the genres you love watching.",
     },
     {
         label: "Music",
         title: "What kind of music do you listen to?",
-        description: "Choose the sounds that are part of your everyday life.",
+        description: "Select the genres you love listening to.",
     },
     {
         label: "Books",
         title: "What kind of books do you enjoy?",
-        description: "Choose the stories and subjects you love reading.",
+        description: "Select the genres you love reading.",
     },
 ];
 
 interface GenreOption {
     value: string;
     label: string;
+    imageUrl?: string | null;
+    movieTitle?: string | null;
 }
 
-// Format genre labels
+const categoryIcons: Record<PreferenceCategory, string[]> = {
+    movie: [
+        "M3 9h18v12H3z",
+        "m3 9-1-5 18-3 1 5Z",
+        "m7 3 3 5",
+        "m14 2 3 5",
+    ],
+    tv_show: [
+        "M2 3h20v14H2z",
+        "M8 21h8",
+        "M12 17v4",
+    ],
+    music: [
+        "M9 18V5l12-3v13",
+        "M9 18a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z",
+        "M21 15a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z",
+    ],
+    book: [
+        "M12 6v15",
+        "M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2",
+        "M12 6c4-3 8-3 10-2v15c-4-1-7 0-10 2",
+    ],
+};
 
 function formatGenre(value: string) {
     if (value === "r&b") return "R&B";
@@ -53,6 +77,29 @@ async function getGenreOptions(
     category: PreferenceCategory,
     signal: AbortSignal
 ): Promise<GenreOption[]> {
+    if (category === "movie") {
+        try {
+            const genres = await getMovieGenreArtwork(signal);
+
+            return genres.map(genre => ({
+                value: String(genre.id),
+                label: genre.name,
+                imageUrl: genre.image_url,
+                movieTitle: genre.movie_title,
+            }));
+
+        } catch {
+            signal.throwIfAborted();
+
+            const genres = await getMovieGenres(signal);
+
+            return genres.map(genre => ({
+                value: String(genre.id),
+                label: genre.name,
+            }));
+        }
+    }
+
     if (category === "music" || category === "book") {
         const genres = category === "music"
             ? MUSIC_PREFERENCE_GENRES
@@ -64,9 +111,7 @@ async function getGenreOptions(
         }));
     }
 
-    const genres = category === "movie"
-        ? await getMovieGenres(signal)
-        : await getSeriesGenres(signal);
+    const genres = await getSeriesGenres(signal);
 
     return genres.map(genre => ({
         value: String(genre.id),
@@ -101,6 +146,12 @@ function GenreStep({
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
 
+    const isMovie = category === "movie";
+
+    const gridStyle = isMovie
+        ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
+        : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4";
+
     useEffect(() => {
         const controller = new AbortController();
 
@@ -126,12 +177,12 @@ function GenreStep({
     return (
         <>
 
-            {/* Available genres */}
+            {/* Genre selection */}
 
-            <div className="mt-8 min-h-56">
+            <div className="mt-8">
 
                 {error ? (
-                    <div className="rounded-md border border-border p-5">
+                    <div className="rounded-md border border-border p-6">
 
                         <p role="alert" className="text-sm text-red-400">
                             {error}
@@ -144,18 +195,37 @@ function GenreStep({
                                 setError("");
                                 setRetry(value => value + 1);
                             }}
-                            className="mt-3 cursor-pointer text-sm text-primary"
+                            className="mt-4 cursor-pointer text-sm text-primary hover:text-primary-hover"
                         >
                             Try again
                         </button>
 
                     </div>
+
                 ) : options === null ? (
-                    <p role="status" className="text-sm text-muted">
-                        Loading genres...
-                    </p>
+
+                    <div
+                        role="status"
+                        aria-label="Loading genres"
+                        className={gridStyle}
+                    >
+                        {Array.from({
+                            length: isMovie ? 19 : 12,
+                        }, (_, index) => (
+                            <div
+                                key={index}
+                                className={`animate-pulse rounded-lg border border-border bg-surface ${
+                                    isMovie
+                                        ? "aspect-[16/10] lg:aspect-[2/1]"
+                                        : "h-24"
+                                }`}
+                            />
+                        ))}
+                    </div>
+
                 ) : (
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+
+                    <div className={gridStyle}>
 
                         {options.map(genre => {
                             const active = selected.includes(genre.value);
@@ -166,65 +236,170 @@ function GenreStep({
                                     type="button"
                                     aria-pressed={active}
                                     disabled={busy}
+                                    title={genre.movieTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`flex min-h-20 cursor-pointer items-center justify-between gap-2 rounded-md border p-4 text-left text-sm font-medium transition-colors disabled:cursor-not-allowed ${
+                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${
+                                        isMovie
+                                            ? "aspect-[16/10] lg:aspect-[2/1]"
+                                            : "min-h-24"
+                                    } ${
                                         active
-                                            ? "border-primary bg-primary/10 text-primary"
-                                            : "border-border bg-surface text-foreground hover:border-muted"
+                                            ? "border-primary bg-primary/10"
+                                            : "border-border bg-surface hover:border-muted"
                                     }`}
                                 >
 
-                                    <span>
+                                    {/* Movie backdrop */}
+
+                                    {genre.imageUrl && (
+                                        <img
+                                            src={genre.imageUrl}
+                                            alt=""
+                                            loading="lazy"
+                                            decoding="async"
+                                            draggable={false}
+                                            onError={event => {
+                                                event.currentTarget.style.display = "none";
+                                            }}
+                                            className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
+                                        />
+                                    )}
+
+                                    {/* Subtle overlay for text readability */}
+
+                                    {genre.imageUrl && (
+                                        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/90 via-black/10 to-transparent" />
+                                    )}
+
+                                    {/* Genre name */}
+
+                                    <span
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
+                                            genre.imageUrl
+                                                ? "text-white"
+                                                : active
+                                                    ? "text-primary"
+                                                    : "text-foreground"
+                                        }`}
+                                    >
                                         {genre.label}
                                     </span>
 
-                                    <span
-                                        aria-hidden="true"
-                                        className="shrink-0 text-lg"
-                                    >
-                                        {active ? "✓" : "+"}
-                                    </span>
+                                    {/* Selected indicator */}
+
+                                    {active && (
+                                        <span className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-black">
+
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2.5"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                className="h-4 w-4"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="m5 12 4 4L19 6" />
+                                            </svg>
+
+                                        </span>
+                                    )}
 
                                 </button>
                             );
                         })}
 
                     </div>
+
                 )}
 
             </div>
 
-            {/* Selection counter */}
+            {/* Selection summary */}
 
-            <p
-                className="mt-5 text-sm text-muted"
+            <div
                 aria-live="polite"
+                className="mt-6 flex items-center justify-between gap-4"
             >
-                {selected.length} selected
-            </p>
+
+                <div className="flex items-center gap-3">
+
+                    {selected.length > 0 && (
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-black">
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-4 w-4"
+                                aria-hidden="true"
+                            >
+                                <path d="m5 12 4 4L19 6" />
+                            </svg>
+
+                        </span>
+                    )}
+
+                    <span className="text-sm font-medium text-foreground sm:text-base">
+                        {selected.length} selected
+                    </span>
+
+                </div>
+
+                <span className="hidden text-sm text-muted sm:block">
+                    You can select multiple genres
+                </span>
+
+            </div>
 
             {/* Navigation */}
 
-            <footer className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-6">
+            <footer className="mt-6 flex flex-wrap items-center justify-between gap-5 border-t border-border pt-6">
 
                 <button
                     type="button"
                     onClick={onBack}
                     disabled={first || busy}
-                    className="cursor-pointer text-sm text-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                    className="flex cursor-pointer items-center gap-3 text-base text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                 >
-                    ← Back
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                    >
+                        <path d="m12 19-7-7 7-7" />
+                        <path d="M19 12H5" />
+                    </svg>
+
+                    Back
+
                 </button>
 
-                <div className="flex items-center gap-5">
+                <p className="hidden text-sm text-muted lg:block">
+                    You can change your preferences later.
+                </p>
+
+                <div className="flex items-center gap-6 sm:gap-8">
 
                     <button
                         type="button"
                         onClick={() => onSave([])}
                         disabled={busy}
-                        className="cursor-pointer text-sm text-muted hover:text-foreground disabled:opacity-40"
+                        className="cursor-pointer text-base text-muted transition-colors hover:text-foreground disabled:opacity-40"
                     >
-                        {selected.length ? "Skip and clear" : "Skip"}
+                        {selected.length
+                            ? "Skip and clear"
+                            : "Skip"}
                     </button>
 
                     <button
@@ -235,13 +410,31 @@ function GenreStep({
                             options === null ||
                             selected.length === 0
                         }
-                        className="cursor-pointer rounded-md bg-primary px-6 py-3 text-sm font-semibold text-black hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex min-w-36 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-44"
                     >
+
                         {busy
                             ? "Saving..."
                             : last
                                 ? "Finish"
-                                : "Continue →"}
+                                : "Continue"}
+
+                        {!busy && (
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-5 w-5"
+                                aria-hidden="true"
+                            >
+                                <path d="M5 12h14" />
+                                <path d="m12 5 7 7-7 7" />
+                            </svg>
+                        )}
+
                     </button>
 
                 </div>
@@ -349,13 +542,13 @@ export default function Onboarding() {
     }
 
     return (
-        <main className="min-h-screen bg-background font-sans text-foreground">
+        <main className="min-h-dvh bg-background font-sans text-foreground antialiased">
 
             {/* Header */}
 
-            <header className="flex items-center justify-between border-b border-border px-6 py-5 sm:px-10">
+            <header className="flex h-20 items-center justify-between border-b border-border px-6 sm:px-10 lg:px-14">
 
-                <span className="font-brand text-2xl font-extrabold tracking-tight">
+                <span className="font-brand text-2xl font-extrabold tracking-[-0.06em] sm:text-3xl">
                     artmosphere<span className="text-primary">.</span>
                 </span>
 
@@ -363,70 +556,106 @@ export default function Onboarding() {
                     type="button"
                     onClick={handleLogout}
                     disabled={busy}
-                    className="cursor-pointer text-sm text-muted hover:text-foreground disabled:opacity-40"
+                    className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40 sm:text-base"
                 >
                     Log out
                 </button>
 
             </header>
 
-            {/* Onboarding content */}
+            {/* Main content */}
 
-            <div className="mx-auto max-w-5xl px-6 py-12 sm:px-10 sm:py-16">
+            <div className="mx-auto w-full max-w-[1480px] px-5 pb-10 pt-8 sm:px-8 lg:px-12 lg:pt-10">
 
-                {/* Progress */}
+                {/* Progress indicator */}
 
-                <div className="flex items-center justify-between text-xs font-medium uppercase tracking-widest text-muted">
+                <div className="mx-auto flex max-w-lg items-center gap-6 sm:gap-10">
 
-                    <span>Make it yours</span>
+                    <div
+                        aria-label={`Step ${step + 1} of ${total}`}
+                        className="flex flex-1 items-center"
+                    >
 
-                    <span>
+                        {steps.map((item, index) => (
+                            <div
+                                key={item.label}
+                                className={`flex items-center ${
+                                    index < total - 1
+                                        ? "flex-1"
+                                        : ""
+                                }`}
+                            >
+
+                                <span
+                                    title={item.label}
+                                    aria-current={
+                                        index === step
+                                            ? "step"
+                                            : undefined
+                                    }
+                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                                        index <= step
+                                            ? "border-primary bg-primary"
+                                            : "border-muted/40 bg-background"
+                                    }`}
+                                />
+
+                                {index < total - 1 && (
+                                    <div
+                                        className={`h-0.5 flex-1 ${
+                                            index < step
+                                                ? "bg-primary"
+                                                : "bg-border"
+                                        }`}
+                                    />
+                                )}
+
+                            </div>
+                        ))}
+
+                    </div>
+
+                    <span className="whitespace-nowrap text-sm font-medium text-muted">
                         Step {step + 1} of {total}
                     </span>
 
                 </div>
 
-                <div
-                    className="mt-4 grid grid-cols-4 gap-3"
-                    aria-label={`Step ${step + 1} of ${total}`}
-                >
+                {/* Category label */}
 
-                    {steps.map((item, index) => (
-                        <div key={item.label}>
+                <div className="mt-10 flex items-center gap-3 text-primary">
 
-                            <div
-                                className={`h-1 rounded-full ${
-                                    index <= step
-                                        ? "bg-primary"
-                                        : "bg-border"
-                                }`}
-                            />
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-6 w-6"
+                        aria-hidden="true"
+                    >
+                        {categoryIcons[category].map((path, index) => (
+                            <path key={index} d={path} />
+                        ))}
+                    </svg>
 
-                            <span
-                                className={`mt-2 block text-xs ${
-                                    index === step
-                                        ? "text-primary"
-                                        : "text-muted"
-                                }`}
-                            >
-                                {item.label}
-                            </span>
-
-                        </div>
-                    ))}
+                    <span className="text-sm font-semibold uppercase tracking-[0.18em]">
+                        {current.label}
+                    </span>
 
                 </div>
 
-                {/* Step heading */}
+                {/* Heading */}
 
-                <div className="mt-12">
+                <div className="mt-4">
 
-                    <h1 className="font-brand text-3xl font-semibold tracking-tight sm:text-4xl">
+                    <h1 className="font-brand text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[42px]">
                         {current.title}
                     </h1>
 
-                    <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
-                        {current.description} Select as many as you like.
+                    <p className="mt-3 text-base leading-relaxed text-muted lg:text-lg">
+                        {current.description}
                     </p>
 
                 </div>
@@ -442,7 +671,7 @@ export default function Onboarding() {
                     </p>
                 )}
 
-                {/* Genre selection */}
+                {/* Genres */}
 
                 <GenreStep
                     key={category}
@@ -459,9 +688,26 @@ export default function Onboarding() {
                     }}
                 />
 
-                <p className="mt-6 text-xs text-muted">
-                    You can change your preferences later.
-                </p>
+                {/* Footer information */}
+
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-xs text-muted">
+
+                    <p className="lg:hidden">
+                        You can change your preferences later.
+                    </p>
+
+                    {category === "movie" && (
+                        <a
+                            href="https://www.themoviedb.org/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-auto transition-colors hover:text-foreground"
+                        >
+                            Movie images provided by TMDB
+                        </a>
+                    )}
+
+                </div>
 
             </div>
 

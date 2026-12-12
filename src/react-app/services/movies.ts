@@ -14,16 +14,34 @@ export interface MovieFilters {
     sortBy?: MovieSortBy;
 }
 
+export interface MovieGenreArtwork extends MovieGenre {
+    image_url: string | null;
+    movie_id: number | null;
+    movie_title: string | null;
+}
+
 export function getTrendingMovies(signal?: AbortSignal) {
-    return fetchCulturalData<MovieListResponse>("movies", "/trending", signal);
+    return fetchCulturalData<MovieListResponse>(
+        "movies",
+        "/trending",
+        signal
+    );
 }
 
 export function getPopularMovies(signal?: AbortSignal) {
-    return fetchCulturalData<MovieListResponse>("movies", "/popular", signal);
+    return fetchCulturalData<MovieListResponse>(
+        "movies",
+        "/popular",
+        signal
+    );
 }
 
 export function getTopRatedMovies(signal?: AbortSignal) {
-    return fetchCulturalData<MovieListResponse>("movies", "/top-rated", signal);
+    return fetchCulturalData<MovieListResponse>(
+        "movies",
+        "/top-rated",
+        signal
+    );
 }
 
 export function searchMovies(
@@ -74,6 +92,18 @@ export async function getMovieGenres(
     const response = await fetchCulturalData<{
         genres: MovieGenre[];
     }>("movies", "/genres", signal);
+
+    return response.genres;
+}
+
+// Get movie genres with popular movie artwork
+
+export async function getMovieGenreArtwork(
+    signal?: AbortSignal
+): Promise<MovieGenreArtwork[]> {
+    const response = await fetchCulturalData<{
+        genres: MovieGenreArtwork[];
+    }>("movies", "/genres/artwork", signal);
 
     return response.genres;
 }

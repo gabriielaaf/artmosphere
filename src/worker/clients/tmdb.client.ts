@@ -225,3 +225,23 @@ export function discoverTMDB<T extends TMDBMediaType>(
 
     return tmdbGet(env, `/discover/${media}`, params);
 }
+
+// Discover movies for genre artwork
+
+export function discoverTMDBMovieArtwork(
+    env: Env,
+    genreId: number,
+    minVotes = 1000,
+    minRating = 7
+): Promise<TMDBMovieListResponse> {
+    return tmdbGet(env, "/discover/movie", {
+        include_adult: "false",
+        include_video: "false",
+        page: "1",
+        sort_by: "popularity.desc",
+        with_genres: String(genreId),
+        "primary_release_date.lte": new Date().toISOString().slice(0, 10),
+        "vote_count.gte": String(minVotes),
+        "vote_average.gte": String(minRating),
+    });
+}

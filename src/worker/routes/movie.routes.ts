@@ -5,6 +5,7 @@ import { TMDBRequestError, searchTMDB, getTMDBGenres, getTMDBDetails, getTMDBCre
 import { toTMDBResponse, toTMDBContributionResponse, mapTMDBList } from "../mappers/tmdb.mapper";
 import { mapTMDBMovie, mapTMDBMovieSummary, mapTMDBMovieCredits } from "../mappers/tmdb-movie.mapper";
 import { tmdbIdSchema, tmdbSearchSchema, tmdbPaginationSchema, tmdbTrendingSchema, movieDiscoverSchema } from "../schemas/tmdb.schemas";
+import { getMovieGenreArtwork } from "../services/movie-genres.service";
 import type { TMDBMovieListResponse } from "../types/tmdb-movie.types";
 import type { MovieListResponse, MovieDetails as MovieDetailsResponse, MovieCreditsResponse } from "../../shared/types/cultural.types";
 
@@ -22,6 +23,7 @@ const movies = new Hono<{
 movies.use("*", requireAuth);
 
 // Build a normalized paginated movie response.
+
 async function buildMovieList(
     env: Env,
     request: Promise<TMDBMovieListResponse>,
@@ -41,6 +43,7 @@ async function buildMovieList(
 }
 
 // Search movies.
+
 movies.get("/search", async (c) => {
     const result = tmdbSearchSchema.safeParse(c.req.query());
 
@@ -59,6 +62,7 @@ movies.get("/search", async (c) => {
 });
 
 // Get trending movies.
+
 movies.get("/trending", async (c) => {
     const result = tmdbTrendingSchema.safeParse(c.req.query());
 
@@ -76,6 +80,7 @@ movies.get("/trending", async (c) => {
 });
 
 // Get popular movies.
+
 movies.get("/popular", async (c) => {
     const result = tmdbPaginationSchema.safeParse(c.req.query());
 
@@ -92,6 +97,7 @@ movies.get("/popular", async (c) => {
 });
 
 // Get top-rated movies.
+
 movies.get("/top-rated", async (c) => {
     const result = tmdbPaginationSchema.safeParse(c.req.query());
 
@@ -108,6 +114,7 @@ movies.get("/top-rated", async (c) => {
 });
 
 // Discover movies using filters.
+
 movies.get("/discover", async (c) => {
     const result = movieDiscoverSchema.safeParse(c.req.query());
 
@@ -131,6 +138,7 @@ movies.get("/discover", async (c) => {
 });
 
 // Get available movie genres.
+
 movies.get("/genres", async (c) => {
     const response = await getTMDBGenres(c.env, "movie");
 
@@ -139,7 +147,16 @@ movies.get("/genres", async (c) => {
     });
 });
 
+// Get movie genres with representative artwork.
+
+movies.get("/genres/artwork", async (c) => {
+    const genres = await getMovieGenreArtwork(c.env);
+
+    return c.json({ genres });
+});
+
 // Get movie details.
+
 movies.get("/:id", async (c) => {
     const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
@@ -153,10 +170,15 @@ movies.get("/:id", async (c) => {
         result.data
     );
 
-    return c.json(toTMDBResponse(mapTMDBMovie(response)) satisfies MovieDetailsResponse);
+    return c.json(
+        toTMDBResponse(
+            mapTMDBMovie(response)
+        ) satisfies MovieDetailsResponse
+    );
 });
 
 // Get movie credits.
+
 movies.get("/:id/credits", async (c) => {
     const result = tmdbIdSchema.safeParse(c.req.param("id"));
 
@@ -178,19 +200,25 @@ movies.get("/:id/credits", async (c) => {
 });
 
 // Handle movie API errors.
+
 movies.onError((error, c) => {
     console.error(error);
 
     if (error instanceof TMDBRequestError) {
+
         if (error.status === 404) {
             return c.json({ error: "Resource not found" }, 404);
         }
 
         if (error.status === 429) {
-            return c.json({ error: "Movie service temporarily unavailable" }, 503);
+            return c.json({
+                error: "Movie service temporarily unavailable",
+            }, 503);
         }
 
-        return c.json({ error: "Failed to retrieve movie data" }, 502);
+        return c.json({
+            error: "Failed to retrieve movie data",
+        }, 502);
     }
 
     return c.json({ error: "Internal server error" }, 500);
