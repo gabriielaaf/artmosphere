@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getProfilePosts } from "../services/posts";
 import PostCard from "./PostCard";
-import type { PostListResponse } from "../../shared/types/post.types";
+import type { Post, PostListResponse } from "../../shared/types/post.types";
 
 interface Props {
     username: string;
@@ -52,15 +52,133 @@ export default function ProfilePosts({
 
     }, [username, page, refresh]);
 
-    // Refresh when a new publication is created
+    // Update publications without reloading the page
 
     useEffect(() => {
         if (!isOwner) return;
 
-        function handlePostCreated() {
-            setPage(1);
-            setData(null);
+        // Create publication
+
+        function handlePostCreated(event: Event) {
+            const post = (event as CustomEvent<Post>).detail;
+
+            if (!post || post.author.username !== username) {
+                return;
+            }
+
             setError("");
+
+            if (page !== 1) {
+                setData(null);
+                setPage(1);
+                setRefresh(previous => previous + 1);
+                return;
+            }
+
+            setData(previous => {
+                if (!previous) return previous;
+
+                const exists = previous.results.some(
+                    item => item.id === post.id
+                );
+
+                const total = previous.total_results +
+                    (exists ? 0 : 1);
+
+                return {
+                    ...previous,
+
+                    results: [
+                        post,
+                        ...previous.results.filter(
+                            item => item.id !== post.id
+                        ),
+                    ].slice(0, PAGE_SIZE),
+
+                    total_results: total,
+                    total_pages: Math.ceil(total / PAGE_SIZE),
+                };
+            });
+
+            // Synchronize pagination with the backend
+
+            setRefresh(previous => previous + 1);
+        }
+
+        // Edit publication
+
+        function handlePostUpdated(event: Event) {
+            const updated = (event as CustomEvent<Post>).detail;
+
+            if (!updated || updated.author.username !== username) {
+                return;
+            }
+
+            setError("");
+
+            setData(previous => {
+                if (!previous) return previous;
+
+                return {
+                    ...previous,
+
+                    results: previous.results.map(post =>
+                        post.id === updated.id
+                            ? updated
+                            : post
+                    ),
+                };
+            });
+
+            // Synchronize with the backend
+
+            setRefresh(previous => previous + 1);
+        }
+
+        // Delete publication
+
+        function handlePostDeleted(event: Event) {
+            const postId = (event as CustomEvent<number>).detail;
+
+            if (!Number.isSafeInteger(postId)) return;
+
+            setError("");
+
+            if (page !== 1) {
+                setData(null);
+                setPage(1);
+                setRefresh(previous => previous + 1);
+                return;
+            }
+
+            setData(previous => {
+                if (!previous) return previous;
+
+                const exists = previous.results.some(
+                    post => post.id === postId
+                );
+
+                if (!exists) return previous;
+
+                const total = Math.max(
+                    0,
+                    previous.total_results - 1
+                );
+
+                return {
+                    ...previous,
+
+                    results: previous.results.filter(
+                        post => post.id !== postId
+                    ),
+
+                    total_results: total,
+                    total_pages: Math.ceil(total / PAGE_SIZE),
+                };
+            });
+
+            // Fill the page if more publications exist
+
             setRefresh(previous => previous + 1);
         }
 
@@ -69,14 +187,34 @@ export default function ProfilePosts({
             handlePostCreated
         );
 
+        window.addEventListener(
+            "artmosphere:post-updated",
+            handlePostUpdated
+        );
+
+        window.addEventListener(
+            "artmosphere:post-deleted",
+            handlePostDeleted
+        );
+
         return () => {
             window.removeEventListener(
                 "artmosphere:post-created",
                 handlePostCreated
             );
+
+            window.removeEventListener(
+                "artmosphere:post-updated",
+                handlePostUpdated
+            );
+
+            window.removeEventListener(
+                "artmosphere:post-deleted",
+                handlePostDeleted
+            );
         };
 
-    }, [isOwner]);
+    }, [isOwner, username, page]);
 
     // Change page
 
@@ -84,6 +222,13 @@ export default function ProfilePosts({
         setData(null);
         setError("");
         setPage(value);
+    }
+
+    // Retry loading publications
+
+    function retry() {
+        setError("");
+        setRefresh(previous => previous + 1);
     }
 
     return (
@@ -98,7 +243,6 @@ export default function ProfilePosts({
                 </h2>
 
                 {data && (
-
                     <span className="text-sm text-muted">
 
                         {data.total_results}{" "}
@@ -107,16 +251,14 @@ export default function ProfilePosts({
                             : "publications"}
 
                     </span>
-
                 )}
 
             </div>
 
-            {/* Loading and errors */}
+            {/* Errors */}
 
-            {error ? (
-
-                <div className="py-8">
+            {error && (
+                <div className="py-4">
 
                     <p
                         role="alert"
@@ -127,54 +269,57 @@ export default function ProfilePosts({
 
                     <button
                         type="button"
-                        onClick={() => {
-                            setError("");
-                            setData(null);
-                            setRefresh(previous => previous + 1);
-                        }}
+                        onClick={retry}
                         className="mt-3 cursor-pointer text-sm text-primary hover:text-primary-hover"
                     >
                         Try again
                     </button>
 
                 </div>
+            )}
 
-            ) : data === null ? (
+            {data === null ? (
 
-                <div
-                    role="status"
-                    aria-label="Loading posts"
-                    className="space-y-5 py-5"
-                >
+                !error && (
 
-                    {Array.from({ length: 2 }, (_, index) => (
+                    /* Loading skeleton */
 
-                        <div
-                            key={index}
-                            className="animate-pulse space-y-4"
-                        >
+                    <div
+                        role="status"
+                        aria-label="Loading posts"
+                        className="space-y-5 py-5"
+                    >
 
-                            <div className="flex items-center gap-3">
+                        {Array.from({ length: 2 }, (_, index) => (
 
-                                <div className="h-11 w-11 rounded-full bg-surface" />
+                            <div
+                                key={index}
+                                className="animate-pulse space-y-4"
+                            >
 
-                                <div className="space-y-2">
+                                <div className="flex items-center gap-3">
 
-                                    <div className="h-3 w-28 rounded bg-surface" />
+                                    <div className="h-11 w-11 rounded-full bg-surface" />
 
-                                    <div className="h-3 w-20 rounded bg-surface" />
+                                    <div className="space-y-2">
+
+                                        <div className="h-3 w-28 rounded bg-surface" />
+
+                                        <div className="h-3 w-20 rounded bg-surface" />
+
+                                    </div>
 
                                 </div>
 
+                                <div className="h-24 rounded-md bg-surface" />
+
                             </div>
 
-                            <div className="h-24 rounded-md bg-surface" />
+                        ))}
 
-                        </div>
+                    </div>
 
-                    ))}
-
-                </div>
+                )
 
             ) : data.results.length === 0 ? (
 
@@ -220,6 +365,7 @@ export default function ProfilePosts({
                         <PostCard
                             key={post.id}
                             post={post}
+                            isOwner={isOwner}
                         />
 
                     ))}

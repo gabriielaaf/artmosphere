@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getAlbumDetails, getTrackDetails } from "../services/music";
+import { deletePost } from "../services/posts";
+import CreatePostModal from "./CreatePostModal";
 import type { Post, PostCulturalItem } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 
 interface Props {
     post: Post;
+    isOwner?: boolean;
 }
 
 const categoryLabels: Record<LibraryItemType, string> = {
@@ -145,11 +148,10 @@ function CulturalAttachment({
 
                 {/* Cultural artwork */}
 
-                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${
-                    isMusic
+                <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-sm bg-background ${isMusic
                         ? "h-24 w-24"
                         : "h-28 w-20"
-                }`}>
+                    }`}>
 
                     {imageUrl ? (
 
@@ -203,9 +205,7 @@ function CulturalAttachment({
                     </p>
 
                     <h3 className="mt-2 break-words text-base font-semibold transition-colors group-hover:text-primary">
-
                         {title}
-
                     </h3>
 
                     <span className="mt-3 inline-flex items-center gap-2 text-xs text-muted">
@@ -261,8 +261,50 @@ function CulturalAttachment({
 
 // Publication card
 
-export default function PostCard({ post }: Props) {
+export default function PostCard({
+    post,
+    isOwner = false,
+}: Props) {
     const { author } = post;
+
+    const [editing, setEditing] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState("");
+
+    // Delete publication
+
+    async function handleDelete() {
+        if (!isOwner || deleting) return;
+
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this post? This action cannot be undone."
+        );
+
+        if (!confirmed) return;
+
+        setDeleting(true);
+        setDeleteError("");
+
+        try {
+            await deletePost(post.id);
+
+            window.dispatchEvent(
+                new CustomEvent<number>("artmosphere:post-deleted", {
+                    detail: post.id,
+                })
+            );
+
+        } catch (error) {
+            setDeleteError(
+                error instanceof Error
+                    ? error.message
+                    : "Unable to delete your post."
+            );
+
+        } finally {
+            setDeleting(false);
+        }
+    }
 
     return (
         <article className="border-b border-border py-5 last:border-b-0">
@@ -273,6 +315,7 @@ export default function PostCard({ post }: Props) {
 
                 <Link
                     to={`/profile/${encodeURIComponent(author.username)}`}
+                    aria-label={`View ${author.username}'s profile`}
                     className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-base font-semibold text-black"
                 >
 
@@ -334,6 +377,108 @@ export default function PostCard({ post }: Props) {
 
                 </div>
 
+                {/* Publication actions */}
+
+                {isOwner && (
+
+                    <details className="relative shrink-0">
+
+                        <summary
+                            aria-label="Post options"
+                            className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-md text-muted transition-colors hover:bg-surface hover:text-foreground [&::-webkit-details-marker]:hidden"
+                        >
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="currentColor"
+                                className="h-5 w-5"
+                                aria-hidden="true"
+                            >
+                                <circle cx="5" cy="12" r="1.7" />
+                                <circle cx="12" cy="12" r="1.7" />
+                                <circle cx="19" cy="12" r="1.7" />
+                            </svg>
+
+                        </summary>
+
+                        <div className="absolute right-0 top-full z-20 mt-2 w-44 overflow-hidden rounded-md border border-border bg-surface shadow-xl">
+
+                            {/* Edit publication */}
+
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={event => {
+                                    event.currentTarget
+                                        .closest("details")
+                                        ?.removeAttribute("open");
+
+                                    setDeleteError("");
+                                    setEditing(true);
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm text-foreground transition-colors hover:bg-surface-hover disabled:opacity-40"
+                            >
+
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.7"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                >
+                                    <path d="m16 3 5 5L8 21H3v-5L16 3Z" />
+                                    <path d="m13 6 5 5" />
+                                </svg>
+
+                                Edit post
+
+                            </button>
+
+                            {/* Delete publication */}
+
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={event => {
+                                    event.currentTarget
+                                        .closest("details")
+                                        ?.removeAttribute("open");
+
+                                    void handleDelete();
+                                }}
+                                className="flex w-full cursor-pointer items-center gap-3 border-t border-border px-4 py-3 text-left text-sm text-red-400 transition-colors hover:bg-surface-hover disabled:opacity-40"
+                            >
+
+                                <svg
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="1.7"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="h-4 w-4"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M3 6h18M8 6V3h8v3" />
+                                    <path d="m5 6 1 15h12l1-15" />
+                                    <path d="M10 10v7M14 10v7" />
+                                </svg>
+
+                                {deleting
+                                    ? "Deleting..."
+                                    : "Delete post"}
+
+                            </button>
+
+                        </div>
+
+                    </details>
+
+                )}
+
             </header>
 
             {/* Publication content */}
@@ -370,6 +515,43 @@ export default function PostCard({ post }: Props) {
                 <CulturalAttachment
                     key={`${post.item.type}:${post.item.id}`}
                     item={post.item}
+                />
+
+            )}
+
+            {/* Delete status */}
+
+            {deleting && (
+
+                <p
+                    role="status"
+                    className="mt-3 text-sm text-muted"
+                >
+                    Deleting post...
+                </p>
+
+            )}
+
+            {/* Delete error */}
+
+            {deleteError && (
+
+                <p
+                    role="alert"
+                    className="mt-3 text-sm text-red-400"
+                >
+                    {deleteError}
+                </p>
+
+            )}
+
+            {/* Edit publication modal */}
+
+            {editing && isOwner && (
+
+                <CreatePostModal
+                    post={post}
+                    onClose={() => setEditing(false)}
                 />
 
             )}

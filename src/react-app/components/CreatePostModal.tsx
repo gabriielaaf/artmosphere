@@ -1,19 +1,27 @@
 import { useEffect, useRef, useState } from "react";
-import { createPost } from "../services/posts";
+import { createPost, updatePost } from "../services/posts";
 import { searchMovies } from "../services/movies";
 import { searchSeries } from "../services/series";
 import { searchMusic, formatArtists } from "../services/music";
 import { searchBooks, formatAuthors } from "../services/books";
 import { getProfileImageUrl } from "../services/profile";
 import { POST_MAX_CONTENT_LENGTH } from "../../shared/types/post.types";
-import type { PostCulturalReference } from "../../shared/types/post.types";
+import type { Post, PostCulturalReference } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 import type { Profile } from "../services/profile";
 
-interface Props {
-    profile: Profile;
+type Props = {
     onClose: () => void;
-}
+} & (
+        {
+            profile: Profile;
+            post?: never;
+        } |
+        {
+            profile?: never;
+            post: Post;
+        }
+    );
 
 interface SearchResult extends PostCulturalReference {
     title: string;
@@ -143,26 +151,54 @@ function ItemPreview({ item }: { item: SearchResult }) {
     );
 }
 
-// Create post modal
+// Create and edit post modal
 
-export default function CreatePostModal({
-    profile,
-    onClose,
-}: Props) {
+export default function CreatePostModal(props: Props) {
+    const { post, onClose } = props;
+
+    const isEditing = post !== undefined;
+
+    const author = props.post !== undefined
+        ? props.post.author
+        : {
+            username: props.profile.username,
+            display_name: props.profile.display_name || props.profile.username,
+            avatar_url: props.profile.avatar_key
+                ? getProfileImageUrl("avatar", props.profile.avatar_key)
+                : null,
+        };
+
     const dialogRef = useRef<HTMLDialogElement>(null);
 
-    const [content, setContent] = useState("");
+    const [content, setContent] = useState(post?.content ?? "");
 
-    const [category, setCategory] =
-        useState<LibraryItemType>("movie");
+    const [category, setCategory] = useState<LibraryItemType>(
+        post?.item?.type ?? "movie"
+    );
 
     const [query, setQuery] = useState("");
 
     const [results, setResults] =
         useState<SearchResult[] | null>(null);
 
-    const [selected, setSelected] =
-        useState<SearchResult | null>(null);
+    const [selected, setSelected] = useState<SearchResult | null>(
+        post?.item
+            ? {
+                type: post.item.type,
+                id: post.item.id,
+                title: post.item.title ?? "Attached cultural item",
+                subtitle: categories.find(
+                    category => category.value === post.item?.type
+                )?.label ?? "",
+                imageUrl: post.item.image_url,
+                externalUrl:
+                    post.item.type === "album" ||
+                        post.item.type === "track"
+                        ? `https://open.spotify.com/${post.item.type}/${encodeURIComponent(post.item.id)}`
+                        : undefined,
+            }
+            : null
+    );
 
     const [searchError, setSearchError] = useState("");
     const [publishError, setPublishError] = useState("");
@@ -170,14 +206,26 @@ export default function CreatePostModal({
     const [publishing, setPublishing] = useState(false);
     const [published, setPublished] = useState(false);
 
+    const itemChanged =
+        selected?.type !== post?.item?.type ||
+        selected?.id !== post?.item?.id;
+
+    const hasChanges =
+        content.trim() !== post?.content ||
+        itemChanged;
+
     const canPublish =
         !publishing &&
         !published &&
+        (!isEditing || hasChanges) &&
         (
             content.trim().length > 0 ||
-            selected !== null
+            selected !== null ||
+            Boolean(post?.image_url)
         ) &&
         content.trim().length <= POST_MAX_CONTENT_LENGTH;
+
+    const activeCategory = selected?.type ?? category;
 
     // Open native dialog
 
@@ -202,7 +250,7 @@ export default function CreatePostModal({
     useEffect(() => {
         const normalized = query.trim();
 
-        if (normalized.length < 2 || selected) {
+        if (normalized.length < 2 || selected || published) {
             return;
         }
 
@@ -235,7 +283,7 @@ export default function CreatePostModal({
             window.clearTimeout(timeout);
             controller.abort();
         };
-    }, [category, query, selected]);
+    }, [category, query, selected, published]);
 
     // Change search category
 
@@ -273,6 +321,7 @@ export default function CreatePostModal({
         setQuery("");
         setResults(null);
         setSearchError("");
+        setPublishError("");
     }
 
     // Close dialog
@@ -283,7 +332,7 @@ export default function CreatePostModal({
         onClose();
     }
 
-    // Publish
+    // Create or update publication
 
     async function handlePublish() {
         if (!canPublish) return;
@@ -291,28 +340,54 @@ export default function CreatePostModal({
         setPublishing(true);
         setPublishError("");
 
+        const item = selected
+            ? {
+                type: selected.type,
+                id: selected.id,
+            }
+            : null;
+
         try {
-            await createPost({
-                content: content.trim(),
-                item: selected
-                    ? {
-                        type: selected.type,
-                        id: selected.id,
-                    }
-                    : null,
-            });
+            if (post) {
+                const updated = await updatePost(post.id, {
+                    ...(content.trim() !== post.content && {
+                        content: content.trim(),
+                    }),
+                    ...(itemChanged && {
+                        item,
+                    }),
+                });
 
-            window.dispatchEvent(
-                new Event("artmosphere:post-created")
-            );
+                window.dispatchEvent(
+                    new CustomEvent<Post>("artmosphere:post-updated", {
+                        detail: updated,
+                    })
+                );
 
-            setPublished(true);
+                onClose();
+
+            } else {
+                const created = await createPost({
+                    content: content.trim(),
+                    item,
+                });
+
+                window.dispatchEvent(
+                    new CustomEvent<Post>("artmosphere:post-created", {
+                        detail: created,
+                    })
+                );
+
+                setPublished(true);
+            }
 
         } catch (error) {
             setPublishError(
                 error instanceof Error
                     ? error.message
-                    : "Unable to publish your post."
+                    : isEditing
+                        ? "Unable to update your post."
+                        : "Unable to publish your post."
             );
 
         } finally {
@@ -339,7 +414,7 @@ export default function CreatePostModal({
                     id="create-post-title"
                     className="font-brand text-xl font-semibold"
                 >
-                    Create post
+                    {isEditing ? "Edit post" : "Create post"}
                 </h2>
 
                 <button
@@ -427,19 +502,20 @@ export default function CreatePostModal({
 
                             <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary text-lg font-semibold text-black">
 
-                                {profile.avatar_key ? (
+                                {author.avatar_url ? (
+
                                     <img
-                                        src={getProfileImageUrl(
-                                            "avatar",
-                                            profile.avatar_key
-                                        )}
+                                        src={author.avatar_url}
                                         alt=""
                                         className="h-full w-full object-cover"
                                     />
+
                                 ) : (
-                                    (profile.display_name || profile.username)
+
+                                    (author.display_name || author.username)
                                         .charAt(0)
                                         .toUpperCase()
+
                                 )}
 
                             </div>
@@ -447,18 +523,20 @@ export default function CreatePostModal({
                             <div className="min-w-0">
 
                                 <p className="truncate font-semibold">
-                                    {profile.display_name || profile.username}
+                                    {author.display_name || author.username}
                                 </p>
 
                                 <p className="text-sm text-muted">
-                                    @{profile.username}
+                                    @{author.username}
                                 </p>
 
-                                <p className="mt-1 text-xs text-muted">
-                                    {profile.is_public
-                                        ? "Public post"
-                                        : "Visible to approved followers"}
-                                </p>
+                                {props.profile && (
+                                    <p className="mt-1 text-xs text-muted">
+                                        {props.profile.is_public
+                                            ? "Public post"
+                                            : "Visible to approved followers"}
+                                    </p>
+                                )}
 
                             </div>
 
@@ -687,31 +765,18 @@ export default function CreatePostModal({
 
                             <div className="mt-3 text-xs text-muted">
 
-                                {(
-                                    selected?.type === "movie" ||
-                                    selected?.type === "tv_show" ||
-                                    (!selected && (
-                                        category === "movie" ||
-                                        category === "tv_show"
-                                    ))
-                                ) && (
+                                {(activeCategory === "movie" ||
+                                    activeCategory === "tv_show") && (
                                         <span>Content provided by TMDB</span>
                                     )}
 
-                                {(
-                                    selected?.type === "book" ||
-                                    (!selected && category === "book")
-                                ) && (
-                                        <span>Content provided by Hardcover</span>
-                                    )}
+                                {activeCategory === "book" && (
+                                    <span>Content provided by Hardcover</span>
+                                )}
 
-                                {(
-                                    selected?.externalUrl ||
-                                    (!selected && (
-                                        category === "album" ||
-                                        category === "track"
-                                    ))
-                                ) && (
+                                {(activeCategory === "album" ||
+                                    activeCategory === "track") && (
+
                                         <div className="flex items-center gap-2">
 
                                             <span>Content provided by</span>
@@ -723,6 +788,7 @@ export default function CreatePostModal({
                                             />
 
                                         </div>
+
                                     )}
 
                             </div>
@@ -760,7 +826,15 @@ export default function CreatePostModal({
                             disabled={!canPublish}
                             className="min-w-28 cursor-pointer rounded-md bg-primary px-6 py-3 text-sm font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
                         >
-                            {publishing ? "Publishing..." : "Publish"}
+
+                            {publishing
+                                ? isEditing
+                                    ? "Saving..."
+                                    : "Publishing..."
+                                : isEditing
+                                    ? "Save changes"
+                                    : "Publish"}
+
                         </button>
 
                     </footer>
