@@ -1,3 +1,5 @@
+import type { RegistrationField } from "../../shared/schemas/registration.schema";
+
 export async function createUser(
     database: D1Database,
     username: string,
@@ -43,4 +45,21 @@ export async function findUserByIdentifier(
         `)
         .bind(identifier)
         .first<User>();
+}
+
+export async function isRegistrationFieldAvailable(
+    database: D1Database,
+    field: RegistrationField,
+    value: string
+): Promise<boolean> {
+    const query = field === "username"
+        ? "SELECT 1 FROM users WHERE username = ? LIMIT 1"
+        : "SELECT 1 FROM users WHERE email = ? LIMIT 1";
+
+    const existing = await database
+        .prepare(query)
+        .bind(value)
+        .first();
+
+    return existing === null;
 }

@@ -49,6 +49,14 @@
                 "limit": 10,
                 "period": 60
             }
+        },
+        {
+            "name": "AVAILABILITY_RATE_LIMITER",
+            "namespace_id": "1003",
+            "simple": {
+                "limit": 20,
+                "period": 60
+            }
         }
     ],
     "triggers": {

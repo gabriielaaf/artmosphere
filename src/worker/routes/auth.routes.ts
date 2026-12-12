@@ -2,11 +2,11 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { registerSchema, loginSchema } from "../schemas/auth.schema";
+import { availabilitySchema } from "../../shared/schemas/registration.schema";
 import { verifyTurnstile } from "../utils/turnstile";
 import { requireAuth } from "../middleware/auth.middleware";
 import { rateLimit } from "../middleware/rate-limit.middleware";
-
-import { createUser, findUserByIdentifier } from "../repositories/user.repository";
+import { createUser, findUserByIdentifier, isRegistrationFieldAvailable } from "../repositories/user.repository";
 import { hashPassword, verifyPassword } from "../utils/password";
 import { createSession, deleteSession } from "../repositories/session.repository";
 import { SESSION_COOKIE, SESSION_DURATION } from "../utils/session";
@@ -29,6 +29,42 @@ async function startSession(
         maxAge: SESSION_DURATION,
     });
 }
+
+// Check registration field availability
+
+auth.post("/check-availability", rateLimit("AVAILABILITY_RATE_LIMITER"), async (c) => {
+    c.header("Cache-Control", "no-store");
+
+    if (!c.req.header("Content-Type")?.includes("application/json")) {
+        return c.json({ error: "Expected JSON" }, 415);
+    }
+
+    let body: unknown;
+
+    try {
+        body = await c.req.json();
+    } catch {
+        return c.json({ error: "Invalid JSON" }, 400);
+    }
+
+    const validation = availabilitySchema.safeParse(body);
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid registration field",
+        }, 400);
+    }
+
+    const { field, value } = validation.data;
+
+    const available = await isRegistrationFieldAvailable(
+        c.env.database,
+        field,
+        value
+    );
+
+    return c.json({ available });
+});
 
 // Register
 
@@ -63,7 +99,7 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
         turnstileToken,
     } = validation.data;
 
-    // Verify Turnstile token
+    // Verify Turnstile
 
     let verified: boolean;
 
@@ -99,11 +135,9 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
 
     if (!user) {
         return c.json({
-            error: "Unable to register with these details",
+            error: "Username or email is already in use",
         }, 409);
     }
-
-    // Automatically authenticate the new user
 
     await startSession(c, user.id);
 
@@ -146,8 +180,6 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
         turnstileToken,
     } = validation.data;
 
-    // Verify Turnstile token
-
     let verified: boolean;
 
     try {
@@ -167,14 +199,10 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
         }, 403);
     }
 
-    // Find user by email or username
-
     const user = await findUserByIdentifier(
         c.env.database,
         identifier
     );
-
-    // Verify password
 
     const validPassword = await verifyPassword(
         password,
@@ -186,8 +214,6 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
             error: "Invalid email, username or password",
         }, 401);
     }
-
-    // Create authenticated session
 
     await startSession(c, user.id);
 

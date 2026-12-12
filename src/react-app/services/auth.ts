@@ -1,4 +1,5 @@
 import { clearCulturalCache } from "./api";
+import type { RegistrationField } from "../../shared/schemas/registration.schema";
 
 interface RegisterData {
     username: string;
@@ -19,6 +20,35 @@ export interface AuthUser {
     username: string;
     email: string;
 }
+
+// Check field availability
+
+export async function checkAvailability(
+    field: RegistrationField,
+    value: string,
+    signal?: AbortSignal
+): Promise<boolean> {
+    const response = await fetch("/api/auth/check-availability", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ field, value }),
+        signal,
+    });
+
+    if (!response.ok) {
+        throw new Error("Unable to check availability");
+    }
+
+    const result = await response.json() as {
+        available: boolean;
+    };
+
+    return result.available;
+}
+
+// Register
 
 export async function register(data: RegisterData) {
     const response = await fetch("/api/auth/register", {
@@ -43,6 +73,8 @@ export async function register(data: RegisterData) {
     };
 }
 
+// Login
+
 export async function login(data: LoginData) {
     const response = await fetch("/api/auth/login", {
         method: "POST",
@@ -66,6 +98,8 @@ export async function login(data: LoginData) {
     };
 }
 
+// Current user
+
 export async function getCurrentUser(): Promise<AuthUser | null> {
     const response = await fetch("/api/auth/me");
 
@@ -81,6 +115,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
 
     return result.user;
 }
+
+// Logout
 
 export async function logout(): Promise<void> {
     const response = await fetch("/api/auth/logout", {

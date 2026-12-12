@@ -2,7 +2,8 @@ import { createMiddleware } from "hono/factory";
 
 type RateLimiter =
     | "REGISTER_RATE_LIMITER"
-    | "LOGIN_RATE_LIMITER";
+    | "LOGIN_RATE_LIMITER"
+    | "AVAILABILITY_RATE_LIMITER";
 
 export function rateLimit(limiter: RateLimiter) {
     return createMiddleware<{ Bindings: Env }>(

@@ -1,14 +1,19 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { passwordSchema } from "../../shared/schemas/password.schema";
+import { passwordSchema, passwordRequirements } from "../../shared/schemas/password.schema";
 import { register } from "../services/auth";
+import useAvailability from "../hooks/useAvailability";
 import TurnstileWidget from "../components/TurnstileWidget";
 import PasswordInput from "../components/PasswordInput";
 
+const inputStyle =
+    "w-full mt-1 p-3 rounded border bg-neutral-900 outline-none transition-colors focus:border-orange-500";
+
 function Register() {
-    const [username, setUsername] = useState("");
-    const [email, setEmail] = useState("");
+    const username = useAvailability("username");
+    const email = useAvailability("email");
+
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -19,40 +24,59 @@ function Register() {
 
     const navigate = useNavigate();
 
+    // Password validation
+
+    const passwordValid = passwordSchema.safeParse(password).success;
+
+    const passwordsMatch =
+        confirmPassword.length > 0 &&
+        password === confirmPassword;
+
+    const confirmationInvalid =
+        confirmPassword.length > 0 &&
+        !passwordsMatch;
+
+    // Form validation
+
+    const canSubmit =
+        username.valid &&
+        email.valid &&
+        passwordValid &&
+        passwordsMatch &&
+        Boolean(turnstileToken) &&
+        !loading;
+
+    // Field validation colors
+
+    function getFieldColor(
+        invalid: boolean,
+        available: boolean
+    ) {
+        if (invalid) {
+            return "border-red-500";
+        }
+
+        if (available) {
+            return "border-green-500";
+        }
+
+        return "border-neutral-700";
+    }
+
+    // Register
+
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        if (!canSubmit) return;
+
         setError("");
-
-        // Validate password
-
-        const validation = passwordSchema.safeParse(password);
-
-        if (!validation.success) {
-            setError(validation.error.issues[0].message);
-            return;
-        }
-
-        // Confirm password
-
-        if (password !== confirmPassword) {
-            setError("Passwords do not match");
-            return;
-        }
-
-        // Security verification
-
-        if (!turnstileToken) {
-            setError("Please complete the security verification");
-            return;
-        }
-
         setLoading(true);
 
         try {
             await register({
-                username,
-                email,
+                username: username.value,
+                email: email.value,
                 password,
                 confirmPassword,
                 turnstileToken,
@@ -86,11 +110,16 @@ function Register() {
                     Create your account
                 </p>
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form
+                    onSubmit={handleSubmit}
+                    noValidate
+                    className="space-y-4"
+                >
 
                     {/* Username */}
 
                     <div>
+
                         <label htmlFor="username">
                             Username
                         </label>
@@ -98,20 +127,43 @@ function Register() {
                         <input
                             id="username"
                             type="text"
-                            value={username}
-                            onChange={event => setUsername(event.target.value)}
+                            value={username.value}
+                            onChange={event => username.changeValue(event.target.value)}
                             autoComplete="username"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             minLength={3}
                             maxLength={30}
-                            pattern="[a-zA-Z0-9_]+"
                             required
-                            className="w-full mt-1 p-3 rounded border border-neutral-700 bg-neutral-900"
+                            disabled={loading}
+                            aria-invalid={username.invalid}
+                            aria-describedby="username-feedback"
+                            className={`${inputStyle} ${getFieldColor(
+                                username.invalid,
+                                username.status === "available"
+                            )}`}
                         />
+
+                        <p
+                            id="username-feedback"
+                            aria-live="polite"
+                            className={`mt-1 min-h-4 text-xs ${
+                                username.invalid
+                                    ? "text-red-400"
+                                    : username.status === "available"
+                                        ? "text-green-400"
+                                        : "text-neutral-400"
+                            }`}
+                        >
+                            {username.message}
+                        </p>
+
                     </div>
 
                     {/* Email */}
 
                     <div>
+
                         <label htmlFor="email">
                             Email
                         </label>
@@ -119,18 +171,42 @@ function Register() {
                         <input
                             id="email"
                             type="email"
-                            value={email}
-                            onChange={event => setEmail(event.target.value)}
+                            value={email.value}
+                            onChange={event => email.changeValue(event.target.value)}
                             autoComplete="email"
+                            autoCapitalize="none"
+                            spellCheck={false}
                             maxLength={254}
                             required
-                            className="w-full mt-1 p-3 rounded border border-neutral-700 bg-neutral-900"
+                            disabled={loading}
+                            aria-invalid={email.invalid}
+                            aria-describedby="email-feedback"
+                            className={`${inputStyle} ${getFieldColor(
+                                email.invalid,
+                                email.status === "available"
+                            )}`}
                         />
+
+                        <p
+                            id="email-feedback"
+                            aria-live="polite"
+                            className={`mt-1 min-h-4 text-xs ${
+                                email.invalid
+                                    ? "text-red-400"
+                                    : email.status === "available"
+                                        ? "text-green-400"
+                                        : "text-neutral-400"
+                            }`}
+                        >
+                            {email.message}
+                        </p>
+
                     </div>
 
                     {/* Password */}
 
                     <div>
+
                         <label htmlFor="password">
                             Password
                         </label>
@@ -143,17 +219,74 @@ function Register() {
                             minLength={8}
                             maxLength={128}
                             required
+                            disabled={loading}
+                            aria-invalid={Boolean(password) && !passwordValid}
+                            aria-describedby="password-requirements"
+                            className="aria-invalid:border-red-500"
                         />
 
-                        <p className="text-xs text-neutral-400 mt-1">
-                            At least 8 characters, including a letter,
-                            a number and a special character.
-                        </p>
+                        {/* Live password requirements */}
+
+                        <ul
+                            id="password-requirements"
+                            className="mt-3 space-y-1.5"
+                        >
+
+                            {passwordRequirements.map(requirement => {
+                                const valid = requirement.validate(password);
+
+                                return (
+                                    <li
+                                        key={requirement.label}
+                                        className={`flex items-center gap-2 text-xs transition-colors ${
+                                            valid
+                                                ? "text-green-400"
+                                                : password.length > 0
+                                                    ? "text-red-400"
+                                                    : "text-neutral-500"
+                                        }`}
+                                    >
+
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            className="h-4 w-4 shrink-0"
+                                            aria-hidden="true"
+                                        >
+                                            {valid ? (
+                                                <path d="m5 12 4 4L19 6" />
+                                            ) : password.length > 0 ? (
+                                                <>
+                                                    <path d="m6 6 12 12" />
+                                                    <path d="M18 6 6 18" />
+                                                </>
+                                            ) : (
+                                                <circle cx="12" cy="12" r="3" />
+                                            )}
+                                        </svg>
+
+                                        <span className="sr-only">
+                                            {valid ? "Met: " : "Not met: "}
+                                        </span>
+
+                                        {requirement.label}
+
+                                    </li>
+                                );
+                            })}
+
+                        </ul>
+
                     </div>
 
                     {/* Confirm password */}
 
                     <div>
+
                         <label htmlFor="confirm-password">
                             Confirm password
                         </label>
@@ -166,10 +299,65 @@ function Register() {
                             minLength={8}
                             maxLength={128}
                             required
+                            disabled={loading}
+                            aria-invalid={confirmationInvalid}
+                            aria-describedby="confirmation-feedback"
+                            className="aria-invalid:border-red-500"
                         />
+
+                        <div
+                            id="confirmation-feedback"
+                            aria-live="polite"
+                            className="mt-2 min-h-4 text-xs"
+                        >
+
+                            {confirmationInvalid && (
+                                <p className="flex items-center gap-2 text-red-400">
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        className="h-4 w-4"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="m6 6 12 12" />
+                                        <path d="M18 6 6 18" />
+                                    </svg>
+
+                                    Passwords do not match
+
+                                </p>
+                            )}
+
+                            {passwordsMatch && (
+                                <p className="flex items-center gap-2 text-green-400">
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="h-4 w-4"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="m5 12 4 4L19 6" />
+                                    </svg>
+
+                                    Passwords match
+
+                                </p>
+                            )}
+
+                        </div>
+
                     </div>
 
-                    {/* Error message */}
+                    {/* Registration error */}
 
                     {error && (
                         <p role="alert" className="text-red-400 text-sm">
@@ -195,8 +383,8 @@ function Register() {
 
                     <button
                         type="submit"
-                        disabled={loading || !turnstileToken}
-                        className="w-full bg-orange-500 hover:bg-orange-600 text-black font-medium p-3 rounded disabled:opacity-50"
+                        disabled={!canSubmit}
+                        className="w-full cursor-pointer rounded bg-orange-500 p-3 font-medium text-black transition-colors hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         {loading
                             ? "Creating account..."
