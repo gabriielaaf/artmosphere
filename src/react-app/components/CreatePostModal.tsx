@@ -5,7 +5,7 @@ import { searchSeries } from "../services/series";
 import { searchMusic, formatArtists } from "../services/music";
 import { searchBooks, formatAuthors } from "../services/books";
 import { getProfileImageUrl } from "../services/profile";
-import { POST_MAX_CONTENT_LENGTH } from "../../shared/types/post.types";
+import { POST_MAX_CONTENT_LENGTH, POST_MAX_IMAGE_SIZE } from "../../shared/types/post.types";
 import type { Post, PostCulturalReference } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 import type { Profile } from "../services/profile";
@@ -13,15 +13,15 @@ import type { Profile } from "../services/profile";
 type Props = {
     onClose: () => void;
 } & (
-        {
-            profile: Profile;
-            post?: never;
-        } |
-        {
-            profile?: never;
-            post: Post;
-        }
-    );
+    {
+        profile: Profile;
+        post?: never;
+    } |
+    {
+        profile?: never;
+        post: Post;
+    }
+);
 
 interface SearchResult extends PostCulturalReference {
     title: string;
@@ -34,12 +34,18 @@ const categories: {
     value: LibraryItemType;
     label: string;
 }[] = [
-        { value: "movie", label: "Movies" },
-        { value: "tv_show", label: "Series" },
-        { value: "album", label: "Albums" },
-        { value: "track", label: "Tracks" },
-        { value: "book", label: "Books" },
-    ];
+    { value: "movie", label: "Movies" },
+    { value: "tv_show", label: "Series" },
+    { value: "album", label: "Albums" },
+    { value: "track", label: "Tracks" },
+    { value: "book", label: "Books" },
+];
+
+const IMAGE_TYPES = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+];
 
 // Search cultural content
 
@@ -169,8 +175,20 @@ export default function CreatePostModal(props: Props) {
         };
 
     const dialogRef = useRef<HTMLDialogElement>(null);
+    const imageInputRef = useRef<HTMLInputElement>(null);
+
+    // Publication content
 
     const [content, setContent] = useState(post?.content ?? "");
+
+    // Image state
+
+    const [imageFile, setImageFile] = useState<File | null>(null);
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    const [removeExistingImage, setRemoveExistingImage] = useState(false);
+    const [imageError, setImageError] = useState("");
+
+    // Cultural attachment
 
     const [category, setCategory] = useState<LibraryItemType>(
         post?.item?.type ?? "movie"
@@ -193,7 +211,7 @@ export default function CreatePostModal(props: Props) {
                 imageUrl: post.item.image_url,
                 externalUrl:
                     post.item.type === "album" ||
-                        post.item.type === "track"
+                    post.item.type === "track"
                         ? `https://open.spotify.com/${post.item.type}/${encodeURIComponent(post.item.id)}`
                         : undefined,
             }
@@ -206,13 +224,40 @@ export default function CreatePostModal(props: Props) {
     const [publishing, setPublishing] = useState(false);
     const [published, setPublished] = useState(false);
 
+    // Current image
+
+    const existingImage = post?.image_url ?? null;
+
+    const currentImage = imageFile
+        ? imagePreview
+        : removeExistingImage
+            ? null
+            : existingImage;
+
+    const hasImage =
+        imageFile !== null ||
+        (
+            existingImage !== null &&
+            !removeExistingImage
+        );
+
+    // Detect publication changes
+
     const itemChanged =
         selected?.type !== post?.item?.type ||
         selected?.id !== post?.item?.id;
 
+    const imageChanged =
+        imageFile !== null ||
+        (
+            existingImage !== null &&
+            removeExistingImage
+        );
+
     const hasChanges =
         content.trim() !== post?.content ||
-        itemChanged;
+        itemChanged ||
+        imageChanged;
 
     const canPublish =
         !publishing &&
@@ -221,7 +266,7 @@ export default function CreatePostModal(props: Props) {
         (
             content.trim().length > 0 ||
             selected !== null ||
-            Boolean(post?.image_url)
+            hasImage
         ) &&
         content.trim().length <= POST_MAX_CONTENT_LENGTH;
 
@@ -244,6 +289,23 @@ export default function CreatePostModal(props: Props) {
             }
         };
     }, []);
+
+    // Generate temporary local image preview
+
+    useEffect(() => {
+        if (!imageFile) {
+            setImagePreview(null);
+            return;
+        }
+
+        const url = URL.createObjectURL(imageFile);
+
+        setImagePreview(url);
+
+        return () => {
+            URL.revokeObjectURL(url);
+        };
+    }, [imageFile]);
 
     // Search with debounce
 
@@ -284,6 +346,70 @@ export default function CreatePostModal(props: Props) {
             controller.abort();
         };
     }, [category, query, selected, published]);
+
+    // Select image
+
+    function selectImage(file: File) {
+        if (publishing) return;
+
+        setImageError("");
+        setPublishError("");
+
+        if (!IMAGE_TYPES.includes(file.type)) {
+            setImageError(
+                "Please select a JPEG, PNG or WebP image."
+            );
+
+            return;
+        }
+
+        if (file.size === 0) {
+            setImageError("The selected image is empty.");
+
+            return;
+        }
+
+        if (file.size > POST_MAX_IMAGE_SIZE) {
+            setImageError(
+                "The image cannot exceed 5 MB."
+            );
+
+            return;
+        }
+
+        setImageFile(file);
+        setRemoveExistingImage(false);
+    }
+
+    // Remove image
+
+    function removeImage() {
+        if (publishing) return;
+
+        setImageFile(null);
+        setRemoveExistingImage(Boolean(existingImage));
+        setImageError("");
+        setPublishError("");
+
+        if (imageInputRef.current) {
+            imageInputRef.current.value = "";
+        }
+    }
+
+    // Restore the original image
+
+    function restoreImage() {
+        if (publishing || !existingImage) return;
+
+        setImageFile(null);
+        setRemoveExistingImage(false);
+        setImageError("");
+        setPublishError("");
+
+        if (imageInputRef.current) {
+            imageInputRef.current.value = "";
+        }
+    }
 
     // Change search category
 
@@ -349,14 +475,28 @@ export default function CreatePostModal(props: Props) {
 
         try {
             if (post) {
-                const updated = await updatePost(post.id, {
-                    ...(content.trim() !== post.content && {
-                        content: content.trim(),
-                    }),
-                    ...(itemChanged && {
-                        item,
-                    }),
-                });
+
+                // Update only modified fields
+
+                const updated = await updatePost(
+                    post.id,
+                    {
+                        ...(content.trim() !== post.content && {
+                            content: content.trim(),
+                        }),
+
+                        ...(itemChanged && {
+                            item,
+                        }),
+
+                        ...(removeExistingImage &&
+                            existingImage &&
+                            !imageFile && {
+                                remove_image: true as const,
+                            }),
+                    },
+                    imageFile ?? undefined
+                );
 
                 window.dispatchEvent(
                     new CustomEvent<Post>("artmosphere:post-updated", {
@@ -367,10 +507,16 @@ export default function CreatePostModal(props: Props) {
                 onClose();
 
             } else {
-                const created = await createPost({
-                    content: content.trim(),
-                    item,
-                });
+
+                // Create new publication
+
+                const created = await createPost(
+                    {
+                        content: content.trim(),
+                        item,
+                    },
+                    imageFile ?? undefined
+                );
 
                 window.dispatchEvent(
                     new CustomEvent<Post>("artmosphere:post-created", {
@@ -378,6 +524,7 @@ export default function CreatePostModal(props: Props) {
                     })
                 );
 
+                setImageFile(null);
                 setPublished(true);
             }
 
@@ -572,6 +719,187 @@ export default function CreatePostModal(props: Props) {
 
                         </div>
 
+                        {/* Publication photo */}
+
+                        <section className="border-t border-border pt-5">
+
+                            <div className="flex items-center justify-between gap-3">
+
+                                <h3 className="text-sm font-semibold">
+                                    Add photo
+                                </h3>
+
+                                <span className="text-xs text-muted">
+                                    Optional
+                                </span>
+
+                            </div>
+
+                            {/* Hidden file input */}
+
+                            <input
+                                ref={imageInputRef}
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                disabled={publishing}
+                                aria-label="Select publication photo"
+                                className="hidden"
+                                onChange={event => {
+                                    const file = event.target.files?.[0];
+
+                                    if (file) {
+                                        selectImage(file);
+                                    }
+
+                                    event.target.value = "";
+                                }}
+                            />
+
+                            {hasImage ? (
+
+                                /* Image preview */
+
+                                <div className="mt-4 overflow-hidden rounded-md border border-border bg-surface">
+
+                                    {currentImage && (
+
+                                        <img
+                                            src={currentImage}
+                                            alt="Publication photo preview"
+                                            className="max-h-80 w-full bg-background object-contain"
+                                        />
+
+                                    )}
+
+                                    <div className="flex items-center justify-between gap-4 border-t border-border px-4 py-3">
+
+                                        <div className="min-w-0">
+
+                                            <p className="truncate text-sm font-medium">
+
+                                                {imageFile
+                                                    ? imageFile.name
+                                                    : "Attached photo"}
+
+                                            </p>
+
+                                            {imageFile && (
+                                                <p className="mt-1 text-xs text-muted">
+                                                    {(imageFile.size / 1024 / 1024).toFixed(2)} MB
+                                                </p>
+                                            )}
+
+                                        </div>
+
+                                        <div className="flex shrink-0 items-center gap-4">
+
+                                            <button
+                                                type="button"
+                                                disabled={publishing}
+                                                onClick={() => imageInputRef.current?.click()}
+                                                className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40"
+                                            >
+                                                Replace
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                disabled={publishing}
+                                                onClick={removeImage}
+                                                className="cursor-pointer text-sm text-red-400 transition-colors hover:text-red-300 disabled:opacity-40"
+                                            >
+                                                Remove
+                                            </button>
+
+                                        </div>
+
+                                    </div>
+
+                                </div>
+
+                            ) : (
+
+                                /* Select photo */
+
+                                <button
+                                    type="button"
+                                    disabled={publishing}
+                                    onClick={() => imageInputRef.current?.click()}
+                                    className="mt-4 flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-md border border-dashed border-border bg-surface px-4 py-6 transition-colors hover:border-primary hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40"
+                                >
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="h-8 w-8 text-primary"
+                                        aria-hidden="true"
+                                    >
+
+                                        <rect
+                                            x="3"
+                                            y="3"
+                                            width="18"
+                                            height="18"
+                                            rx="2"
+                                        />
+
+                                        <circle
+                                            cx="8.5"
+                                            cy="8.5"
+                                            r="1.5"
+                                        />
+
+                                        <path d="m21 15-5-5L5 21" />
+
+                                    </svg>
+
+                                    <span className="text-sm font-medium">
+                                        Select a photo
+                                    </span>
+
+                                    <span className="text-xs text-muted">
+                                        JPEG, PNG, WebP · Max. 5 MB
+                                    </span>
+
+                                </button>
+
+                            )}
+
+                            {/* Restore original photo */}
+
+                            {existingImage &&
+                                (removeExistingImage || imageFile) && (
+
+                                <button
+                                    type="button"
+                                    disabled={publishing}
+                                    onClick={restoreImage}
+                                    className="mt-3 cursor-pointer text-sm text-primary transition-colors hover:text-primary-hover disabled:opacity-40"
+                                >
+                                    Restore original photo
+                                </button>
+
+                            )}
+
+                            {/* Image validation error */}
+
+                            {imageError && (
+
+                                <p
+                                    role="alert"
+                                    className="mt-3 text-sm text-red-400"
+                                >
+                                    {imageError}
+                                </p>
+
+                            )}
+
+                        </section>
+
                         {/* Cultural attachment */}
 
                         <section className="border-t border-border pt-5">
@@ -611,6 +939,7 @@ export default function CreatePostModal(props: Props) {
                                     </div>
 
                                     {selected.externalUrl && (
+
                                         <a
                                             href={selected.externalUrl}
                                             target="_blank"
@@ -619,6 +948,7 @@ export default function CreatePostModal(props: Props) {
                                         >
                                             Open on Spotify ↗
                                         </a>
+
                                     )}
 
                                 </div>
@@ -635,19 +965,22 @@ export default function CreatePostModal(props: Props) {
                                     >
 
                                         {categories.map(item => (
+
                                             <button
                                                 key={item.value}
                                                 type="button"
                                                 aria-pressed={category === item.value}
                                                 disabled={publishing}
                                                 onClick={() => changeCategory(item.value)}
-                                                className={`shrink-0 cursor-pointer border-b-2 pb-3 text-sm transition-colors ${category === item.value
+                                                className={`shrink-0 cursor-pointer border-b-2 pb-3 text-sm transition-colors ${
+                                                    category === item.value
                                                         ? "border-primary font-semibold text-primary"
                                                         : "border-transparent text-muted hover:text-foreground"
-                                                    }`}
+                                                }`}
                                             >
                                                 {item.label}
                                             </button>
+
                                         ))}
 
                                     </nav>
@@ -675,6 +1008,11 @@ export default function CreatePostModal(props: Props) {
                                             value={query}
                                             disabled={publishing}
                                             onChange={event => changeQuery(event.target.value)}
+                                            onKeyDown={event => {
+                                                if (event.key === "Enter") {
+                                                    event.preventDefault();
+                                                }
+                                            }}
                                             placeholder="Search for a cultural item..."
                                             className="min-w-0 flex-1 bg-transparent py-3 text-sm outline-none placeholder:text-muted"
                                         />
@@ -714,6 +1052,7 @@ export default function CreatePostModal(props: Props) {
                                             ) : (
 
                                                 results.map(item => (
+
                                                     <div
                                                         key={`${item.type}:${item.id}`}
                                                         className="border-b border-border last:border-b-0"
@@ -738,6 +1077,7 @@ export default function CreatePostModal(props: Props) {
                                                         </button>
 
                                                         {item.externalUrl && (
+
                                                             <a
                                                                 href={item.externalUrl}
                                                                 target="_blank"
@@ -746,9 +1086,11 @@ export default function CreatePostModal(props: Props) {
                                                             >
                                                                 Open on Spotify ↗
                                                             </a>
+
                                                         )}
 
                                                     </div>
+
                                                 ))
 
                                             )}
@@ -767,29 +1109,37 @@ export default function CreatePostModal(props: Props) {
 
                                 {(activeCategory === "movie" ||
                                     activeCategory === "tv_show") && (
-                                        <span>Content provided by TMDB</span>
-                                    )}
+
+                                    <span>
+                                        Content provided by TMDB
+                                    </span>
+
+                                )}
 
                                 {activeCategory === "book" && (
-                                    <span>Content provided by Hardcover</span>
+
+                                    <span>
+                                        Content provided by Hardcover
+                                    </span>
+
                                 )}
 
                                 {(activeCategory === "album" ||
                                     activeCategory === "track") && (
 
-                                        <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-2">
 
-                                            <span>Content provided by</span>
+                                        <span>Content provided by</span>
 
-                                            <img
-                                                src="/spotify-logo-white.svg"
-                                                alt="Spotify"
-                                                className="h-6 w-auto"
-                                            />
+                                        <img
+                                            src="/spotify-logo-white.svg"
+                                            alt="Spotify"
+                                            className="h-6 w-auto"
+                                        />
 
-                                        </div>
+                                    </div>
 
-                                    )}
+                                )}
 
                             </div>
 
@@ -798,12 +1148,14 @@ export default function CreatePostModal(props: Props) {
                         {/* Publication error */}
 
                         {publishError && (
+
                             <p
                                 role="alert"
                                 className="text-sm text-red-400"
                             >
                                 {publishError}
                             </p>
+
                         )}
 
                     </div>

@@ -13,8 +13,13 @@ interface PostRow {
     external_id: string | null;
     item_title: string | null;
     item_image_url: string | null;
+    image_key: string | null;
     created_at: number;
     updated_at: number;
+}
+
+interface PostImageRow {
+    image_key: string | null;
 }
 
 // Common publication query
@@ -38,6 +43,7 @@ const POST_SELECT = `
         er.external_id,
         ci.title AS item_title,
         ci.image_url AS item_image_url,
+        p.image_key,
         p.created_at,
         p.updated_at
 
@@ -109,7 +115,11 @@ function mapPost(row: PostRow): Post {
             }
             : null,
 
-        image_url: null,
+        image_url: row.image_key
+            ? `/api/posts/${row.id}/image?v=${encodeURIComponent(
+                row.image_key.split("/").pop() ?? ""
+            )}`
+            : null,
 
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -122,20 +132,23 @@ export async function insertPost(
     database: D1Database,
     userId: number,
     content: string,
-    culturalItemId: number | null
+    culturalItemId: number | null,
+    imageKey: string | null = null
 ): Promise<number> {
     const row = await database.prepare(`
         INSERT INTO posts (
             user_id,
             content,
-            cultural_item_id
+            cultural_item_id,
+            image_key
         )
-        VALUES (?, ?, ?)
+        VALUES (?, ?, ?, ?)
         RETURNING id
     `).bind(
         userId,
         content,
-        culturalItemId
+        culturalItemId,
+        imageKey
     ).first<{ id: number }>();
 
     if (!row) {
@@ -162,6 +175,27 @@ export async function getVisiblePost(
     ).first<PostRow>();
 
     return row ? mapPost(row) : null;
+}
+
+// Get a visible publication image
+
+export async function getVisiblePostImage(
+    database: D1Database,
+    viewerId: number,
+    postId: number
+): Promise<PostImageRow | null> {
+    return database.prepare(`
+        SELECT p.image_key
+
+        ${POST_FROM}
+
+        WHERE ${CAN_VIEW}
+        AND p.id = ?2
+        AND p.image_key IS NOT NULL
+    `).bind(
+        viewerId,
+        postId
+    ).first<PostImageRow>();
 }
 
 // Get paginated publications from a user
@@ -233,6 +267,41 @@ export async function ownsPost(
     return row !== null;
 }
 
+// Get an owned publication image reference
+
+export async function getOwnedPostImage(
+    database: D1Database,
+    userId: number,
+    postId: number
+): Promise<PostImageRow | null> {
+    return database.prepare(`
+        SELECT image_key
+        FROM posts
+        WHERE user_id = ?
+        AND id = ?
+    `).bind(
+        userId,
+        postId
+    ).first<PostImageRow>();
+}
+
+// Check whether an image is referenced
+
+export async function isPostImageReferenced(
+    database: D1Database,
+    imageKey: string
+): Promise<boolean> {
+    const row = await database.prepare(`
+        SELECT id
+        FROM posts
+        WHERE image_key = ?
+    `).bind(
+        imageKey
+    ).first<{ id: number }>();
+
+    return row !== null;
+}
+
 // Update an owned publication
 
 export async function updateOwnedPost(
@@ -240,7 +309,9 @@ export async function updateOwnedPost(
     userId: number,
     postId: number,
     content: string | undefined,
-    culturalItemId: number | null | undefined
+    culturalItemId: number | null | undefined,
+    imageKey: string | null | undefined,
+    previousImageKey: string | null
 ): Promise<boolean> {
     const result = await database.prepare(`
         UPDATE posts
@@ -252,10 +323,20 @@ export async function updateOwnedPost(
                 ELSE cultural_item_id
             END,
 
+            image_key = CASE
+                WHEN ?6 = 1 THEN ?7
+                ELSE image_key
+            END,
+
             updated_at = unixepoch()
 
         WHERE user_id = ?4
         AND id = ?5
+
+        AND (
+            ?6 = 0
+            OR image_key IS ?8
+        )
 
         AND (
             length(trim(
@@ -271,14 +352,22 @@ export async function updateOwnedPost(
                 END
             ) IS NOT NULL
 
-            OR image_key IS NOT NULL
+            OR (
+                CASE
+                    WHEN ?6 = 1 THEN ?7
+                    ELSE image_key
+                END
+            ) IS NOT NULL
         )
     `).bind(
         content ?? null,
         culturalItemId === undefined ? 0 : 1,
         culturalItemId ?? null,
         userId,
-        postId
+        postId,
+        imageKey === undefined ? 0 : 1,
+        imageKey ?? null,
+        previousImageKey
     ).run();
 
     return result.meta.changes > 0;
@@ -290,15 +379,14 @@ export async function deleteOwnedPost(
     database: D1Database,
     userId: number,
     postId: number
-): Promise<boolean> {
-    const result = await database.prepare(`
+): Promise<PostImageRow | null> {
+    return database.prepare(`
         DELETE FROM posts
         WHERE user_id = ?
         AND id = ?
+        RETURNING image_key
     `).bind(
         userId,
         postId
-    ).run();
-
-    return result.meta.changes > 0;
+    ).first<PostImageRow>();
 }

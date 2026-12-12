@@ -2,6 +2,7 @@ import type { LibraryItemType } from "./library.types";
 import type { PaginatedResponse } from "./cultural.types";
 
 export const POST_MAX_CONTENT_LENGTH = 2000;
+export const POST_MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
 // Cultural reference
 
@@ -51,6 +52,7 @@ export interface CreatePostInput {
 export interface UpdatePostInput {
     content?: string;
     item?: PostCulturalReference | null;
+    remove_image?: true;
 }
 
 // Paginated publications

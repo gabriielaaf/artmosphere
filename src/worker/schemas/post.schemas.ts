@@ -25,26 +25,15 @@ export const postIdSchema = z.string()
 export const createPostSchema = z.object({
     content: contentSchema.default(""),
     item: libraryItemSchema.nullable().default(null),
-}).strict().refine(
-    ({ content, item }) =>
-        content.length > 0 || item !== null,
-    {
-        message: "A post must contain text or a cultural item",
-    }
-);
+}).strict();
 
 // Update publication
 
 export const updatePostSchema = z.object({
     content: contentSchema.optional(),
     item: libraryItemSchema.nullable().optional(),
-}).strict().refine(
-    ({ content, item }) =>
-        content !== undefined || item !== undefined,
-    {
-        message: "At least one field must be provided",
-    }
-);
+    remove_image: z.literal(true).optional(),
+}).strict();
 
 // Publication pagination
 

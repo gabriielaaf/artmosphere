@@ -1,11 +1,13 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth.middleware";
 import { createPostSchema, updatePostSchema, postIdSchema, postListSchema } from "../schemas/post.schemas";
-import { PostError, createPost, getPost, listProfilePosts, updatePost, deletePost } from "../services/post.service";
+import { PostError, createPost, getPost, getPostImage, listProfilePosts, updatePost, deletePost } from "../services/post.service";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { SpotifyRequestError } from "../clients/spotify.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
+import { MAX_IMAGE_SIZE } from "../utils/image";
 
 const posts = new Hono<{
     Bindings: Env;
@@ -20,6 +22,12 @@ const posts = new Hono<{
 
 posts.use("*", requireAuth);
 
+posts.use("*", async (c, next) => {
+    c.header("Cache-Control", "private, no-store");
+
+    await next();
+});
+
 const usernameSchema = z.string()
     .trim()
     .toLowerCase()
@@ -27,11 +35,103 @@ const usernameSchema = z.string()
     .max(30)
     .regex(/^[a-z0-9_]+$/);
 
+// Publication request size limit
+
+const postBodyLimit = bodyLimit({
+    maxSize: MAX_IMAGE_SIZE + 64 * 1024,
+
+    onError: (c) => {
+        return c.json({
+            error: "Publication request is too large",
+        }, 413);
+    },
+});
+
+// Parse JSON or multipart publication data
+
+async function parsePostBody(
+    request: Request
+): Promise<{
+    data: unknown;
+    image?: File;
+}> {
+    const contentType =
+        request.headers.get("Content-Type") ?? "";
+
+    if (
+        !contentType.toLowerCase().startsWith(
+            "multipart/form-data"
+        )
+    ) {
+        return {
+            data: await request.json().catch(() => null),
+        };
+    }
+
+    let formData: FormData;
+
+    try {
+        formData = await request.formData();
+
+    } catch {
+        throw new PostError(
+            400,
+            "Invalid form data"
+        );
+    }
+
+    const rawData = formData.get("data");
+    const image = formData.get("image");
+
+    if (
+        typeof rawData !== "string" ||
+        formData.getAll("data").length !== 1 ||
+        formData.getAll("image").length > 1
+    ) {
+        throw new PostError(
+            400,
+            "Invalid publication data"
+        );
+    }
+
+    if (
+        image !== null &&
+        !(image instanceof File)
+    ) {
+        throw new PostError(
+            400,
+            "Invalid image file"
+        );
+    }
+
+    let data: unknown;
+
+    try {
+        data = JSON.parse(rawData);
+
+    } catch {
+        throw new PostError(
+            400,
+            "Invalid publication data"
+        );
+    }
+
+    return {
+        data,
+        image: image instanceof File
+            ? image
+            : undefined,
+    };
+}
+
 // Create publication
 
-posts.post("/", async (c) => {
-    const body = await c.req.json().catch(() => null);
-    const validation = createPostSchema.safeParse(body);
+posts.post("/", postBodyLimit, async (c) => {
+    const { data, image } = await parsePostBody(
+        c.req.raw
+    );
+
+    const validation = createPostSchema.safeParse(data);
 
     if (!validation.success) {
         return c.json({
@@ -45,7 +145,8 @@ posts.post("/", async (c) => {
     const post = await createPost(
         c.env,
         user.id,
-        validation.data
+        validation.data,
+        image
     );
 
     return c.json(post, 201);
@@ -82,6 +183,28 @@ posts.get("/user/:username", async (c) => {
     return c.json(result);
 });
 
+// Get publication image
+
+posts.get("/:id/image", async (c) => {
+    const validation = postIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid publication ID",
+        }, 400);
+    }
+
+    const user = c.get("user");
+
+    return getPostImage(
+        c.env,
+        user.id,
+        validation.data
+    );
+});
+
 // Get publication
 
 posts.get("/:id", async (c) => {
@@ -108,19 +231,22 @@ posts.get("/:id", async (c) => {
 
 // Update publication
 
-posts.patch("/:id", async (c) => {
+posts.patch("/:id", postBodyLimit, async (c) => {
     const id = postIdSchema.safeParse(
         c.req.param("id")
     );
-
-    const body = await c.req.json().catch(() => null);
-    const validation = updatePostSchema.safeParse(body);
 
     if (!id.success) {
         return c.json({
             error: "Invalid publication ID",
         }, 400);
     }
+
+    const { data, image } = await parsePostBody(
+        c.req.raw
+    );
+
+    const validation = updatePostSchema.safeParse(data);
 
     if (!validation.success) {
         return c.json({
@@ -135,7 +261,8 @@ posts.patch("/:id", async (c) => {
         c.env,
         user.id,
         id.data,
-        validation.data
+        validation.data,
+        image
     );
 
     return c.json(post);

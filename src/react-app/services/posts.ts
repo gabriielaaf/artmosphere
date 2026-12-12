@@ -1,24 +1,50 @@
 import type { Post, PostListResponse, CreatePostInput, UpdatePostInput } from "../../shared/types/post.types";
 
+// Prepare publication request
+
+function preparePostBody(
+    data: CreatePostInput | UpdatePostInput,
+    image?: File
+): object | FormData {
+    if (!image) {
+        return data;
+    }
+
+    const formData = new FormData();
+
+    formData.append("data", JSON.stringify(data));
+    formData.append("image", image);
+
+    return formData;
+}
+
 // Shared posts request
 
 async function requestPosts<T>(
     path = "",
     method = "GET",
-    body?: object,
+    body?: object | FormData,
     signal?: AbortSignal
 ): Promise<T> {
+    const isFormData = body instanceof FormData;
+
     const response = await fetch(`/api/posts${path}`, {
         method,
         credentials: "same-origin",
         cache: "no-store",
         signal,
-        ...(body !== undefined && {
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(body),
-        }),
+        ...(body !== undefined && (
+            isFormData
+                ? {
+                    body,
+                }
+                : {
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify(body),
+                }
+        )),
     });
 
     if (response.status === 401) {
@@ -42,8 +68,15 @@ async function requestPosts<T>(
 
 // Create post
 
-export function createPost(data: CreatePostInput) {
-    return requestPosts<Post>("", "POST", data);
+export function createPost(
+    data: CreatePostInput,
+    image?: File
+) {
+    return requestPosts<Post>(
+        "",
+        "POST",
+        preparePostBody(data, image)
+    );
 }
 
 // Get post
@@ -85,12 +118,13 @@ export function getProfilePosts(
 
 export function updatePost(
     id: number,
-    data: UpdatePostInput
+    data: UpdatePostInput,
+    image?: File
 ) {
     return requestPosts<Post>(
         `/${id}`,
         "PATCH",
-        data
+        preparePostBody(data, image)
     );
 }
 
