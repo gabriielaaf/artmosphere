@@ -1,0 +1,44 @@
+export const PREFERENCE_CATEGORIES = [
+    "movie",
+    "tv_show",
+    "music",
+    "book",
+] as const;
+
+export type PreferenceCategory =
+    typeof PREFERENCE_CATEGORIES[number];
+
+export type CulturalPreferences =
+    Record<PreferenceCategory, string[]>;
+
+export interface PreferencesState {
+    onboarding_step: number;
+    preferences: CulturalPreferences;
+}
+
+export const MUSIC_PREFERENCE_GENRES = [
+    "pop",
+    "rock",
+    "hip-hop",
+    "indie",
+    "jazz",
+    "electronic",
+    "classical",
+    "metal",
+    "r&b",
+    "portuguese pop",
+    "fado",
+] as const;
+
+export const BOOK_PREFERENCE_GENRES = [
+    "fiction",
+    "fantasy",
+    "science_fiction",
+    "romance",
+    "mystery",
+    "horror",
+    "history",
+    "biography",
+    "adventure",
+    "poetry",
+] as const;

@@ -10,6 +10,7 @@ import series from "./routes/series.routes";
 import music from "./routes/music.routes";
 import books from "./routes/book.routes";
 import library from "./routes/library.routes";
+import preferences from "./routes/preferences.routes";
 
 const app = new Hono<{ Bindings: Env }>();
 
@@ -35,6 +36,7 @@ app.route("/api/series", series);
 app.route("/api/music", music);
 app.route("/api/books", books);
 app.route("/api/library", library);
+app.route("/api/preferences", preferences);
 
 export default {
     fetch: app.fetch,
