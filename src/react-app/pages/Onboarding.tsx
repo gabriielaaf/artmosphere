@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { getMovieGenres, getMovieGenreArtwork } from "../services/movies";
 import { getSeriesGenres, getSeriesGenreArtwork } from "../services/series";
+import { getMusicGenreArtwork } from "../services/music";
 import { updatePreferences } from "../services/preferences";
 import { logout } from "../services/auth";
 import { PREFERENCE_CATEGORIES, MUSIC_PREFERENCE_GENRES, BOOK_PREFERENCE_GENRES, CUSTOM_SERIES_GENRES } from "../../shared/types/preferences.types";
@@ -36,6 +37,7 @@ interface GenreOption {
     label: string;
     imageUrl?: string | null;
     artworkTitle?: string | null;
+    externalUrl?: string | null;
 }
 
 const categoryIcons: Record<PreferenceCategory, string[]> = {
@@ -62,9 +64,12 @@ const categoryIcons: Record<PreferenceCategory, string[]> = {
     ],
 };
 
+// Format genre labels
+
 function formatGenre(value: string) {
     if (value === "r&b") return "R&B";
     if (value === "hip-hop") return "Hip-Hop";
+    if (value === "k-pop") return "K-Pop";
 
     return value
         .replace(/_/g, " ")
@@ -105,8 +110,6 @@ async function getGenreOptions(
 
     // Series
 
-    // Series
-
     if (category === "tv_show") {
         try {
             const genres = await getSeriesGenreArtwork(signal);
@@ -137,13 +140,39 @@ async function getGenreOptions(
         }
     }
 
-    // Music and books
+    // Music
 
-    const genres = category === "music"
-        ? MUSIC_PREFERENCE_GENRES
-        : BOOK_PREFERENCE_GENRES;
+    if (category === "music") {
+        try {
+            const genres = await getMusicGenreArtwork(signal);
 
-    return genres.map(value => ({
+            return MUSIC_PREFERENCE_GENRES.map(value => {
+                const artwork = genres.find(
+                    genre => genre.id === value
+                );
+
+                return {
+                    value,
+                    label: formatGenre(value),
+                    imageUrl: artwork?.image_url,
+                    artworkTitle: artwork?.artist_name,
+                    externalUrl: artwork?.spotify_url,
+                };
+            });
+
+        } catch {
+            signal.throwIfAborted();
+
+            return MUSIC_PREFERENCE_GENRES.map(value => ({
+                value,
+                label: formatGenre(value),
+            }));
+        }
+    }
+
+    // Books
+
+    return BOOK_PREFERENCE_GENRES.map(value => ({
         value,
         label: formatGenre(value),
     }));
@@ -176,11 +205,29 @@ function GenreStep({
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
 
-    const hasArtwork = category === "movie" || category === "tv_show";
+    const isMusic = category === "music";
 
-    const gridStyle = hasArtwork
-        ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
-        : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4";
+    const hasArtwork =
+        category === "movie" ||
+        category === "tv_show" ||
+        isMusic;
+
+    const gridStyle = isMusic
+        ? "grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 lg:gap-4"
+        : hasArtwork
+            ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
+            : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4";
+
+    const skeletonCount =
+        category === "movie"
+            ? 19
+            : category === "tv_show"
+                ? 18
+                : category === "music"
+                    ? MUSIC_PREFERENCE_GENRES.length
+                    : BOOK_PREFERENCE_GENRES.length;
+
+    // Load genres
 
     useEffect(() => {
         const controller = new AbortController();
@@ -212,6 +259,7 @@ function GenreStep({
             <div className="mt-8">
 
                 {error ? (
+
                     <div className="rounded-md border border-border p-6">
 
                         <p role="alert" className="text-sm text-red-400">
@@ -234,22 +282,29 @@ function GenreStep({
 
                 ) : options === null ? (
 
+                    /* Loading skeleton */
+
                     <div
                         role="status"
                         aria-label="Loading genres"
                         className={gridStyle}
                     >
+
                         {Array.from({
-                            length: category === "movie" ? 19 : category === "tv_show" ? 18 : 12,
+                            length: skeletonCount,
                         }, (_, index) => (
                             <div
                                 key={index}
-                                className={`animate-pulse rounded-lg border border-border bg-surface ${hasArtwork
-                                    ? "aspect-[16/10] lg:aspect-[2/1]"
-                                    : "h-24"
-                                    }`}
+                                className={`animate-pulse rounded-lg border border-border bg-surface ${
+                                    isMusic
+                                        ? "aspect-square"
+                                        : hasArtwork
+                                            ? "aspect-[16/10] lg:aspect-[2/1]"
+                                            : "h-24"
+                                }`}
                             />
                         ))}
+
                     </div>
 
                 ) : (
@@ -259,6 +314,166 @@ function GenreStep({
                         {options.map(genre => {
                             const active = selected.includes(genre.value);
 
+                            // Music cards
+
+                            if (isMusic) {
+                                return (
+                                    <article
+                                        key={genre.value}
+                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${
+                                            active
+                                                ? "border-primary"
+                                                : "border-border hover:border-muted"
+                                        }`}
+                                    >
+
+                                        <button
+                                            type="button"
+                                            aria-pressed={active}
+                                            disabled={busy}
+                                            onClick={() => onToggle(genre.value)}
+                                            className="block w-full cursor-pointer text-left disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-primary"
+                                        >
+
+                                            {/* Artist photograph */}
+
+                                            <div className="flex aspect-square items-center justify-center bg-background p-1.5 lg:aspect-[5/4]">
+
+                                                {genre.imageUrl ? (
+
+                                                    <img
+                                                        src={genre.imageUrl}
+                                                        alt={genre.artworkTitle ?? ""}
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                        draggable={false}
+                                                        onError={event => {
+                                                            event.currentTarget.style.display = "none";
+                                                        }}
+                                                        className="h-full w-full rounded-sm object-contain"
+                                                    />
+
+                                                ) : (
+
+                                                    <svg
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="1.5"
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        className="h-10 w-10 text-muted"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <path d="M9 18V5l12-3v13" />
+                                                        <path d="M9 18a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z" />
+                                                        <path d="M21 15a3 3 0 1 1-3-3c1.7 0 3 1.3 3 3Z" />
+                                                    </svg>
+
+                                                )}
+
+                                            </div>
+
+                                            {/* Genre name */}
+
+                                            <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
+
+                                                <span className="text-sm font-semibold leading-tight sm:text-base">
+                                                    {genre.label}
+                                                </span>
+
+                                                {/* Selection indicator */}
+
+                                                <span
+                                                    aria-hidden="true"
+                                                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                                        active
+                                                            ? "border-primary bg-primary text-black"
+                                                            : "border-muted/40 text-muted"
+                                                    }`}
+                                                >
+
+                                                    {active ? (
+
+                                                        <svg
+                                                            viewBox="0 0 24 24"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            strokeWidth="2.5"
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            className="h-3.5 w-3.5"
+                                                        >
+                                                            <path d="m5 12 4 4L19 6" />
+                                                        </svg>
+
+                                                    ) : (
+
+                                                        <svg
+                                                            viewBox="0 0 24 24"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            strokeWidth="1.7"
+                                                            strokeLinecap="round"
+                                                            className="h-3.5 w-3.5"
+                                                        >
+                                                            <path d="M12 5v14M5 12h14" />
+                                                        </svg>
+
+                                                    )}
+
+                                                </span>
+
+                                            </div>
+
+                                        </button>
+
+                                        {/* Artist attribution */}
+
+                                        <div className="min-h-8 px-3 pb-2.5">
+
+                                            {genre.externalUrl && genre.artworkTitle && (
+
+                                                <a
+                                                    href={genre.externalUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    aria-label={`Open ${genre.artworkTitle} on Spotify`}
+                                                    className="flex items-center gap-1 text-xs text-muted transition-colors hover:text-foreground hover:underline"
+                                                >
+
+                                                    <span
+                                                        className="truncate"
+                                                        title={genre.artworkTitle}
+                                                    >
+                                                        {genre.artworkTitle}
+                                                    </span>
+
+                                                    <svg
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="1.5"
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        className="h-3 w-3 shrink-0"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <path d="M7 17 17 7M7 7h10v10" />
+                                                    </svg>
+
+                                                </a>
+
+                                            )}
+
+                                        </div>
+
+                                    </article>
+                                );
+                            }
+
+                            // Movie, series and book cards
+
                             return (
                                 <button
                                     key={genre.value}
@@ -267,18 +482,21 @@ function GenreStep({
                                     disabled={busy}
                                     title={genre.artworkTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${hasArtwork
-                                        ? "aspect-[16/10] lg:aspect-[2/1]"
-                                        : "min-h-24"
-                                        } ${active
+                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${
+                                        hasArtwork
+                                            ? "aspect-[16/10] lg:aspect-[2/1]"
+                                            : "min-h-24"
+                                    } ${
+                                        active
                                             ? "border-primary bg-primary/10"
                                             : "border-border bg-surface hover:border-muted"
-                                        }`}
+                                    }`}
                                 >
 
-                                    {/* Movie backdrop */}
+                                    {/* Backdrop */}
 
                                     {genre.imageUrl && (
+
                                         <img
                                             src={genre.imageUrl}
                                             alt=""
@@ -290,23 +508,27 @@ function GenreStep({
                                             }}
                                             className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                                         />
+
                                     )}
 
-                                    {/* Subtle overlay for text readability */}
+                                    {/* Dark overlay */}
 
                                     {genre.imageUrl && (
+
                                         <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/90 via-black/10 to-transparent" />
+
                                     )}
 
                                     {/* Genre name */}
 
                                     <span
-                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${genre.imageUrl
-                                            ? "text-white"
-                                            : active
-                                                ? "text-primary"
-                                                : "text-foreground"
-                                            }`}
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
+                                            genre.imageUrl
+                                                ? "text-white"
+                                                : active
+                                                    ? "text-primary"
+                                                    : "text-foreground"
+                                        }`}
                                     >
                                         {genre.label}
                                     </span>
@@ -314,6 +536,7 @@ function GenreStep({
                                     {/* Selected indicator */}
 
                                     {active && (
+
                                         <span className="absolute right-3 top-3 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-black">
 
                                             <svg
@@ -330,6 +553,7 @@ function GenreStep({
                                             </svg>
 
                                         </span>
+
                                     )}
 
                                 </button>
@@ -352,6 +576,7 @@ function GenreStep({
                 <div className="flex items-center gap-3">
 
                     {selected.length > 0 && (
+
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-black">
 
                             <svg
@@ -368,6 +593,7 @@ function GenreStep({
                             </svg>
 
                         </span>
+
                     )}
 
                     <span className="text-sm font-medium text-foreground sm:text-base">
@@ -446,6 +672,7 @@ function GenreStep({
                                 : "Continue"}
 
                         {!busy && (
+
                             <svg
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -459,6 +686,7 @@ function GenreStep({
                                 <path d="M5 12h14" />
                                 <path d="m12 5 7 7-7 7" />
                             </svg>
+
                         )}
 
                     </button>
@@ -605,10 +833,11 @@ export default function Onboarding() {
                         {steps.map((item, index) => (
                             <div
                                 key={item.label}
-                                className={`flex items-center ${index < total - 1
-                                    ? "flex-1"
-                                    : ""
-                                    }`}
+                                className={`flex items-center ${
+                                    index < total - 1
+                                        ? "flex-1"
+                                        : ""
+                                }`}
                             >
 
                                 <span
@@ -618,19 +847,23 @@ export default function Onboarding() {
                                             ? "step"
                                             : undefined
                                     }
-                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${index <= step
-                                        ? "border-primary bg-primary"
-                                        : "border-muted/40 bg-background"
-                                        }`}
+                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                                        index <= step
+                                            ? "border-primary bg-primary"
+                                            : "border-muted/40 bg-background"
+                                    }`}
                                 />
 
                                 {index < total - 1 && (
+
                                     <div
-                                        className={`h-0.5 flex-1 ${index < step
-                                            ? "bg-primary"
-                                            : "bg-border"
-                                            }`}
+                                        className={`h-0.5 flex-1 ${
+                                            index < step
+                                                ? "bg-primary"
+                                                : "bg-border"
+                                        }`}
                                     />
+
                                 )}
 
                             </div>
@@ -658,9 +891,11 @@ export default function Onboarding() {
                         className="h-6 w-6"
                         aria-hidden="true"
                     >
+
                         {categoryIcons[category].map((path, index) => (
                             <path key={index} d={path} />
                         ))}
+
                     </svg>
 
                     <span className="text-sm font-semibold uppercase tracking-[0.18em]">
@@ -686,12 +921,14 @@ export default function Onboarding() {
                 {/* Save errors */}
 
                 {error && (
+
                     <p
                         role="alert"
                         className="mt-5 text-sm text-red-400"
                     >
                         {error}
                     </p>
+
                 )}
 
                 {/* Genres */}
@@ -719,7 +956,10 @@ export default function Onboarding() {
                         You can change your preferences later.
                     </p>
 
+                    {/* TMDB attribution */}
+
                     {(category === "movie" || category === "tv_show") && (
+
                         <a
                             href="https://www.themoviedb.org/"
                             target="_blank"
@@ -728,6 +968,30 @@ export default function Onboarding() {
                         >
                             Images provided by TMDB
                         </a>
+
+                    )}
+
+                    {/* Spotify attribution */}
+
+                    {category === "music" && (
+
+                        <a
+                            href="https://open.spotify.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-auto flex items-center gap-3 text-xs text-muted transition-colors hover:text-foreground"
+                        >
+
+                            Artist images provided by
+
+                            <img
+                                src="/spotify-logo-white.svg"
+                                alt="Spotify"
+                                className="h-6 w-auto"
+                            />
+
+                        </a>
+
                     )}
 
                 </div>

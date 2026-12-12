@@ -3,6 +3,7 @@ import { requireAuth } from "../middleware/auth.middleware";
 import { searchSpotify, getSpotifyArtistDetails, getSpotifyArtistAlbums, getSpotifyAlbumDetails, getSpotifyAlbumTracks, getSpotifyTrackDetails, SpotifyRequestError } from "../clients/spotify.client";
 import { mapSpotifyArtist, mapSpotifyAlbum, mapSpotifyTrack, mapSpotifyTrackReference, mapSpotifyPage } from "../mappers/spotify.mapper";
 import { musicIdSchema, musicCategorySchema, musicPaginationSchema, musicSearchSchema } from "../schemas/music.schemas";
+import { getMusicGenreArtwork } from "../services/music-genres.service";
 
 const music = new Hono<{
     Bindings: Env;
@@ -16,6 +17,14 @@ const music = new Hono<{
 }>();
 
 music.use("*", requireAuth);
+
+// Genre artwork
+
+music.get("/genres/artwork", async c => {
+    const genres = await getMusicGenreArtwork(c.env);
+
+    return c.json({ genres });
+});
 
 // Search
 

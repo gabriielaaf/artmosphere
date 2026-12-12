@@ -119,3 +119,23 @@ export function getTrackDetails(
         signal
     );
 }
+
+export interface MusicGenreArtwork {
+    id: string;
+    image_url: string | null;
+    artist_id: string | null;
+    artist_name: string | null;
+    spotify_url: string | null;
+}
+
+// Genre artwork
+
+export async function getMusicGenreArtwork(
+    signal?: AbortSignal
+): Promise<MusicGenreArtwork[]> {
+    const response = await fetchCulturalData<{
+        genres: MusicGenreArtwork[];
+    }>("music", "/genres/artwork", signal);
+
+    return response.genres;
+}
