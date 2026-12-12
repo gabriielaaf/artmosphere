@@ -4,7 +4,20 @@ interface RegisterData {
     username: string;
     email: string;
     password: string;
+    confirmPassword: string;
     turnstileToken: string;
+}
+
+interface LoginData {
+    identifier: string;
+    password: string;
+    turnstileToken: string;
+}
+
+export interface AuthUser {
+    id: number;
+    username: string;
+    email: string;
 }
 
 export async function register(data: RegisterData) {
@@ -22,19 +35,12 @@ export async function register(data: RegisterData) {
         throw new Error(result.error || "Registration failed");
     }
 
-    return result;
-}
+    clearCulturalCache();
 
-interface LoginData {
-    email: string;
-    password: string;
-    turnstileToken: string;
-}
-
-export interface AuthUser {
-    id: number;
-    username: string;
-    email: string;
+    return result as {
+        message: string;
+        user: AuthUser;
+    };
 }
 
 export async function login(data: LoginData) {

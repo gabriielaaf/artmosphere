@@ -1,31 +1,44 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { registerSchema, loginSchema } from "../schemas/auth.schema";
 import { verifyTurnstile } from "../utils/turnstile";
 import { requireAuth } from "../middleware/auth.middleware";
 import { rateLimit } from "../middleware/rate-limit.middleware";
 
-import {
-    createUser,
-    findUserByEmail,
-} from "../repositories/user.repository";
-import {
-    hashPassword,
-    verifyPassword,
-} from "../utils/password";
-import {
-    createSession,
-    deleteSession,
-} from "../repositories/session.repository";
-import {
-    SESSION_COOKIE,
-    SESSION_DURATION,
-} from "../utils/session";
-
+import { createUser, findUserByIdentifier } from "../repositories/user.repository";
+import { hashPassword, verifyPassword } from "../utils/password";
+import { createSession, deleteSession } from "../repositories/session.repository";
+import { SESSION_COOKIE, SESSION_DURATION } from "../utils/session";
 
 const auth = new Hono<{ Bindings: Env }>();
 
+// Start authenticated session
+
+async function startSession(
+    c: Context<{ Bindings: Env }>,
+    userId: number
+) {
+    const token = await createSession(c.env.database, userId);
+
+    setCookie(c, SESSION_COOKIE, token, {
+        httpOnly: true,
+        secure: new URL(c.req.url).protocol === "https:",
+        sameSite: "Lax",
+        path: "/",
+        maxAge: SESSION_DURATION,
+    });
+}
+
+// Register
+
 auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
+    c.header("Cache-Control", "no-store");
+
+    if (!c.req.header("Content-Type")?.includes("application/json")) {
+        return c.json({ error: "Expected JSON" }, 415);
+    }
+
     let body: unknown;
 
     try {
@@ -37,7 +50,10 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
     const validation = registerSchema.safeParse(body);
 
     if (!validation.success) {
-        return c.json({ error: "Invalid registration data" }, 400);
+        return c.json({
+            error: validation.error.issues[0]?.message
+                ?? "Invalid registration data",
+        }, 400);
     }
 
     const {
@@ -48,6 +64,7 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
     } = validation.data;
 
     // Verify Turnstile token
+
     let verified: boolean;
 
     try {
@@ -68,9 +85,11 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
     }
 
     // Hash password
+
     const passwordHash = await hashPassword(password);
 
     // Create user
+
     const user = await createUser(
         c.env.database,
         username,
@@ -84,13 +103,21 @@ auth.post("/register", rateLimit("REGISTER_RATE_LIMITER"), async (c) => {
         }, 409);
     }
 
+    // Automatically authenticate the new user
+
+    await startSession(c, user.id);
+
     return c.json({
         message: "User registered successfully",
         user,
     }, 201);
 });
 
+// Dummy hash for timing-safe authentication
+
 const DUMMY_HASH = `scrypt$v1$${"0".repeat(32)}$${"0".repeat(64)}`;
+
+// Login
 
 auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
     c.header("Cache-Control", "no-store");
@@ -113,7 +140,13 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
         return c.json({ error: "Invalid login data" }, 400);
     }
 
-    const { email, password, turnstileToken } = validation.data;
+    const {
+        identifier,
+        password,
+        turnstileToken,
+    } = validation.data;
+
+    // Verify Turnstile token
 
     let verified: boolean;
 
@@ -134,7 +167,14 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
         }, 403);
     }
 
-    const user = await findUserByEmail(c.env.database, email);
+    // Find user by email or username
+
+    const user = await findUserByIdentifier(
+        c.env.database,
+        identifier
+    );
+
+    // Verify password
 
     const validPassword = await verifyPassword(
         password,
@@ -143,22 +183,13 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
 
     if (!user || !validPassword) {
         return c.json({
-            error: "Invalid email or password",
+            error: "Invalid email, username or password",
         }, 401);
     }
 
-    const token = await createSession(
-        c.env.database,
-        user.id
-    );
+    // Create authenticated session
 
-    setCookie(c, SESSION_COOKIE, token, {
-        httpOnly: true,
-        secure: new URL(c.req.url).protocol === "https:",
-        sameSite: "Lax",
-        path: "/",
-        maxAge: SESSION_DURATION,
-    });
+    await startSession(c, user.id);
 
     return c.json({
         message: "Login successful",
@@ -170,11 +201,15 @@ auth.post("/login", rateLimit("LOGIN_RATE_LIMITER"), async (c) => {
     });
 });
 
+// Current authenticated user
+
 auth.get("/me", requireAuth, (c) => {
     return c.json({
         user: c.get("user"),
     });
 });
+
+// Logout
 
 auth.post("/logout", async (c) => {
     c.header("Cache-Control", "no-store");

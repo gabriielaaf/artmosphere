@@ -1,27 +1,46 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { passwordSchema } from "../../shared/schemas/password.schema";
 import { register } from "../services/auth";
-
 import TurnstileWidget from "../components/TurnstileWidget";
+import PasswordInput from "../components/PasswordInput";
 
 function Register() {
     const [username, setUsername] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
 
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [loading, setLoading] = useState(false);
     const [turnstileToken, setTurnstileToken] = useState("");
     const [turnstileKey, setTurnstileKey] = useState(0);
 
-    async function handleSubmit(
-        event: FormEvent<HTMLFormElement>
-    ) {
+    const navigate = useNavigate();
+
+    async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
         setError("");
-        setSuccess("");
+
+        // Validate password
+
+        const validation = passwordSchema.safeParse(password);
+
+        if (!validation.success) {
+            setError(validation.error.issues[0].message);
+            return;
+        }
+
+        // Confirm password
+
+        if (password !== confirmPassword) {
+            setError("Passwords do not match");
+            return;
+        }
+
+        // Security verification
 
         if (!turnstileToken) {
             setError("Please complete the security verification");
@@ -31,18 +50,16 @@ function Register() {
         setLoading(true);
 
         try {
-            const result = await register({
+            await register({
                 username,
                 email,
                 password,
+                confirmPassword,
                 turnstileToken,
             });
 
-            setSuccess(result.message);
+            navigate("/", { replace: true });
 
-            setUsername("");
-            setEmail("");
-            setPassword("");
         } catch (error) {
             setError(
                 error instanceof Error
@@ -51,14 +68,14 @@ function Register() {
             );
         } finally {
             setLoading(false);
-
             setTurnstileToken("");
-            setTurnstileKey((previous) => previous + 1);
+            setTurnstileKey(previous => previous + 1);
         }
     }
 
     return (
         <main className="min-h-screen flex items-center justify-center bg-neutral-950 text-white p-6">
+
             <div className="w-full max-w-sm">
 
                 <h1 className="text-3xl font-bold mb-2">
@@ -71,14 +88,18 @@ function Register() {
 
                 <form onSubmit={handleSubmit} className="space-y-4">
 
+                    {/* Username */}
+
                     <div>
-                        <label htmlFor="username">Username</label>
+                        <label htmlFor="username">
+                            Username
+                        </label>
 
                         <input
                             id="username"
                             type="text"
                             value={username}
-                            onChange={(e) => setUsername(e.target.value)}
+                            onChange={event => setUsername(event.target.value)}
                             autoComplete="username"
                             minLength={3}
                             maxLength={30}
@@ -88,14 +109,18 @@ function Register() {
                         />
                     </div>
 
+                    {/* Email */}
+
                     <div>
-                        <label htmlFor="email">Email</label>
+                        <label htmlFor="email">
+                            Email
+                        </label>
 
                         <input
                             id="email"
                             type="email"
                             value={email}
-                            onChange={(e) => setEmail(e.target.value)}
+                            onChange={event => setEmail(event.target.value)}
                             autoComplete="email"
                             maxLength={254}
                             required
@@ -103,25 +128,48 @@ function Register() {
                         />
                     </div>
 
-                    <div>
-                        <label htmlFor="password">Password</label>
+                    {/* Password */}
 
-                        <input
+                    <div>
+                        <label htmlFor="password">
+                            Password
+                        </label>
+
+                        <PasswordInput
                             id="password"
-                            type="password"
                             value={password}
-                            onChange={(e) => setPassword(e.target.value)}
+                            onChange={event => setPassword(event.target.value)}
                             autoComplete="new-password"
-                            minLength={15}
+                            minLength={8}
                             maxLength={128}
                             required
-                            className="w-full mt-1 p-3 rounded border border-neutral-700 bg-neutral-900"
                         />
 
                         <p className="text-xs text-neutral-400 mt-1">
-                            At least 15 characters.
+                            At least 8 characters, including a letter,
+                            a number and a special character.
                         </p>
                     </div>
+
+                    {/* Confirm password */}
+
+                    <div>
+                        <label htmlFor="confirm-password">
+                            Confirm password
+                        </label>
+
+                        <PasswordInput
+                            id="confirm-password"
+                            value={confirmPassword}
+                            onChange={event => setConfirmPassword(event.target.value)}
+                            autoComplete="new-password"
+                            minLength={8}
+                            maxLength={128}
+                            required
+                        />
+                    </div>
+
+                    {/* Error message */}
 
                     {error && (
                         <p role="alert" className="text-red-400 text-sm">
@@ -129,11 +177,7 @@ function Register() {
                         </p>
                     )}
 
-                    {success && (
-                        <p role="status" className="text-green-400 text-sm">
-                            {success}
-                        </p>
-                    )}
+                    {/* Security verification */}
 
                     <TurnstileWidget
                         key={turnstileKey}
@@ -147,16 +191,30 @@ function Register() {
                             : "Waiting for verification..."}
                     </p>
 
+                    {/* Submit */}
+
                     <button
                         type="submit"
                         disabled={loading || !turnstileToken}
                         className="w-full bg-orange-500 hover:bg-orange-600 text-black font-medium p-3 rounded disabled:opacity-50"
                     >
-                        {loading ? "Creating account..." : "Create account"}
+                        {loading
+                            ? "Creating account..."
+                            : "Create account"}
                     </button>
 
                 </form>
+
+                <p className="mt-6 text-sm text-neutral-400">
+                    Already have an account?{" "}
+
+                    <Link to="/login" className="text-orange-500">
+                        Sign in
+                    </Link>
+                </p>
+
             </div>
+
         </main>
     );
 }

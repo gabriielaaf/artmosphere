@@ -31,16 +31,16 @@ export interface User {
     password_hash: string;
 }
 
-export async function findUserByEmail(
+export async function findUserByIdentifier(
     database: D1Database,
-    email: string
+    identifier: string
 ) {
     return await database
         .prepare(`
             SELECT id, username, email, password_hash
             FROM users
-            WHERE email = ?
+            WHERE email = ?1 OR username = ?1
         `)
-        .bind(email)
+        .bind(identifier)
         .first<User>();
 }
