@@ -6,6 +6,7 @@ import type { PublicProfile, ProfileImageKind } from "../services/profile";
 import type { RelationshipStatus } from "../services/follow";
 import FollowButton from "../components/FollowButton";
 import ProfileImageActions from "../components/ProfileImageActions";
+import ProfilePosts from "../components/ProfilePosts";
 
 interface ImageOperation {
     kind: ProfileImageKind;
@@ -879,6 +880,18 @@ function ProfileContent({ username }: ProfileContentProps) {
                                 )}
 
                             </section>
+                        )}
+
+                        {/* Profile publications */}
+
+                        {canViewContent && !editing && (
+
+                            <ProfilePosts
+                                key={profile.username}
+                                username={profile.username}
+                                isOwner={isOwner}
+                            />
+
                         )}
 
                         {/* Protected profile content */}

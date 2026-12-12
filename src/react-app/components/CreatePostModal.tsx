@@ -26,12 +26,12 @@ const categories: {
     value: LibraryItemType;
     label: string;
 }[] = [
-    { value: "movie", label: "Movies" },
-    { value: "tv_show", label: "Series" },
-    { value: "album", label: "Albums" },
-    { value: "track", label: "Tracks" },
-    { value: "book", label: "Books" },
-];
+        { value: "movie", label: "Movies" },
+        { value: "tv_show", label: "Series" },
+        { value: "album", label: "Albums" },
+        { value: "track", label: "Tracks" },
+        { value: "book", label: "Books" },
+    ];
 
 // Search cultural content
 
@@ -302,6 +302,10 @@ export default function CreatePostModal({
                     : null,
             });
 
+            window.dispatchEvent(
+                new Event("artmosphere:post-created")
+            );
+
             setPublished(true);
 
         } catch (error) {
@@ -559,11 +563,10 @@ export default function CreatePostModal({
                                                 aria-pressed={category === item.value}
                                                 disabled={publishing}
                                                 onClick={() => changeCategory(item.value)}
-                                                className={`shrink-0 cursor-pointer border-b-2 pb-3 text-sm transition-colors ${
-                                                    category === item.value
+                                                className={`shrink-0 cursor-pointer border-b-2 pb-3 text-sm transition-colors ${category === item.value
                                                         ? "border-primary font-semibold text-primary"
                                                         : "border-transparent text-muted hover:text-foreground"
-                                                }`}
+                                                    }`}
                                             >
                                                 {item.label}
                                             </button>
@@ -692,15 +695,15 @@ export default function CreatePostModal({
                                         category === "tv_show"
                                     ))
                                 ) && (
-                                    <span>Content provided by TMDB</span>
-                                )}
+                                        <span>Content provided by TMDB</span>
+                                    )}
 
                                 {(
                                     selected?.type === "book" ||
                                     (!selected && category === "book")
                                 ) && (
-                                    <span>Content provided by Hardcover</span>
-                                )}
+                                        <span>Content provided by Hardcover</span>
+                                    )}
 
                                 {(
                                     selected?.externalUrl ||
@@ -709,18 +712,18 @@ export default function CreatePostModal({
                                         category === "track"
                                     ))
                                 ) && (
-                                    <div className="flex items-center gap-2">
+                                        <div className="flex items-center gap-2">
 
-                                        <span>Content provided by</span>
+                                            <span>Content provided by</span>
 
-                                        <img
-                                            src="/spotify-logo-white.svg"
-                                            alt="Spotify"
-                                            className="h-6 w-auto"
-                                        />
+                                            <img
+                                                src="/spotify-logo-white.svg"
+                                                alt="Spotify"
+                                                className="h-6 w-auto"
+                                            />
 
-                                    </div>
-                                )}
+                                        </div>
+                                    )}
 
                             </div>
 
