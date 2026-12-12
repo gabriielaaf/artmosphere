@@ -16,6 +16,13 @@ export interface SeriesFilters {
     sortBy?: SeriesSortBy;
 }
 
+export interface SeriesGenreArtwork extends Omit<SeriesGenre, "id"> {
+    id: number | string;
+    image_url: string | null;
+    series_id: number | null;
+    series_title: string | null;
+}
+
 // Trending
 
 export function getTrendingSeries(signal?: AbortSignal) {
@@ -100,6 +107,18 @@ export async function getSeriesGenres(
     const response = await fetchCulturalData<{
         genres: SeriesGenre[];
     }>("series", "/genres", signal);
+
+    return response.genres;
+}
+
+// Genre artwork
+
+export async function getSeriesGenreArtwork(
+    signal?: AbortSignal
+): Promise<SeriesGenreArtwork[]> {
+    const response = await fetchCulturalData<{
+        genres: SeriesGenreArtwork[];
+    }>("series", "/genres/artwork", signal);
 
     return response.genres;
 }

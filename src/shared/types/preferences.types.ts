@@ -42,3 +42,16 @@ export const BOOK_PREFERENCE_GENRES = [
     "adventure",
     "poetry",
 ] as const;
+
+export const CUSTOM_SERIES_GENRES = [
+    {
+        id: "anime",
+        name: "Anime",
+        keywordId: 210024,
+    },
+    {
+        id: "romance",
+        name: "Romance",
+        keywordId: 9840,
+    },
+] as const;

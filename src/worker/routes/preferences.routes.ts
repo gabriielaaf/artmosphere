@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { requireAuth } from "../middleware/auth.middleware";
-import { getTMDBGenres } from "../clients/tmdb.client";
+import { getTMDBPreferenceGenres } from "../clients/tmdb.client";
 import { getPreferences, savePreferences } from "../repositories/preferences.repository";
 import { preferenceCategorySchema, updatePreferencesSchema } from "../schemas/preferences.schema";
 import { PREFERENCE_CATEGORIES, MUSIC_PREFERENCE_GENRES, BOOK_PREFERENCE_GENRES } from "../../shared/types/preferences.types";
@@ -33,7 +33,7 @@ async function getAllowedGenres(
         return new Set(BOOK_PREFERENCE_GENRES);
     }
 
-    const result = await getTMDBGenres(
+    const result = await getTMDBPreferenceGenres(
         env,
         category === "movie" ? "movie" : "tv"
     );

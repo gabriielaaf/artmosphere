@@ -1,6 +1,7 @@
 import type { TMDBGenreResponse, TMDBTrendingTimeWindow } from "../types/tmdb.types";
 import type { TMDBMovieDetails, TMDBMovieCredits, TMDBMovieListResponse, TMDBMovieDiscoverFilters } from "../types/tmdb-movie.types";
 import type { TMDBSeriesDetails, TMDBSeriesCredits, TMDBSeriesListResponse, TMDBSeriesDiscoverFilters } from "../types/tmdb-series.types";
+import { CUSTOM_SERIES_GENRES } from "../../shared/types/preferences.types";
 
 const TMDB_BASE_URL = "https://api.themoviedb.org/3";
 const GENRES_CACHE_TTL = 24 * 60 * 60;
@@ -244,4 +245,58 @@ export function discoverTMDBMovieArtwork(
         "vote_count.gte": String(minVotes),
         "vote_average.gte": String(minRating),
     });
+}
+
+// Discover series for genre artwork
+
+export function discoverTMDBSeriesArtwork(
+    env: Env,
+    genreId: number | string,
+    minVotes = 1000,
+    minRating = 7
+): Promise<TMDBSeriesListResponse> {
+    const params: Record<string, string> = {
+        include_adult: "false",
+        include_null_first_air_dates: "false",
+        page: "1",
+        sort_by: "popularity.desc",
+        "first_air_date.lte": new Date().toISOString().slice(0, 10),
+        "vote_count.gte": String(minVotes),
+        "vote_average.gte": String(minRating),
+    };
+
+    if (typeof genreId === "number") {
+        params.with_genres = String(genreId);
+    } else {
+        const custom = CUSTOM_SERIES_GENRES.find(
+            genre => genre.id === genreId
+        );
+
+        if (!custom) {
+            throw new Error("Invalid custom series genre");
+        }
+
+        params.with_keywords = String(custom.keywordId);
+    }
+
+    return tmdbGet(env, "/discover/tv", params);
+}
+
+export async function getTMDBPreferenceGenres(
+    env: Env,
+    media: TMDBMediaType
+) {
+    const { genres } = await getTMDBGenres(env, media);
+
+    return {
+        genres: media === "tv"
+            ? [
+                ...genres,
+                ...CUSTOM_SERIES_GENRES.map(({ id, name }) => ({
+                    id,
+                    name,
+                })),
+            ]
+            : genres,
+    };
 }

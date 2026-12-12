@@ -5,6 +5,7 @@ import { TMDBRequestError, searchTMDB, getTMDBGenres, getTMDBDetails, getTMDBCre
 import { toTMDBResponse, toTMDBContributionResponse, mapTMDBList } from "../mappers/tmdb.mapper";
 import { mapTMDBSeries, mapTMDBSeriesSummary, mapTMDBSeriesCreators, mapTMDBSeriesCredits } from "../mappers/tmdb-series.mapper";
 import { tmdbIdSchema, tmdbSearchSchema, tmdbPaginationSchema, tmdbTrendingSchema, seriesDiscoverSchema } from "../schemas/tmdb.schemas";
+import { getSeriesGenreArtwork } from "../services/series-genres.service";
 import type { SeriesListResponse, SeriesDetails as SeriesDetailsResponse, SeriesCreditsResponse } from "../../shared/types/cultural.types";
 import type { TMDBSeriesListResponse } from "../types/tmdb-series.types";
 
@@ -142,6 +143,14 @@ series.get("/genres", async (c) => {
     return c.json({
         genres: response.genres,
     });
+});
+
+// Genre artwork
+
+series.get("/genres/artwork", async (c) => {
+    const genres = await getSeriesGenreArtwork(c.env);
+
+    return c.json({ genres });
 });
 
 // Details

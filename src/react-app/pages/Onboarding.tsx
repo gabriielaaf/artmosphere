@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import { getMovieGenres, getMovieGenreArtwork } from "../services/movies";
-import { getSeriesGenres } from "../services/series";
+import { getSeriesGenres, getSeriesGenreArtwork } from "../services/series";
 import { updatePreferences } from "../services/preferences";
 import { logout } from "../services/auth";
-import { PREFERENCE_CATEGORIES, MUSIC_PREFERENCE_GENRES, BOOK_PREFERENCE_GENRES } from "../../shared/types/preferences.types";
+import { PREFERENCE_CATEGORIES, MUSIC_PREFERENCE_GENRES, BOOK_PREFERENCE_GENRES, CUSTOM_SERIES_GENRES } from "../../shared/types/preferences.types";
 import type { CulturalPreferences, PreferenceCategory } from "../../shared/types/preferences.types";
 import type { OnboardingContext } from "../components/OnboardingGate";
 
@@ -35,7 +35,7 @@ interface GenreOption {
     value: string;
     label: string;
     imageUrl?: string | null;
-    movieTitle?: string | null;
+    artworkTitle?: string | null;
 }
 
 const categoryIcons: Record<PreferenceCategory, string[]> = {
@@ -77,6 +77,9 @@ async function getGenreOptions(
     category: PreferenceCategory,
     signal: AbortSignal
 ): Promise<GenreOption[]> {
+
+    // Movies
+
     if (category === "movie") {
         try {
             const genres = await getMovieGenreArtwork(signal);
@@ -85,7 +88,7 @@ async function getGenreOptions(
                 value: String(genre.id),
                 label: genre.name,
                 imageUrl: genre.image_url,
-                movieTitle: genre.movie_title,
+                artworkTitle: genre.movie_title,
             }));
 
         } catch {
@@ -100,22 +103,49 @@ async function getGenreOptions(
         }
     }
 
-    if (category === "music" || category === "book") {
-        const genres = category === "music"
-            ? MUSIC_PREFERENCE_GENRES
-            : BOOK_PREFERENCE_GENRES;
+    // Series
 
-        return genres.map(value => ({
-            value,
-            label: formatGenre(value),
-        }));
+    // Series
+
+    if (category === "tv_show") {
+        try {
+            const genres = await getSeriesGenreArtwork(signal);
+
+            return genres.map(genre => ({
+                value: String(genre.id),
+                label: genre.name,
+                imageUrl: genre.image_url,
+                artworkTitle: genre.series_title,
+            }));
+
+        } catch {
+            signal.throwIfAborted();
+
+            const genres = await getSeriesGenres(signal);
+
+            return [
+                ...genres,
+                ...CUSTOM_SERIES_GENRES,
+            ]
+                .map(genre => ({
+                    value: String(genre.id),
+                    label: genre.name,
+                }))
+                .sort((a, b) =>
+                    a.label.localeCompare(b.label, "en")
+                );
+        }
     }
 
-    const genres = await getSeriesGenres(signal);
+    // Music and books
 
-    return genres.map(genre => ({
-        value: String(genre.id),
-        label: genre.name,
+    const genres = category === "music"
+        ? MUSIC_PREFERENCE_GENRES
+        : BOOK_PREFERENCE_GENRES;
+
+    return genres.map(value => ({
+        value,
+        label: formatGenre(value),
     }));
 }
 
@@ -146,9 +176,9 @@ function GenreStep({
     const [error, setError] = useState("");
     const [retry, setRetry] = useState(0);
 
-    const isMovie = category === "movie";
+    const hasArtwork = category === "movie" || category === "tv_show";
 
-    const gridStyle = isMovie
+    const gridStyle = hasArtwork
         ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 lg:gap-4"
         : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4";
 
@@ -210,15 +240,14 @@ function GenreStep({
                         className={gridStyle}
                     >
                         {Array.from({
-                            length: isMovie ? 19 : 12,
+                            length: category === "movie" ? 19 : category === "tv_show" ? 18 : 12,
                         }, (_, index) => (
                             <div
                                 key={index}
-                                className={`animate-pulse rounded-lg border border-border bg-surface ${
-                                    isMovie
-                                        ? "aspect-[16/10] lg:aspect-[2/1]"
-                                        : "h-24"
-                                }`}
+                                className={`animate-pulse rounded-lg border border-border bg-surface ${hasArtwork
+                                    ? "aspect-[16/10] lg:aspect-[2/1]"
+                                    : "h-24"
+                                    }`}
                             />
                         ))}
                     </div>
@@ -236,17 +265,15 @@ function GenreStep({
                                     type="button"
                                     aria-pressed={active}
                                     disabled={busy}
-                                    title={genre.movieTitle ?? undefined}
+                                    title={genre.artworkTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${
-                                        isMovie
-                                            ? "aspect-[16/10] lg:aspect-[2/1]"
-                                            : "min-h-24"
-                                    } ${
-                                        active
+                                    className={`group relative isolate cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed ${hasArtwork
+                                        ? "aspect-[16/10] lg:aspect-[2/1]"
+                                        : "min-h-24"
+                                        } ${active
                                             ? "border-primary bg-primary/10"
                                             : "border-border bg-surface hover:border-muted"
-                                    }`}
+                                        }`}
                                 >
 
                                     {/* Movie backdrop */}
@@ -274,13 +301,12 @@ function GenreStep({
                                     {/* Genre name */}
 
                                     <span
-                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
-                                            genre.imageUrl
-                                                ? "text-white"
-                                                : active
-                                                    ? "text-primary"
-                                                    : "text-foreground"
-                                        }`}
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${genre.imageUrl
+                                            ? "text-white"
+                                            : active
+                                                ? "text-primary"
+                                                : "text-foreground"
+                                            }`}
                                     >
                                         {genre.label}
                                     </span>
@@ -579,11 +605,10 @@ export default function Onboarding() {
                         {steps.map((item, index) => (
                             <div
                                 key={item.label}
-                                className={`flex items-center ${
-                                    index < total - 1
-                                        ? "flex-1"
-                                        : ""
-                                }`}
+                                className={`flex items-center ${index < total - 1
+                                    ? "flex-1"
+                                    : ""
+                                    }`}
                             >
 
                                 <span
@@ -593,20 +618,18 @@ export default function Onboarding() {
                                             ? "step"
                                             : undefined
                                     }
-                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
-                                        index <= step
-                                            ? "border-primary bg-primary"
-                                            : "border-muted/40 bg-background"
-                                    }`}
+                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${index <= step
+                                        ? "border-primary bg-primary"
+                                        : "border-muted/40 bg-background"
+                                        }`}
                                 />
 
                                 {index < total - 1 && (
                                     <div
-                                        className={`h-0.5 flex-1 ${
-                                            index < step
-                                                ? "bg-primary"
-                                                : "bg-border"
-                                        }`}
+                                        className={`h-0.5 flex-1 ${index < step
+                                            ? "bg-primary"
+                                            : "bg-border"
+                                            }`}
                                     />
                                 )}
 
@@ -696,14 +719,14 @@ export default function Onboarding() {
                         You can change your preferences later.
                     </p>
 
-                    {category === "movie" && (
+                    {(category === "movie" || category === "tv_show") && (
                         <a
                             href="https://www.themoviedb.org/"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="ml-auto transition-colors hover:text-foreground"
                         >
-                            Movie images provided by TMDB
+                            Images provided by TMDB
                         </a>
                     )}
 
