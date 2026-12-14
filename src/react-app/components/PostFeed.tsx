@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getFollowingFeed } from "../services/posts";
+import { Link } from "react-router-dom";
+import { getFollowingFeed, getForYouFeed } from "../services/posts";
 import PostCard from "./PostCard";
 import type { PostFeedResponse } from "../../shared/types/post.types";
 
 const PAGE_SIZE = 10;
 
-export default function FollowingFeed() {
+interface Props {
+    feed: "for-you" | "following";
+}
+
+export default function PostFeed({ feed }: Props) {
     const [data, setData] = useState<PostFeedResponse | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
     const requestRef = useRef<AbortController | null>(null);
     const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+    const isFollowing = feed === "following";
 
     // Load feed publications
 
@@ -26,7 +33,11 @@ export default function FollowingFeed() {
         setError("");
 
         try {
-            const result = await getFollowingFeed(
+            const getFeed = feed === "following"
+                ? getFollowingFeed
+                : getForYouFeed;
+
+            const result = await getFeed(
                 cursor,
                 PAGE_SIZE,
                 controller.signal
@@ -73,7 +84,7 @@ export default function FollowingFeed() {
                 }
             }
         }
-    }, []);
+    }, [feed]);
 
     // Load initial feed
 
@@ -184,16 +195,30 @@ export default function FollowingFeed() {
                     </h2>
 
                     <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted">
-                        Follow people who share your interests and discover
-                        what they are watching, reading and listening to.
+                        {isFollowing
+                            ? "Follow people who share your interests and discover what they are watching, reading and listening to."
+                            : "There are no publications matching your cultural interests yet. Explore new interests and connect with other people."}
                     </p>
 
-                    <a
-                        href="#people-search"
-                        className="mt-5 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-                    >
-                        Discover people
-                    </a>
+                    {isFollowing ? (
+
+                        <a
+                            href="#people-search"
+                            className="mt-5 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                        >
+                            Discover people
+                        </a>
+
+                    ) : (
+
+                        <Link
+                            to="/preferences"
+                            className="mt-5 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                        >
+                            Edit interests
+                        </Link>
+
+                    )}
 
                 </div>
 

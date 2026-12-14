@@ -127,6 +127,29 @@ export function getFollowingFeed(
     );
 }
 
+// Get personalized feed
+
+export function getForYouFeed(
+    cursor: string | null = null,
+    limit = 10,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        limit: String(limit),
+    });
+
+    if (cursor !== null) {
+        params.set("cursor", cursor);
+    }
+
+    return requestPosts<PostFeedResponse>(
+        `/feed/for-you?${params}`,
+        "GET",
+        undefined,
+        signal
+    );
+}
+
 // Update post
 
 export function updatePost(
