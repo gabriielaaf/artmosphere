@@ -1,6 +1,7 @@
 import { Link, useOutletContext } from "react-router-dom";
 import type { Profile } from "../services/profile";
 import PeopleSearch from "../components/PeopleSearch";
+import FollowingFeed from "../components/FollowingFeed";
 
 interface HomeProps {
     feed?: "for-you" | "following";
@@ -70,33 +71,29 @@ export default function Home({
 
                 <div className="mx-auto max-w-3xl">
 
-                    {/* Future posts */}
+                    {isFollowing ? (
 
-                    <div className="border-b border-border pb-8">
+                        <FollowingFeed key={profile.user_id} />
 
-                        <p className="text-base leading-relaxed text-muted">
-                            {isFollowing
-                                ? "The social feed is not available yet. Posts from people you follow will appear here."
-                                : "The personalized feed is not available yet. Posts based on your interests will appear here."}
-                        </p>
+                    ) : (
 
-                        {isFollowing ? (
-                            <a
-                                href="#people-search"
-                                className="mt-4 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-                            >
-                                Discover people
-                            </a>
-                        ) : (
+                        <div className="border-b border-border pb-8">
+
+                            <p className="text-base leading-relaxed text-muted">
+                                The personalized feed is not available yet.
+                                Posts based on your interests will appear here.
+                            </p>
+
                             <Link
                                 to="/discover"
                                 className="mt-4 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
                             >
                                 Explore culture
                             </Link>
-                        )}
 
-                    </div>
+                        </div>
+
+                    )}
 
                 </div>
 

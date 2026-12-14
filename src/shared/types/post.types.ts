@@ -101,3 +101,10 @@ export interface UpdateCommentInput {
 export type PostListResponse = PaginatedResponse<Post>;
 export type PostLikeListResponse = PaginatedResponse<PostLike>;
 export type PostCommentListResponse = PaginatedResponse<PostComment>;
+
+// Feed pagination
+
+export interface PostFeedResponse {
+    results: Post[];
+    next_cursor: string | null;
+}

@@ -2,14 +2,15 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth.middleware";
-import { createPostSchema, updatePostSchema, postIdSchema, postListSchema } from "../schemas/post.schemas";
-import { PostError, createPost, getPost, getPostImage, listProfilePosts, updatePost, deletePost } from "../services/post.service";
+import { createPostSchema, updatePostSchema, postIdSchema, postListSchema, postFeedSchema } from "../schemas/post.schemas";
+import { PostError, createPost, getPost, getPostImage, listProfilePosts, updatePost, deletePost, listFollowingFeed } from "../services/post.service";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { SpotifyRequestError } from "../clients/spotify.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
 import { MAX_IMAGE_SIZE } from "../utils/image";
 import { likePost, unlikePost, listPostLikes } from "../services/post-like.service";
 import comments from "./post-comment.routes";
+
 
 const posts = new Hono<{
     Bindings: Env;
@@ -180,6 +181,30 @@ posts.get("/user/:username", async (c) => {
         username.data,
         page,
         limit
+    );
+
+    return c.json(result);
+});
+
+// Get following feed
+
+posts.get("/feed/following", async (c) => {
+    const validation = postFeedSchema.safeParse(
+        c.req.query()
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid feed parameters",
+        }, 400);
+    }
+
+    const user = c.get("user");
+
+    const result = await listFollowingFeed(
+        c.env,
+        user.id,
+        validation.data
     );
 
     return c.json(result);

@@ -1,10 +1,10 @@
 import { ensureLibraryItem } from "./library.service";
-import { insertPost, getVisiblePost, getUserPosts, getVisiblePostImage, getOwnedPostImage, isPostImageReferenced, updateOwnedPost, deleteOwnedPost } from "../repositories/post.repository";
 import { getProfileByUsername } from "../repositories/profile.repository";
 import { canViewProfileContent } from "../utils/profile-access";
 import { validateImage, MAX_IMAGE_SIZE, getStoredImage } from "../utils/image";
-import type { CreatePostData, UpdatePostData } from "../schemas/post.schemas";
-import type { Post, PostListResponse } from "../../shared/types/post.types";
+import { insertPost, getVisiblePost, getUserPosts, getVisiblePostImage, getOwnedPostImage, isPostImageReferenced, updateOwnedPost, deleteOwnedPost, getFollowingPosts } from "../repositories/post.repository";
+import type { CreatePostData, UpdatePostData, PostFeedQuery } from "../schemas/post.schemas";
+import type { Post, PostListResponse, PostFeedResponse } from "../../shared/types/post.types";
 
 // Publication errors
 
@@ -460,5 +460,20 @@ export async function deletePost(
     await removeStoredPostImage(
         env,
         deleted.image_key
+    );
+}
+
+// Get following feed
+
+export async function listFollowingFeed(
+    env: Env,
+    viewerId: number,
+    query: PostFeedQuery
+): Promise<PostFeedResponse> {
+    return getFollowingPosts(
+        env.database,
+        viewerId,
+        query.limit,
+        query.cursor
     );
 }

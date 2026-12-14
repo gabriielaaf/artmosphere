@@ -1,4 +1,4 @@
-import type { Post, PostListResponse, PostComment, PostCommentState } from "../../shared/types/post.types";
+import type { Post, PostListResponse, PostComment, PostCommentState, PostFeedResponse } from "../../shared/types/post.types";
 import type { LibraryItemType } from "../../shared/types/library.types";
 
 // Comment database row
@@ -519,4 +519,66 @@ export async function deleteOwnedPost(
         userId,
         postId
     ).first<PostImageRow>();
+}
+
+// Get publications from followed users
+
+export async function getFollowingPosts(
+    database: D1Database,
+    viewerId: number,
+    limit: number,
+    cursor?: {
+        created_at: number;
+        id: number;
+    }
+): Promise<PostFeedResponse> {
+
+    const cursorCondition = cursor
+        ? "AND (p.created_at, p.id) < (?3, ?4)"
+        : "";
+
+    const statement = database.prepare(`
+        ${POST_SELECT}
+
+        WHERE p.user_id IN (
+            SELECT following_id
+            FROM follows
+            WHERE follower_id = ?1
+            AND status = 'accepted'
+        )
+
+        ${cursorCondition}
+
+        ORDER BY p.created_at DESC, p.id DESC
+
+        LIMIT ?2
+    `);
+
+    const query = cursor
+        ? statement.bind(
+            viewerId,
+            limit + 1,
+            cursor.created_at,
+            cursor.id
+        )
+        : statement.bind(
+            viewerId,
+            limit + 1
+        );
+
+    const { results } = await query.all<PostRow>();
+
+    const hasMore = results.length > limit;
+
+    const posts = results.slice(0, limit);
+
+    const lastPost = posts[posts.length - 1];
+
+    return {
+        results: posts.map(mapPost),
+
+        next_cursor: hasMore && lastPost
+            ? `${lastPost.created_at}:${lastPost.id}`
+            : null,
+    };
 }

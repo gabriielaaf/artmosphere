@@ -1,4 +1,4 @@
-import type { Post, PostListResponse, CreatePostInput, UpdatePostInput, PostLikeState, PostLikeListResponse, PostCommentListResponse, PostCommentMutationResponse, CreateCommentInput, UpdateCommentInput } from "../../shared/types/post.types";
+import type { Post, PostListResponse, PostFeedResponse, CreatePostInput, UpdatePostInput, PostLikeState, PostLikeListResponse, PostCommentListResponse, PostCommentMutationResponse, CreateCommentInput, UpdateCommentInput } from "../../shared/types/post.types";
 
 // Prepare publication request
 
@@ -98,6 +98,29 @@ export function getProfilePosts(
 
     return requestPosts<PostListResponse>(
         `/user/${encodeURIComponent(username)}?${params}`,
+        "GET",
+        undefined,
+        signal
+    );
+}
+
+// Get following feed
+
+export function getFollowingFeed(
+    cursor: string | null = null,
+    limit = 10,
+    signal?: AbortSignal
+) {
+    const params = new URLSearchParams({
+        limit: String(limit),
+    });
+
+    if (cursor !== null) {
+        params.set("cursor", cursor);
+    }
+
+    return requestPosts<PostFeedResponse>(
+        `/feed/following?${params}`,
         "GET",
         undefined,
         signal

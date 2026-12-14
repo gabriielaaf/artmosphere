@@ -56,3 +56,44 @@ export const postListSchema = z.object({
 export type CreatePostData = z.infer<typeof createPostSchema>;
 
 export type UpdatePostData = z.infer<typeof updatePostSchema>;
+
+// Feed cursor
+
+const feedCursorSchema = z.string()
+    .max(33)
+    .regex(/^(0|[1-9]\d{0,15}):[1-9]\d{0,15}$/)
+    .transform(value => {
+        const [createdAt, id] = value.split(":").map(Number);
+
+        return {
+            created_at: createdAt,
+            id,
+        };
+    })
+    .pipe(
+        z.object({
+            created_at: z.number()
+                .int()
+                .nonnegative()
+                .max(Number.MAX_SAFE_INTEGER),
+
+            id: z.number()
+                .int()
+                .positive()
+                .max(Number.MAX_SAFE_INTEGER),
+        })
+    );
+
+// Feed pagination
+
+export const postFeedSchema = z.object({
+    limit: z.coerce.number()
+        .int()
+        .min(1)
+        .max(50)
+        .default(10),
+
+    cursor: feedCursorSchema.optional(),
+}).strict();
+
+export type PostFeedQuery = z.infer<typeof postFeedSchema>;
