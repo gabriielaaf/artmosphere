@@ -11,6 +11,7 @@ export default function FollowingFeed() {
     const [error, setError] = useState("");
 
     const requestRef = useRef<AbortController | null>(null);
+    const sentinelRef = useRef<HTMLDivElement | null>(null);
 
     // Load feed publications
 
@@ -88,6 +89,41 @@ export default function FollowingFeed() {
     const posts = data?.results ?? [];
     const nextCursor = data?.next_cursor ?? null;
 
+    // Automatically load the next page
+
+    useEffect(() => {
+        const sentinel = sentinelRef.current;
+
+        if (
+            !sentinel ||
+            loading ||
+            error ||
+            nextCursor === null
+        ) {
+            return;
+        }
+
+        const observer = new IntersectionObserver(
+            entries => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                    observer.disconnect();
+
+                    void loadPosts(nextCursor);
+                }
+            },
+            {
+                root: null,
+                rootMargin: "0px 0px 400px 0px",
+                threshold: 0,
+            }
+        );
+
+        observer.observe(sentinel);
+
+        return () => observer.disconnect();
+
+    }, [loading, error, nextCursor, loadPosts]);
+
     return (
         <div>
 
@@ -163,21 +199,15 @@ export default function FollowingFeed() {
 
             )}
 
-            {/* Load more publications */}
+            {/* Infinite scroll sentinel */}
 
             {!loading && !error && nextCursor !== null && (
 
-                <div className="py-8 text-center">
-
-                    <button
-                        type="button"
-                        onClick={() => void loadPosts(nextCursor)}
-                        className="cursor-pointer text-sm font-medium text-primary transition-colors hover:text-primary-hover"
-                    >
-                        Load more
-                    </button>
-
-                </div>
+                <div
+                    ref={sentinelRef}
+                    className="h-1"
+                    aria-hidden="true"
+                />
 
             )}
 
