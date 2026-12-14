@@ -97,3 +97,44 @@ export const postFeedSchema = z.object({
 }).strict();
 
 export type PostFeedQuery = z.infer<typeof postFeedSchema>;
+
+// Personalized feed cursor
+
+const forYouCursorSchema = z.string()
+    .max(39)
+    .regex(/^[1-9]\d{0,4}:(0|[1-9]\d{0,15}):[1-9]\d{0,15}$/)
+    .transform(value => {
+        const [score, createdAt, id] = value.split(":").map(Number);
+
+        return {
+            score,
+            created_at: createdAt,
+            id,
+        };
+    })
+    .pipe(
+        z.object({
+            score: z.number()
+                .int()
+                .min(1)
+                .max(10000),
+
+            created_at: z.number()
+                .int()
+                .nonnegative()
+                .max(Number.MAX_SAFE_INTEGER),
+
+            id: z.number()
+                .int()
+                .positive()
+                .max(Number.MAX_SAFE_INTEGER),
+        })
+    );
+
+// Personalized feed pagination
+
+export const forYouFeedSchema = postFeedSchema.extend({
+    cursor: forYouCursorSchema.optional(),
+});
+
+export type ForYouFeedQuery = z.infer<typeof forYouFeedSchema>;

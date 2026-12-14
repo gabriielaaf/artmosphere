@@ -2,15 +2,14 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { requireAuth } from "../middleware/auth.middleware";
-import { createPostSchema, updatePostSchema, postIdSchema, postListSchema, postFeedSchema } from "../schemas/post.schemas";
-import { PostError, createPost, getPost, getPostImage, listProfilePosts, updatePost, deletePost, listFollowingFeed } from "../services/post.service";
+import { createPostSchema, updatePostSchema, postIdSchema, postListSchema, postFeedSchema, forYouFeedSchema } from "../schemas/post.schemas";
+import { PostError, createPost, getPost, getPostImage, listProfilePosts, updatePost, deletePost, listFollowingFeed, listForYouFeed } from "../services/post.service";
 import { TMDBRequestError } from "../clients/tmdb.client";
 import { SpotifyRequestError } from "../clients/spotify.client";
 import { HardcoverRequestError } from "../clients/hardcover.client";
 import { MAX_IMAGE_SIZE } from "../utils/image";
 import { likePost, unlikePost, listPostLikes } from "../services/post-like.service";
 import comments from "./post-comment.routes";
-
 
 const posts = new Hono<{
     Bindings: Env;
@@ -202,6 +201,30 @@ posts.get("/feed/following", async (c) => {
     const user = c.get("user");
 
     const result = await listFollowingFeed(
+        c.env,
+        user.id,
+        validation.data
+    );
+
+    return c.json(result);
+});
+
+// Get personalized feed
+
+posts.get("/feed/for-you", async (c) => {
+    const validation = forYouFeedSchema.safeParse(
+        c.req.query()
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid feed parameters",
+        }, 400);
+    }
+
+    const user = c.get("user");
+
+    const result = await listForYouFeed(
         c.env,
         user.id,
         validation.data

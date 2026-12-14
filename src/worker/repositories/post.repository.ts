@@ -582,3 +582,140 @@ export async function getFollowingPosts(
             : null,
     };
 }
+
+// Get personalized publications based on cultural affinity
+
+export async function getForYouPosts(
+    database: D1Database,
+    viewerId: number,
+    limit: number,
+    cursor?: {
+        score: number;
+        created_at: number;
+        id: number;
+    }
+): Promise<PostFeedResponse> {
+
+    const cursorCondition = cursor
+        ? "WHERE (a.affinity_score, p.created_at, p.id) < (?3, ?4, ?5)"
+        : "";
+
+    const statement = database.prepare(`
+        WITH viewer_preferences AS (
+            SELECT category, genre
+            FROM user_genre_preferences
+            WHERE user_id = ?1
+        ),
+
+        matching_authors AS (
+            SELECT
+                other.user_id,
+                COUNT(*) AS shared_count
+
+            FROM user_genre_preferences other
+
+            JOIN viewer_preferences mine
+                ON mine.category = other.category
+                AND mine.genre = other.genre
+
+            LEFT JOIN profiles profile
+                ON profile.user_id = other.user_id
+
+            WHERE other.user_id <> ?1
+                AND COALESCE(profile.is_public, 1) = 1
+
+            GROUP BY other.user_id
+        ),
+
+        affinities AS (
+            SELECT
+                m.user_id,
+
+                CAST(
+                    10000 * m.shared_count / (
+                        (
+                            SELECT COUNT(*)
+                            FROM viewer_preferences
+                        )
+                        +
+                        (
+                            SELECT COUNT(*)
+                            FROM user_genre_preferences
+                            WHERE user_id = m.user_id
+                        )
+                        - m.shared_count
+                    )
+                    AS INTEGER
+                ) AS affinity_score
+
+            FROM matching_authors m
+        ),
+
+        ranked AS (
+            SELECT
+                p.id,
+                p.created_at,
+                a.affinity_score
+
+            FROM affinities a
+
+            JOIN posts p
+                ON p.user_id = a.user_id
+
+            ${cursorCondition}
+
+            ORDER BY
+                a.affinity_score DESC,
+                p.created_at DESC,
+                p.id DESC
+
+            LIMIT ?2
+        )
+
+        SELECT
+            feed.*,
+            ranked.affinity_score
+
+        FROM ranked
+
+        JOIN (
+            ${POST_SELECT}
+        ) feed ON feed.id = ranked.id
+
+        ORDER BY
+            ranked.affinity_score DESC,
+            ranked.created_at DESC,
+            ranked.id DESC
+    `);
+
+    const query = cursor
+        ? statement.bind(
+            viewerId,
+            limit + 1,
+            cursor.score,
+            cursor.created_at,
+            cursor.id
+        )
+        : statement.bind(
+            viewerId,
+            limit + 1
+        );
+
+    const { results } = await query.all<
+        PostRow & { affinity_score: number }
+    >();
+
+    const hasMore = results.length > limit;
+
+    const posts = results.slice(0, limit);
+
+    const lastPost = posts[posts.length - 1];
+
+    return {
+        results: posts.map(mapPost),
+
+        next_cursor: hasMore && lastPost
+            ? `${lastPost.affinity_score}:${lastPost.created_at}:${lastPost.id}`
+            : null,
+    };
+}

@@ -2,8 +2,8 @@ import { ensureLibraryItem } from "./library.service";
 import { getProfileByUsername } from "../repositories/profile.repository";
 import { canViewProfileContent } from "../utils/profile-access";
 import { validateImage, MAX_IMAGE_SIZE, getStoredImage } from "../utils/image";
-import { insertPost, getVisiblePost, getUserPosts, getVisiblePostImage, getOwnedPostImage, isPostImageReferenced, updateOwnedPost, deleteOwnedPost, getFollowingPosts } from "../repositories/post.repository";
-import type { CreatePostData, UpdatePostData, PostFeedQuery } from "../schemas/post.schemas";
+import { insertPost, getVisiblePost, getUserPosts, getVisiblePostImage, getOwnedPostImage, isPostImageReferenced, updateOwnedPost, deleteOwnedPost, getFollowingPosts, getForYouPosts } from "../repositories/post.repository";
+import type { CreatePostData, UpdatePostData, PostFeedQuery, ForYouFeedQuery } from "../schemas/post.schemas";
 import type { Post, PostListResponse, PostFeedResponse } from "../../shared/types/post.types";
 
 // Publication errors
@@ -471,6 +471,21 @@ export async function listFollowingFeed(
     query: PostFeedQuery
 ): Promise<PostFeedResponse> {
     return getFollowingPosts(
+        env.database,
+        viewerId,
+        query.limit,
+        query.cursor
+    );
+}
+
+// Get personalized feed
+
+export async function listForYouFeed(
+    env: Env,
+    viewerId: number,
+    query: ForYouFeedQuery
+): Promise<PostFeedResponse> {
+    return getForYouPosts(
         env.database,
         viewerId,
         query.limit,
