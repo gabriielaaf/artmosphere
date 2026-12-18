@@ -791,6 +791,7 @@ export async function getForYouPosts(
         post_scores AS (
             SELECT
                 p.id,
+                p.user_id,
                 p.created_at,
 
                 COALESCE(a.affinity_score, 0)
@@ -841,6 +842,7 @@ export async function getForYouPosts(
         base_scores AS (
             SELECT
                 id,
+                user_id,
                 created_at,
                 library_score,
 
@@ -868,6 +870,7 @@ export async function getForYouPosts(
         scored AS (
             SELECT
                 id,
+                user_id,
                 created_at,
 
                 CAST(
@@ -880,13 +883,52 @@ export async function getForYouPosts(
             FROM base_scores
         ),
 
+        author_ranked AS (
+            SELECT
+                id,
+                created_at,
+                score,
+
+                ROW_NUMBER() OVER (
+                    PARTITION BY user_id
+
+                    ORDER BY
+                        score DESC,
+                        created_at DESC,
+                        id DESC
+
+                ) AS author_position
+
+            FROM scored
+        ),
+
+        diversified AS (
+            SELECT
+                id,
+                created_at,
+
+                MAX(
+                    1,
+
+                    CAST(
+                        score * 100 / (
+                            100 + 25 * (author_position - 1)
+                        )
+
+                        AS INTEGER
+                    )
+                ) AS score
+
+            FROM author_ranked
+        ),
+
         ranked AS (
             SELECT
                 id,
                 created_at,
                 score
 
-            FROM scored
+            FROM diversified
 
             ${cursorCondition}
 
