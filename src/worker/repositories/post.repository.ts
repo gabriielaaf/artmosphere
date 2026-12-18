@@ -583,7 +583,7 @@ export async function getFollowingPosts(
     };
 }
 
-// Get personalized publications based on cultural affinity
+// Get personalized publications
 
 export async function getForYouPosts(
     database: D1Database,
@@ -610,16 +610,69 @@ export async function getForYouPosts(
             WHERE user_id = ?1
         ),
 
+        liked_authors AS (
+            SELECT DISTINCT p.user_id
+
+            FROM post_likes l
+
+            JOIN posts p
+                ON p.id = l.post_id
+
+            LEFT JOIN profiles pr
+                ON pr.user_id = p.user_id
+
+            WHERE l.user_id = ?1
+                AND l.created_at <= ?3
+                AND p.user_id <> ?1
+                AND COALESCE(pr.is_public, 1) = 1
+        ),
+
+        learned_preferences AS (
+            SELECT DISTINCT
+                gp.category,
+                gp.genre
+
+            FROM liked_authors a
+
+            JOIN user_genre_preferences gp
+                ON gp.user_id = a.user_id
+        ),
+
+        interest_signals AS (
+            SELECT
+                category,
+                genre,
+                0 AS learned
+
+            FROM viewer_preferences
+
+            UNION ALL
+
+            SELECT
+                category,
+                genre,
+                1 AS learned
+
+            FROM learned_preferences
+        ),
+
         matching_authors AS (
             SELECT
                 other.user_id,
-                COUNT(*) AS shared_count
 
-            FROM user_genre_preferences other
+                SUM(
+                    CASE WHEN mine.learned = 0 THEN 1 ELSE 0 END
+                ) AS explicit_count,
 
-            JOIN viewer_preferences mine
-                ON mine.category = other.category
-                AND mine.genre = other.genre
+                SUM(
+                    CASE WHEN mine.learned = 1 THEN 1 ELSE 0 END
+                ) AS learned_count
+
+            FROM interest_signals mine
+
+            JOIN user_genre_preferences other
+                ON other.category = mine.category
+                AND other.genre = mine.genre
 
             LEFT JOIN profiles profile
                 ON profile.user_id = other.user_id
@@ -630,28 +683,59 @@ export async function getForYouPosts(
             GROUP BY other.user_id
         ),
 
-        affinities AS (
+        preference_counts AS (
             SELECT
-                m.user_id,
+                (
+                    SELECT COUNT(*)
+                    FROM viewer_preferences
+                ) AS explicit_total,
 
-                CAST(
-                    10000 * m.shared_count / (
-                        (
-                            SELECT COUNT(*)
-                            FROM viewer_preferences
-                        )
-                        +
-                        (
-                            SELECT COUNT(*)
-                            FROM user_genre_preferences
-                            WHERE user_id = m.user_id
-                        )
-                        - m.shared_count
-                    )
-                    AS INTEGER
-                ) AS affinity_score
+                (
+                    SELECT COUNT(*)
+                    FROM learned_preferences
+                ) AS learned_total
+        ),
+
+        author_counts AS (
+            SELECT
+                m.*,
+
+                (
+                    SELECT COUNT(*)
+                    FROM user_genre_preferences gp
+                    WHERE gp.user_id = m.user_id
+                ) AS total_genres
 
             FROM matching_authors m
+        ),
+
+        affinities AS (
+            SELECT
+                a.user_id,
+
+                CAST(
+                    10000 * a.explicit_count / (
+                        t.explicit_total
+                        + a.total_genres
+                        - a.explicit_count
+                    )
+                    AS INTEGER
+                ) AS affinity_score,
+
+                CAST(
+                    10000 * a.learned_count / (
+                        t.learned_total
+                        + a.total_genres
+                        - a.learned_count
+                    )
+                    AS INTEGER
+                ) AS learned_score,
+
+                t.learned_total > 0 AS has_learned_preferences
+
+            FROM author_counts a
+
+            CROSS JOIN preference_counts t
         ),
 
         post_scores AS (
@@ -659,6 +743,8 @@ export async function getForYouPosts(
                 p.id,
                 p.created_at,
                 a.affinity_score,
+                a.learned_score,
+                a.has_learned_preferences,
 
                 10000 * MAX(
                     0,
@@ -689,10 +775,19 @@ export async function getForYouPosts(
 
                 CAST(
                     (
-                        75 * affinity_score
+                        CASE
+                            WHEN has_learned_preferences THEN
+                                55 * affinity_score
+                                + 20 * learned_score
+
+                            ELSE
+                                75 * affinity_score
+                        END
+
                         + 20 * recency_score
                         + 5 * popularity_score
                     ) / 100
+
                     AS INTEGER
                 ) AS score
 
