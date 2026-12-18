@@ -101,15 +101,16 @@ export type PostFeedQuery = z.infer<typeof postFeedSchema>;
 // Personalized feed cursor
 
 const forYouCursorSchema = z.string()
-    .max(39)
-    .regex(/^[1-9]\d{0,4}:(0|[1-9]\d{0,15}):[1-9]\d{0,15}$/)
+    .max(56)
+    .regex(/^[1-9]\d{0,4}:(0|[1-9]\d{0,15}):[1-9]\d{0,15}:[1-9]\d{0,15}$/)
     .transform(value => {
-        const [score, createdAt, id] = value.split(":").map(Number);
+        const [score, createdAt, id, asOf] = value.split(":").map(Number);
 
         return {
             score,
             created_at: createdAt,
             id,
+            as_of: asOf,
         };
     })
     .pipe(
@@ -125,6 +126,11 @@ const forYouCursorSchema = z.string()
                 .max(Number.MAX_SAFE_INTEGER),
 
             id: z.number()
+                .int()
+                .positive()
+                .max(Number.MAX_SAFE_INTEGER),
+
+            as_of: z.number()
                 .int()
                 .positive()
                 .max(Number.MAX_SAFE_INTEGER),

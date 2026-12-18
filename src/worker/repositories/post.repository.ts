@@ -593,11 +593,14 @@ export async function getForYouPosts(
         score: number;
         created_at: number;
         id: number;
+        as_of: number;
     }
 ): Promise<PostFeedResponse> {
 
+    const asOf = cursor?.as_of ?? Math.floor(Date.now() / 1000);
+
     const cursorCondition = cursor
-        ? "WHERE (a.affinity_score, p.created_at, p.id) < (?3, ?4, ?5)"
+        ? "WHERE (score, created_at, id) < (?4, ?5, ?6)"
         : "";
 
     const statement = database.prepare(`
@@ -651,30 +654,72 @@ export async function getForYouPosts(
             FROM matching_authors m
         ),
 
-        ranked AS (
+        post_scores AS (
             SELECT
                 p.id,
                 p.created_at,
-                a.affinity_score
+                a.affinity_score,
+
+                10000 * MAX(
+                    0,
+                    2592000 - MAX(0, ?3 - p.created_at)
+                ) / 2592000 AS recency_score,
+
+                MIN(
+                    10000,
+                    500 * (
+                        SELECT COUNT(*)
+                        FROM post_likes l
+                        WHERE l.post_id = p.id
+                    )
+                ) AS popularity_score
 
             FROM affinities a
 
             JOIN posts p
                 ON p.user_id = a.user_id
 
+            WHERE p.created_at <= ?3
+        ),
+
+        scored AS (
+            SELECT
+                id,
+                created_at,
+
+                CAST(
+                    (
+                        75 * affinity_score
+                        + 20 * recency_score
+                        + 5 * popularity_score
+                    ) / 100
+                    AS INTEGER
+                ) AS score
+
+            FROM post_scores
+        ),
+
+        ranked AS (
+            SELECT
+                id,
+                created_at,
+                score
+
+            FROM scored
+
             ${cursorCondition}
 
             ORDER BY
-                a.affinity_score DESC,
-                p.created_at DESC,
-                p.id DESC
+                score DESC,
+                created_at DESC,
+                id DESC
 
             LIMIT ?2
         )
 
         SELECT
             feed.*,
-            ranked.affinity_score
+            ranked.score
 
         FROM ranked
 
@@ -683,7 +728,7 @@ export async function getForYouPosts(
         ) feed ON feed.id = ranked.id
 
         ORDER BY
-            ranked.affinity_score DESC,
+            ranked.score DESC,
             ranked.created_at DESC,
             ranked.id DESC
     `);
@@ -692,17 +737,19 @@ export async function getForYouPosts(
         ? statement.bind(
             viewerId,
             limit + 1,
+            asOf,
             cursor.score,
             cursor.created_at,
             cursor.id
         )
         : statement.bind(
             viewerId,
-            limit + 1
+            limit + 1,
+            asOf
         );
 
     const { results } = await query.all<
-        PostRow & { affinity_score: number }
+        PostRow & { score: number }
     >();
 
     const hasMore = results.length > limit;
@@ -715,7 +762,7 @@ export async function getForYouPosts(
         results: posts.map(mapPost),
 
         next_cursor: hasMore && lastPost
-            ? `${lastPost.affinity_score}:${lastPost.created_at}:${lastPost.id}`
+            ? `${lastPost.score}:${lastPost.created_at}:${lastPost.id}:${asOf}`
             : null,
     };
 }
