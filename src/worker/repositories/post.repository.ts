@@ -610,6 +610,38 @@ export async function getForYouPosts(
             WHERE user_id = ?1
         ),
 
+        viewer_library AS (
+            SELECT
+                cultural_item_id,
+
+                CASE
+                    WHEN is_favorite = 1 THEN 10000
+
+                    WHEN status IN (
+                        'completed',
+                        'in_progress'
+                    ) THEN 8000
+
+                    ELSE 4000
+
+                END AS library_score
+
+            FROM user_library_items
+
+            WHERE user_id = ?1
+                AND created_at <= ?3
+                AND (status IS NULL OR status <> 'dropped')
+
+                AND (
+                    is_favorite = 1
+                    OR status IN (
+                        'completed',
+                        'in_progress',
+                        'planned'
+                    )
+                )
+        ),
+
         liked_authors AS (
             SELECT DISTINCT p.user_id
 
@@ -738,13 +770,40 @@ export async function getForYouPosts(
             CROSS JOIN preference_counts t
         ),
 
+        candidate_posts AS (
+            SELECT p.id
+
+            FROM affinities a
+
+            JOIN posts p
+                ON p.user_id = a.user_id
+
+            UNION
+
+            SELECT p.id
+
+            FROM viewer_library vl
+
+            JOIN posts p
+                ON p.cultural_item_id = vl.cultural_item_id
+        ),
+
         post_scores AS (
             SELECT
                 p.id,
                 p.created_at,
-                a.affinity_score,
-                a.learned_score,
-                a.has_learned_preferences,
+
+                COALESCE(a.affinity_score, 0)
+                    AS affinity_score,
+
+                COALESCE(a.learned_score, 0)
+                    AS learned_score,
+
+                COALESCE(a.has_learned_preferences, 0)
+                    AS has_learned_preferences,
+
+                COALESCE(vl.library_score, 0)
+                    AS library_score,
 
                 10000 * MAX(
                     0,
@@ -760,18 +819,30 @@ export async function getForYouPosts(
                     )
                 ) AS popularity_score
 
-            FROM affinities a
+            FROM candidate_posts c
 
             JOIN posts p
-                ON p.user_id = a.user_id
+                ON p.id = c.id
 
-            WHERE p.created_at <= ?3
+            LEFT JOIN affinities a
+                ON a.user_id = p.user_id
+
+            LEFT JOIN viewer_library vl
+                ON vl.cultural_item_id = p.cultural_item_id
+
+            LEFT JOIN profiles pr
+                ON pr.user_id = p.user_id
+
+            WHERE p.user_id <> ?1
+                AND COALESCE(pr.is_public, 1) = 1
+                AND p.created_at <= ?3
         ),
 
-        scored AS (
+        base_scores AS (
             SELECT
                 id,
                 created_at,
+                library_score,
 
                 CAST(
                     (
@@ -789,9 +860,24 @@ export async function getForYouPosts(
                     ) / 100
 
                     AS INTEGER
-                ) AS score
+                ) AS base_score
 
             FROM post_scores
+        ),
+
+        scored AS (
+            SELECT
+                id,
+                created_at,
+
+                CAST(
+                    base_score
+                    + (10000 - base_score) * library_score / 40000
+
+                    AS INTEGER
+                ) AS score
+
+            FROM base_scores
         ),
 
         ranked AS (
