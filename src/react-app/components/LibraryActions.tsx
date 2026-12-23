@@ -51,6 +51,7 @@ export default function LibraryActions({
     } = useLibraryState(type, id);
 
     const isFavorite = state?.is_favorite ?? false;
+
     const disabled = state === null || busy;
 
     const availableStatuses = isContributorType(type)
@@ -58,10 +59,12 @@ export default function LibraryActions({
         : statusLabels[type];
 
     return (
-        <div className="mt-6">
-            <div className="flex flex-wrap items-center gap-3">
+        <div className="mt-5">
 
-                {/* Favorite button */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+
+                {/* Favorite */}
+
                 <button
                     type="button"
                     disabled={disabled}
@@ -72,71 +75,126 @@ export default function LibraryActions({
                             ? "Remove from favorites"
                             : "Add to favorites"
                     }
-                    title={
-                        isFavorite
-                            ? "Remove from favorites"
-                            : "Add to favorites"
-                    }
-                    className={`flex h-11 w-11 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed
-                        ${isFavorite
-                            ? "border-orange-500 bg-orange-500/10 text-orange-500"
-                            : "border-neutral-700 bg-neutral-900/80 text-neutral-300 hover:border-orange-500 hover:text-orange-500"
-                        }`}
+                    className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-sm text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
                 >
+
                     <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="22"
-                        height="22"
                         viewBox="0 0 24 24"
                         fill={isFavorite ? "currentColor" : "none"}
                         stroke="currentColor"
                         strokeWidth="1.8"
                         strokeLinecap="round"
                         strokeLinejoin="round"
+                        className="h-5 w-5 shrink-0 text-primary"
                         aria-hidden="true"
                     >
-                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78Z" />
                     </svg>
+
+                    <span>
+                        {isFavorite ? "Favorited" : "Favorite"}
+                    </span>
+
                 </button>
 
                 {/* Consumption status */}
 
                 {availableStatuses && (
-                    <select
-                        value={state?.status ?? ""}
-                        disabled={disabled}
-                        aria-label="Consumption status"
-                        onChange={event => {
-                            const value = event.target.value;
 
-                            void changeStatus(
-                                value
-                                    ? value as LibraryStatus
-                                    : null
-                            );
-                        }}
-                        className="h-11 min-w-44 rounded-lg border border-neutral-700 bg-neutral-900 px-4 text-sm text-white transition-colors hover:border-orange-500 focus:border-orange-500 focus:outline-none disabled:cursor-not-allowed"
-                    >
-                        <option value="">
-                            {state === null && !error
-                                ? "Loading library..."
-                                : "Add to library"}
-                        </option>
+                    <div className="relative inline-flex min-w-0 max-w-full items-center">
 
-                        {Object.entries(availableStatuses).map(([value, label]) => (
-                            <option key={value} value={value}>
-                                {label}
+                        {/* Library icon */}
+
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="pointer-events-none absolute left-0 h-5 w-5 text-primary"
+                            aria-hidden="true"
+                        >
+
+                            {state?.status ? (
+                                <path d="m5 12 4 4L19 6" />
+                            ) : (
+                                <path d="M12 5v14M5 12h14" />
+                            )}
+
+                        </svg>
+
+                        {/* Status selector */}
+
+                        <select
+                            value={state?.status ?? ""}
+                            disabled={disabled}
+                            aria-label="Consumption status"
+                            onChange={event => {
+                                const value = event.target.value;
+
+                                void changeStatus(
+                                    value
+                                        ? value as LibraryStatus
+                                        : null
+                                );
+                            }}
+                            className="h-10 max-w-full cursor-pointer appearance-none rounded-sm bg-transparent pl-7 pr-7 text-sm font-medium text-foreground transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+
+                            <option
+                                value=""
+                                className="bg-surface text-foreground"
+                            >
+                                {state === null && !error
+                                    ? "Loading library..."
+                                    : "Add to library"}
                             </option>
-                        ))}
-                    </select>
+
+                            {Object.entries(availableStatuses).map(([value, label]) => (
+                                <option
+                                    key={value}
+                                    value={value}
+                                    className="bg-surface text-foreground"
+                                >
+                                    {label}
+                                </option>
+                            ))}
+
+                        </select>
+
+                        {/* Dropdown arrow */}
+
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.8"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="pointer-events-none absolute right-0 h-4 w-4 text-foreground"
+                            aria-hidden="true"
+                        >
+                            <path d="m6 9 6 6 6-6" />
+                        </svg>
+
+                    </div>
+
                 )}
+
             </div>
 
+            {/* Errors */}
+
             {error && (
-                <p role="alert" className="mt-2 text-sm text-red-400">
+                <p
+                    role="alert"
+                    className="mt-2 text-sm text-red-400"
+                >
                     {error}
                 </p>
             )}
+
         </div>
     );
 }

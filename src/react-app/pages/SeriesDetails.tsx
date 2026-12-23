@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getSeriesDetails, getSeriesCredits } from "../services/series";
 import type { SeriesDetails as SeriesDetailsData, SeriesContribution, SeriesContributor } from "../services/series";
-
 import LibraryActions from "../components/LibraryActions";
 
 interface SeriesDetailsContentProps {
@@ -33,35 +32,43 @@ function ContributorCard({
 }: ContributorCardProps) {
     return (
         <article className="min-w-0">
-            <div className="relative aspect-[2/3] overflow-hidden rounded-lg bg-neutral-800">
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+
+            <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-surface-hover">
+
+                <div className="absolute inset-0 flex items-center justify-center text-sm text-muted">
                     No image available
                 </div>
 
                 {contributor.image_url && (
+
                     <img
                         key={contributor.image_url}
                         src={contributor.image_url}
                         alt={contributor.name}
                         loading="lazy"
                         className="absolute inset-0 h-full w-full object-cover"
-                        onError={(event) => {
+                        onError={event => {
                             event.currentTarget.style.display = "none";
                         }}
                     />
+
                 )}
+
             </div>
 
-            <h3 className="mt-3 font-semibold text-white">
+            <h3 className="mt-2 text-sm font-semibold text-foreground">
                 {contributor.name}
             </h3>
 
-            <p className="mt-1 text-sm text-neutral-400">
+            <p className="mt-1 text-xs text-muted">
                 {subtitle}
             </p>
+
         </article>
     );
 }
+
+// Group characters by actor
 
 function groupCast(
     contributions: SeriesContribution[]
@@ -102,18 +109,20 @@ function SeriesDetailsContent({
     const [error, setError] = useState("");
     const [creditsError, setCreditsError] = useState("");
 
+    // Load series details and credits
+
     useEffect(() => {
         const controller = new AbortController();
 
         window.scrollTo(0, 0);
 
         getSeriesDetails(seriesId, controller.signal)
-            .then((data) => {
+            .then(data => {
                 if (!controller.signal.aborted) {
                     setSeries(data);
                 }
             })
-            .catch((error) => {
+            .catch(error => {
                 if (!controller.signal.aborted) {
                     setError(
                         error instanceof Error
@@ -124,7 +133,7 @@ function SeriesDetailsContent({
             });
 
         getSeriesCredits(seriesId, controller.signal)
-            .then((data) => {
+            .then(data => {
                 if (!controller.signal.aborted) {
                     setContributions(data.contributions);
                 }
@@ -143,31 +152,9 @@ function SeriesDetailsContent({
         return () => controller.abort();
     }, [seriesId]);
 
-    if (error || !series) {
-        return (
-            <main className="min-h-screen bg-neutral-950 p-8 text-white">
-                <Link
-                    to="/discover/series"
-                    className="text-orange-500 hover:underline"
-                >
-                    Back to Series
-                </Link>
-
-                <p
-                    role={error ? "alert" : "status"}
-                    className={`mt-8 ${error ? "text-red-400" : "text-neutral-400"}`}
-                >
-                    {error || "Loading series..."}
-                </p>
-            </main>
-        );
-    }
-
-    const year = series.release_date?.slice(0, 4);
-
     const creators = Array.from(
         new Map(
-            series.creators.map((creator) => [creator.id, creator])
+            (series?.creators ?? []).map(creator => [creator.id, creator])
         ).values()
     );
 
@@ -178,208 +165,287 @@ function SeriesDetailsContent({
         : cast.slice(0, 12);
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-            {/* Navigation */}
-            <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-12">
-                <Link to="/" className="text-xl font-bold">
-                    artmosphere<span className="text-orange-500">.</span>
-                </Link>
+            <div className="mx-auto w-full max-w-[1100px]">
+
+                {/* Back to discovery */}
 
                 <Link
                     to="/discover/series"
-                    className="text-sm text-orange-500 hover:underline"
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
                 >
-                    Back to Series
+
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                    >
+                        <path d="m12 19-7-7 7-7M5 12h14" />
+                    </svg>
+
+                    Back to series
+
                 </Link>
-            </nav>
 
-            {/* Series hero */}
-            <section className="relative overflow-hidden">
+                {error ? (
 
-                {series.backdrop_url && (
-                    <div className="absolute inset-0">
-                        <img
-                            src={series.backdrop_url}
-                            alt=""
-                            className="h-full w-full object-cover opacity-30"
-                        />
+                    <p
+                        role="alert"
+                        className="text-sm text-red-400"
+                    >
+                        {error}
+                    </p>
 
-                        <div className="absolute inset-0 bg-linear-to-t from-neutral-950 via-neutral-950/60 to-transparent" />
-                    </div>
-                )}
+                ) : !series ? (
 
-                <div className="relative mx-auto flex max-w-7xl flex-col gap-8 px-6 py-12 md:flex-row md:items-start md:px-12">
+                    <p
+                        role="status"
+                        className="text-sm text-muted"
+                    >
+                        Loading series...
+                    </p>
 
-                    {/* Poster */}
-                    <div className="relative aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-lg bg-neutral-800 md:w-64">
-                        <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
-                            No poster available
-                        </div>
+                ) : (
 
-                        {series.image_url && (
-                            <img
-                                key={series.image_url}
-                                src={series.image_url}
-                                alt={series.title}
-                                className="absolute inset-0 h-full w-full object-cover"
-                                onError={(event) => {
-                                    event.currentTarget.style.display = "none";
-                                }}
-                            />
-                        )}
-                    </div>
+                    <>
 
-                    {/* Series information */}
-                    <div className="flex-1">
+                        {/* Series details */}
 
-                        <p className="mb-3 text-sm font-medium uppercase tracking-widest text-orange-500">
-                            Series
-                        </p>
+                        <section className="relative isolate overflow-hidden rounded-lg">
 
-                        <h1 className="text-4xl font-bold md:text-5xl">
-                            {series.title}
-                        </h1>
+                            {/* Cinematic backdrop */}
 
-                        {/* Metadata */}
-                        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-neutral-300">
+                            {series.backdrop_url && (
 
-                            <span>{year ?? "Unknown year"}</span>
-
-                            <span>·</span>
-
-                            <span>{formatRuntime(series.runtime)}</span>
-
-                            {series.seasons !== null && (
                                 <>
-                                    <span>·</span>
 
-                                    <span>
-                                        {series.seasons}{" "}
-                                        {series.seasons === 1 ? "season" : "seasons"}
-                                    </span>
+                                    <img
+                                        src={series.backdrop_url}
+                                        alt=""
+                                        className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-center opacity-40"
+                                        onError={event => {
+                                            event.currentTarget.style.display = "none";
+                                        }}
+                                    />
+
+                                    <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-background/45 via-background/65 to-background/80" />
+
+                                    <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-background via-transparent to-transparent" />
+
                                 </>
+
                             )}
 
-                            {series.episodes !== null && (
-                                <>
-                                    <span>·</span>
+                            <div className="flex flex-col items-start gap-6 p-5 sm:p-6 md:flex-row md:gap-8">
 
-                                    <span>
-                                        {series.episodes}{" "}
-                                        {series.episodes === 1 ? "episode" : "episodes"}
-                                    </span>
-                                </>
-                            )}
+                                {/* Poster */}
 
-                        </div>
+                                <div className="relative mx-auto aspect-[2/3] w-full max-w-52 shrink-0 overflow-hidden rounded-md bg-surface-hover md:mx-0 md:w-60 md:max-w-none">
 
-                        {/* Production status */}
-                        {series.status && (
-                            <div className="mt-4">
-                                <span className="rounded-full border border-orange-500/40 bg-orange-500/10 px-3 py-1 text-sm text-orange-400">
-                                    {series.status}
-                                </span>
+                                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
+                                        No poster available
+                                    </div>
+
+                                    {series.image_url && (
+
+                                        <img
+                                            src={series.image_url}
+                                            alt={series.title}
+                                            className="absolute inset-0 h-full w-full object-cover"
+                                            onError={event => {
+                                                event.currentTarget.style.display = "none";
+                                            }}
+                                        />
+
+                                    )}
+
+                                </div>
+
+                                {/* Series information */}
+
+                                <div className="min-w-0 flex-1">
+
+                                    <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
+                                        {series.title}
+                                    </h1>
+
+                                    {/* Metadata */}
+
+                                    <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
+                                        {[
+                                            series.release_date?.slice(0, 4) ?? "Unknown year",
+                                            formatRuntime(series.runtime),
+
+                                            series.seasons !== null
+                                                ? `${series.seasons} ${series.seasons === 1 ? "season" : "seasons"}`
+                                                : null,
+
+                                            series.episodes !== null
+                                                ? `${series.episodes} ${series.episodes === 1 ? "episode" : "episodes"}`
+                                                : null,
+
+                                        ].filter(Boolean).join(" · ")}
+                                    </p>
+
+                                    {/* Genres and production status */}
+
+                                    {(series.genres.length > 0 || series.status) && (
+
+                                        <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm leading-relaxed text-muted">
+
+                                            {series.genres.length > 0 && (
+                                                <span>
+                                                    {series.genres.join(", ")}
+                                                </span>
+                                            )}
+
+                                            {series.genres.length > 0 && series.status && (
+                                                <span aria-hidden="true">
+                                                    ·
+                                                </span>
+                                            )}
+
+                                            {series.status && (
+                                                <span className="text-primary">
+                                                    {series.status}
+                                                </span>
+                                            )}
+
+                                        </div>
+
+                                    )}
+
+                                    {/* Library actions */}
+
+                                    <LibraryActions
+                                        key={`tv_show-${seriesId}`}
+                                        type="tv_show"
+                                        id={seriesId}
+                                    />
+
+                                    {/* Overview */}
+
+                                    <section className="mt-7">
+
+                                        <h2 className="mb-2 text-lg font-semibold">
+                                            Overview
+                                        </h2>
+
+                                        <p className="text-sm leading-relaxed text-foreground sm:text-base">
+                                            {series.description || "No description available."}
+                                        </p>
+
+                                    </section>
+
+                                    {/* Creators */}
+
+                                    {creators.length > 0 && (
+
+                                        <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 text-sm">
+
+                                            <dt className="font-medium text-muted">
+                                                {creators.length === 1
+                                                    ? "Creator"
+                                                    : "Creators"}
+                                            </dt>
+
+                                            <dd className="min-w-0 break-words">
+                                                {creators.map(creator => creator.name).join(", ")}
+                                            </dd>
+
+                                        </dl>
+
+                                    )}
+
+                                </div>
+
                             </div>
-                        )}
 
-                        {/* Genres */}
-                        <div className="mt-5 flex flex-wrap gap-2">
-                            {series.genres.map((genre) => (
-                                <span
-                                    key={genre}
-                                    className="rounded-full bg-neutral-800 px-3 py-1 text-sm text-neutral-300"
-                                >
-                                    {genre}
-                                </span>
-                            ))}
-                        </div>
+                        </section>
 
-                        <LibraryActions
-                            key={`tv_show-${seriesId}`}
-                            type="tv_show"
-                            id={seriesId}
-                        />
+                        {/* Cast */}
 
-                        {/* Overview */}
-                        <div className="mt-8">
-                            <h2 className="mb-3 text-xl font-semibold">
-                                Overview
-                            </h2>
+                        <section className="mt-5 border-t border-border pt-6 pb-12">
 
-                            <p className="max-w-3xl leading-relaxed text-neutral-300">
-                                {series.description || "No description available."}
-                            </p>
-                        </div>
+                            <div className="mb-5 flex items-center justify-between gap-4">
 
-                        {/* Creators */}
-                        {creators.length > 0 && (
-                            <div className="mt-8">
-                                <h2 className="mb-2 text-lg font-semibold">
-                                    {creators.length === 1 ? "Creator" : "Creators"}
+                                <h2 className="text-xl font-semibold tracking-tight">
+                                    Cast
                                 </h2>
 
-                                <p className="text-neutral-300">
-                                    {creators
-                                        .map((creator) => creator.name)
-                                        .join(", ")}
-                                </p>
+                                {cast.length > 12 && (
+
+                                    <button
+                                        type="button"
+                                        aria-expanded={showFullCast}
+                                        onClick={() => setShowFullCast(previous => !previous)}
+                                        className="cursor-pointer text-sm text-muted transition-colors hover:text-primary"
+                                    >
+                                        {showFullCast
+                                            ? "Show less"
+                                            : "View full cast"}
+                                    </button>
+
+                                )}
+
                             </div>
-                        )}
 
-                    </div>
-                </div>
-            </section>
+                            {creditsLoading ? (
 
-            {/* Cast */}
-            <section className="mx-auto max-w-7xl px-6 py-12 md:px-12">
-
-                <h2 className="mb-6 text-2xl font-semibold">
-                    Cast
-                </h2>
-
-                {creditsLoading ? (
-                    <p className="text-neutral-400">
-                        Loading cast...
-                    </p>
-                ) : creditsError ? (
-                    <p role="alert" className="text-red-400">
-                        {creditsError}
-                    </p>
-                ) : cast.length === 0 ? (
-                    <p className="text-neutral-400">
-                        No cast information available.
-                    </p>
-                ) : (
-                    <>
-                        <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-
-                            {visibleCast.map(({ contributor, characters }) => (
-                                <ContributorCard
-                                    key={contributor.id}
-                                    contributor={contributor}
-                                    subtitle={characters.join(" / ") || "Actor"}
-                                />
-                            ))}
-
-                        </div>
-
-                        {cast.length > 12 && (
-                            <div className="mt-8 text-center">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowFullCast(!showFullCast)}
-                                    className="rounded-lg border border-neutral-700 px-5 py-3 text-sm text-neutral-300 hover:bg-neutral-800"
+                                <p
+                                    role="status"
+                                    className="text-sm text-muted"
                                 >
-                                    {showFullCast
-                                        ? "Show less"
-                                        : `View full cast (${cast.length})`}
-                                </button>
-                            </div>
-                        )}
+                                    Loading cast...
+                                </p>
+
+                            ) : creditsError ? (
+
+                                <p
+                                    role="alert"
+                                    className="text-sm text-red-400"
+                                >
+                                    {creditsError}
+                                </p>
+
+                            ) : cast.length === 0 ? (
+
+                                <p className="text-sm text-muted">
+                                    No cast information available.
+                                </p>
+
+                            ) : (
+
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+
+                                    {visibleCast.map(({ contributor, characters }) => (
+
+                                        <ContributorCard
+                                            key={contributor.id}
+                                            contributor={contributor}
+                                            subtitle={characters.join(" / ") || "Actor"}
+                                        />
+
+                                    ))}
+
+                                </div>
+
+                            )}
+
+                        </section>
+
                     </>
+
                 )}
-            </section>
+
+            </div>
+
         </main>
     );
 }
@@ -395,17 +461,19 @@ export default function SeriesDetails() {
         !Number.isSafeInteger(seriesId)
     ) {
         return (
-            <main className="min-h-screen bg-neutral-950 p-8 text-white">
+            <main className="min-h-screen bg-background p-8 text-foreground">
+
                 <Link
                     to="/discover/series"
-                    className="text-orange-500 hover:underline"
+                    className="text-primary hover:underline"
                 >
-                    Back to Series
+                    Back to series
                 </Link>
 
                 <p className="mt-8 text-red-400">
                     Invalid series ID.
                 </p>
+
             </main>
         );
     }
