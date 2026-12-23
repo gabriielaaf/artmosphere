@@ -74,11 +74,11 @@ const navigation: {
     label: string;
     icon: IconName;
 }[] = [
-    { path: "/", label: "For You", icon: "home" },
-    { path: "/following", label: "Following", icon: "people" },
-    { path: "/discover", label: "Explore", icon: "explore" },
-    { path: "/library", label: "My Library", icon: "library" },
-];
+        { path: "/", label: "For You", icon: "home" },
+        { path: "/following", label: "Following", icon: "people" },
+        { path: "/discover", label: "Explore", icon: "explore" },
+        { path: "/library", label: "My Library", icon: "library" },
+    ];
 
 const categories = [
     { path: "/discover", label: "All" },
@@ -130,6 +130,10 @@ export default function Navbar() {
     const isFeed =
         pathname === "/" ||
         pathname === "/following";
+
+    const isMediaDiscovery =
+        pathname === "/discover/movies" ||
+        pathname === "/discover/series";
 
     const isExplore =
         pathname === "/discover" ||
@@ -227,11 +231,10 @@ export default function Navbar() {
                     )}
                 </summary>
 
-                <div className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${
-                    mobile
-                        ? "right-0 top-full mt-2"
-                        : "bottom-full left-0 mb-2"
-                }`}>
+                <div className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${mobile
+                    ? "right-0 top-full mt-2"
+                    : "bottom-full left-0 mb-2"
+                    }`}>
 
                     <Link
                         to="/profile"
@@ -307,11 +310,10 @@ export default function Navbar() {
                             aria-label={item.label}
                             title={item.label}
                             className={({ isActive }) =>
-                                `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 py-3 text-sm transition-colors md:flex-none md:flex-row md:gap-4 xl:justify-start xl:px-8 ${
-                                    isActive ||
+                                `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 py-3 text-sm transition-colors md:flex-none md:flex-row md:gap-4 xl:justify-start xl:px-8 ${isActive ||
                                     (item.path === "/discover" && isCulturalDetail)
-                                        ? "font-semibold text-primary"
-                                        : "text-muted hover:bg-surface hover:text-foreground"
+                                    ? "font-semibold text-primary"
+                                    : "text-muted hover:bg-surface hover:text-foreground"
                                 }`
                             }
                         >
@@ -362,11 +364,10 @@ export default function Navbar() {
 
             {/* Main application */}
 
-            <div className={`min-w-0 pb-20 md:pb-0 ${
-                isFeed
-                    ? "md:px-20 xl:px-56"
-                    : "md:ml-20 xl:ml-56"
-            }`}>
+            <div className={`min-w-0 pb-20 md:pb-0 ${isFeed || isMediaDiscovery
+                ? "md:px-20 xl:px-56"
+                : "md:ml-20 xl:ml-56"
+                }`}>
 
                 {isFeed ? (
 
@@ -385,10 +386,9 @@ export default function Navbar() {
                                         to={item.path}
                                         end
                                         className={({ isActive }) =>
-                                            `relative flex h-full items-center text-sm transition-colors ${
-                                                isActive
-                                                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                    : "text-muted hover:text-foreground"
+                                            `relative flex h-full items-center text-sm transition-colors ${isActive
+                                                ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                : "text-muted hover:text-foreground"
                                             }`
                                         }
                                     >
@@ -408,9 +408,12 @@ export default function Navbar() {
 
                 ) : (
 
-                    <header className="sticky top-0 z-40 border-b border-border bg-background">
+                    <header className={`sticky top-0 z-40 bg-background ${isMediaDiscovery
+                        ? "px-4 pt-6 sm:px-6 sm:pt-8"
+                        : "border-b border-border"
+                        }`}>
 
-                        <div className="flex h-[72px] items-center justify-between px-6 md:justify-end lg:px-10">
+                        <div className={`flex h-[72px] items-center justify-between px-6 md:justify-end lg:px-10 ${isMediaDiscovery ? "md:hidden" : ""}`}>
 
                             <Link
                                 to="/"
@@ -427,7 +430,10 @@ export default function Navbar() {
 
                             <nav
                                 aria-label="Cultural categories"
-                                className="flex items-center gap-9 overflow-x-auto border-t border-border px-6 lg:px-10"
+                                className={`flex items-center gap-8 overflow-x-auto ${isMediaDiscovery
+                                    ? "mx-auto w-full max-w-[1100px] border-b border-border"
+                                    : "border-t border-border px-6 lg:px-10"
+                                    }`}
                             >
 
                                 {categories.map(category => (
@@ -436,10 +442,9 @@ export default function Navbar() {
                                         to={category.path}
                                         end={category.path === "/discover"}
                                         className={({ isActive }) =>
-                                            `relative shrink-0 py-4 text-base transition-colors ${
-                                                isActive
-                                                    ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                    : "text-muted hover:text-foreground"
+                                            `relative shrink-0 py-4 text-base transition-colors ${isActive
+                                                ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                : "text-muted hover:text-foreground"
                                             }`
                                         }
                                     >

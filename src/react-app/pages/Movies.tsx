@@ -10,26 +10,38 @@ interface MovieSectionProps {
 }
 
 const inputStyle =
-    "min-w-0 rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary disabled:opacity-40";
+    "h-10 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary disabled:opacity-40";
 
 function MovieSection({ title, movies }: MovieSectionProps) {
     return (
-        <section className="mb-9">
-            <h2 className="mb-5 text-xl font-semibold">
+        <section className="border-t border-border py-5">
+
+            <h2 className="mb-4 text-lg font-semibold tracking-tight">
                 {title}
             </h2>
 
             {movies.length === 0 ? (
+
                 <p className="text-sm text-muted">
                     No movies found.
                 </p>
+
             ) : (
-                <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+
+                <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
+
                     {movies.map(movie => (
-                        <CulturalCard key={movie.id} item={movie} />
+                        <CulturalCard
+                            key={movie.id}
+                            item={movie}
+                            compact
+                        />
                     ))}
+
                 </div>
+
             )}
+
         </section>
     );
 }
@@ -81,29 +93,57 @@ export default function Movies() {
     }
 
     return (
-        <main className="min-h-[calc(100dvh-72px)] bg-background px-5 py-7 text-foreground sm:px-6 lg:px-10">
-            <div className="mx-auto w-full max-w-[1600px]">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-                <header className="mb-6">
+            <div className="mx-auto w-full max-w-[1100px]">
+
+                {/* Page header */}
+
+                <header className="mb-5">
+
                     <h1 className="text-2xl font-semibold tracking-tight">
                         Movies
                     </h1>
+
                 </header>
 
                 {/* Search and filters */}
 
-                <div className="mb-9 space-y-3">
-                    <input
-                        type="search"
-                        aria-label="Search movies by title"
-                        placeholder="Search movies..."
-                        value={query}
-                        maxLength={200}
-                        onChange={event => changeQuery(event.target.value)}
-                        className={`${inputStyle} w-full`}
-                    />
+                <div className="mb-6 space-y-3">
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.4fr)_auto]">
+
+                        {/* Search */}
+
+                        <div className="relative min-w-0 sm:col-span-2 xl:col-span-1">
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.7"
+                                strokeLinecap="round"
+                                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                                aria-hidden="true"
+                            >
+                                <circle cx="11" cy="11" r="7" />
+                                <path d="m16 16 4 4" />
+                            </svg>
+
+                            <input
+                                type="search"
+                                aria-label="Search movies by title"
+                                placeholder="Search movies..."
+                                value={query}
+                                maxLength={200}
+                                onChange={event => changeQuery(event.target.value)}
+                                className={`${inputStyle} pl-9`}
+                            />
+
+                        </div>
+
+                        {/* Genre */}
+
                         <select
                             aria-label="Genre"
                             value={genreId}
@@ -111,14 +151,23 @@ export default function Movies() {
                             onChange={event => changeGenre(event.target.value)}
                             className={inputStyle}
                         >
-                            <option value="">All genres</option>
+
+                            <option value="">
+                                All genres
+                            </option>
 
                             {genres.map(genre => (
-                                <option key={genre.id} value={genre.id}>
+                                <option
+                                    key={genre.id}
+                                    value={genre.id}
+                                >
                                     {genre.name}
                                 </option>
                             ))}
+
                         </select>
+
+                        {/* Release year */}
 
                         <input
                             type="text"
@@ -132,6 +181,8 @@ export default function Movies() {
                             className={inputStyle}
                         />
 
+                        {/* Sorting */}
+
                         <select
                             aria-label="Sort movies"
                             value={sortBy}
@@ -139,6 +190,7 @@ export default function Movies() {
                             onChange={event => changeSort(event.target.value as MovieSortBy)}
                             className={inputStyle}
                         >
+
                             <option value="popularity.desc">
                                 Most popular
                             </option>
@@ -148,9 +200,21 @@ export default function Movies() {
                             </option>
 
                             <option value="primary_release_date.desc">
-                                Release date (newest first)
+                                Newest first
                             </option>
+
                         </select>
+
+                        {/* Clear filters */}
+
+                        <button
+                            type="button"
+                            onClick={handleClear}
+                            className="justify-self-start cursor-pointer px-2 py-2 text-sm text-muted transition-colors hover:text-primary"
+                        >
+                            Clear
+                        </button>
+
                     </div>
 
                     {isTitleSearch && (
@@ -171,28 +235,34 @@ export default function Movies() {
                         </p>
                     )}
 
-                    <button
-                        type="button"
-                        onClick={handleClear}
-                        className="cursor-pointer px-1 py-1 text-sm text-muted transition-colors hover:text-primary"
-                    >
-                        Clear
-                    </button>
                 </div>
 
                 {/* Search results */}
 
                 {showResults ? (
+
                     !currentResult ? (
-                        <p role="status" className="text-sm text-muted">
+
+                        <p
+                            role="status"
+                            className="text-sm text-muted"
+                        >
                             Loading results...
                         </p>
+
                     ) : currentResult.error ? (
-                        <p role="alert" className="text-red-400">
+
+                        <p
+                            role="alert"
+                            className="text-red-400"
+                        >
                             {currentResult.error}
                         </p>
+
                     ) : results && (
+
                         <>
+
                             <p className="mb-4 text-sm text-muted">
                                 {results.total_results} results found
                             </p>
@@ -211,35 +281,54 @@ export default function Movies() {
                                 totalPages={results.total_pages}
                                 onChange={handlePageChange}
                             />
+
                         </>
+
                     )
+
                 ) : loading ? (
-                    <p role="status" className="text-sm text-muted">
+
+                    <p
+                        role="status"
+                        className="text-sm text-muted"
+                    >
                         Loading movies...
                     </p>
+
                 ) : error ? (
-                    <p role="alert" className="text-red-400">
+
+                    <p
+                        role="alert"
+                        className="text-red-400"
+                    >
                         {error}
                     </p>
+
                 ) : (
+
                     <>
+
                         <MovieSection
-                            title="Trending This Week"
+                            title="Trending this week"
                             movies={trending}
                         />
 
                         <MovieSection
-                            title="Popular Movies"
+                            title="Popular movies"
                             movies={popular}
                         />
 
                         <MovieSection
-                            title="Top Rated Movies"
+                            title="Top rated movies"
                             movies={topRated}
                         />
+
                     </>
+
                 )}
+
             </div>
+
         </main>
     );
 }

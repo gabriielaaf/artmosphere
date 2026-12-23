@@ -5,10 +5,15 @@ import type { MovieSummary, SeriesSummary, BookSummary } from "../../shared/type
 
 interface CulturalCardProps {
     item: MovieSummary | SeriesSummary | BookSummary;
+    compact?: boolean;
 }
 
-export default function CulturalCard({ item }: CulturalCardProps) {
+export default function CulturalCard({
+    item,
+    compact = false,
+}: CulturalCardProps) {
     const isBook = item.type === "book";
+
     const prefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
@@ -40,21 +45,25 @@ export default function CulturalCard({ item }: CulturalCardProps) {
         }, 200);
     }
 
-    const year = item.release_date?.slice(0, 4) ?? "Unknown year";
+    const year =
+        item.release_date?.slice(0, 4) ?? "Unknown year";
 
-    const category = item.type === "movie"
-        ? "movies"
-        : item.type === "tv_show"
-            ? "series"
-            : "books";
+    const category =
+        item.type === "movie"
+            ? "movies"
+            : item.type === "tv_show"
+                ? "series"
+                : "books";
 
-    const subtitle = isBook
-        ? formatAuthors(item.authors)
-        : year;
+    const subtitle =
+        isBook
+            ? formatAuthors(item.authors)
+            : year;
 
-    const metadata = isBook
-        ? year
-        : item.genres.slice(0, 2).join(" · ");
+    const metadata =
+        isBook
+            ? year
+            : item.genres.slice(0, 2).join(" · ");
 
     return (
         <Link
@@ -69,50 +78,88 @@ export default function CulturalCard({ item }: CulturalCardProps) {
             onFocus={schedulePrefetch}
             onBlur={cancelPrefetch}
         >
+
             <article>
+
+                {/* Artwork */}
 
                 <div className="relative aspect-[2/3] overflow-hidden rounded-md bg-surface-hover">
 
                     <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
+
                         {isBook
                             ? "No cover available"
                             : "No poster available"}
+
                     </div>
 
                     {item.image_url && (
+
                         <img
                             key={item.image_url}
                             src={item.image_url}
                             alt={item.title}
                             loading="lazy"
                             className={`absolute inset-0 h-full w-full transition-opacity duration-200 group-hover:opacity-85 ${
-                                isBook ? "object-contain" : "object-cover"
+                                isBook
+                                    ? "object-contain"
+                                    : "object-cover"
                             }`}
                             onError={event => {
                                 event.currentTarget.style.display = "none";
                             }}
                         />
+
                     )}
 
                 </div>
 
-                <div className="mt-3">
+                {/* Cultural information */}
 
-                    <h3 className="truncate text-base font-medium text-foreground transition-colors group-hover:text-primary">
+                <div className={compact ? "mt-2" : "mt-3"}>
+
+                    <h3
+                        title={item.title}
+                        className={`truncate font-medium text-foreground transition-colors group-hover:text-primary ${
+                            compact
+                                ? "text-sm"
+                                : "text-base"
+                        }`}
+                    >
                         {item.title}
                     </h3>
 
-                    <p className={`mt-1 text-sm text-muted ${isBook ? "truncate" : ""}`}>
-                        {subtitle}
-                    </p>
+                    {compact ? (
 
-                    <p className="mt-1 text-xs text-muted">
-                        {metadata}
-                    </p>
+                        <p
+                            className="mt-1 truncate text-xs text-muted"
+                            title={[subtitle, metadata].filter(Boolean).join(" · ")}
+                        >
+                            {[subtitle, metadata].filter(Boolean).join(" · ")}
+                        </p>
+
+                    ) : (
+
+                        <>
+
+                            <p className={`mt-1 text-sm text-muted ${
+                                isBook ? "truncate" : ""
+                            }`}>
+                                {subtitle}
+                            </p>
+
+                            <p className="mt-1 text-xs text-muted">
+                                {metadata}
+                            </p>
+
+                        </>
+
+                    )}
 
                 </div>
 
             </article>
+
         </Link>
     );
 }
