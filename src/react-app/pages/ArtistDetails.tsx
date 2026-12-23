@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getArtistDetails, getArtistAlbums } from "../services/music";
-import type { ArtistSummary, AlbumSummary, MusicListResponse } from "../services/music";
+import { getArtistDetails, getArtistAlbums, getArtistBiography } from "../services/music";
+import type { ArtistSummary, ArtistBiography, AlbumSummary, MusicListResponse } from "../services/music";
 import LibraryActions from "../components/LibraryActions";
+import Pagination from "../components/Pagination";
 
 interface ArtistResult {
     data: ArtistSummary | null;
@@ -15,15 +16,111 @@ interface AlbumsResult {
     error: string;
 }
 
+function ArtistBiographySection({ biography }: { biography: ArtistBiography }) {
+    const [expanded, setExpanded] = useState(false);
+    const [hasMore, setHasMore] = useState(false);
+
+    const textRef = useRef<HTMLParagraphElement>(null);
+
+    useEffect(() => {
+        const element = textRef.current;
+
+        if (!element) return;
+
+        let active = true;
+
+        function checkOverflow() {
+            if (!active || !element) return;
+
+            const lineHeight = parseFloat(
+                getComputedStyle(element).lineHeight
+            );
+
+            setHasMore(
+                element.scrollHeight > lineHeight * 2 + 1
+            );
+        }
+
+        checkOverflow();
+
+        const observer = new ResizeObserver(checkOverflow);
+
+        observer.observe(element);
+
+        void document.fonts.ready.then(checkOverflow);
+
+        return () => {
+            active = false;
+            observer.disconnect();
+        };
+    }, [biography.description, expanded]);
+
+    return (
+        <section className="mt-5">
+
+            <h2 className="mb-2 text-lg font-semibold">
+                About
+            </h2>
+
+            <p
+                id="artist-biography"
+                ref={textRef}
+                className={`whitespace-pre-line break-words text-sm leading-relaxed text-foreground sm:text-base ${expanded ? "" : "line-clamp-2"
+                    }`}
+            >
+                {biography.description}
+            </p>
+
+            {hasMore && (
+                <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls="artist-biography"
+                    onClick={() => setExpanded(value => !value)}
+                    className="mt-2 cursor-pointer text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                >
+                    {expanded ? "Read less" : "Read more"}
+                </button>
+            )}
+
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+
+                <a
+                    href={biography.source_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-primary"
+                >
+                    Wikipedia ↗
+                </a>
+
+                <a
+                    href="https://creativecommons.org/licenses/by-sa/4.0/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-colors hover:text-primary"
+                >
+                    Excerpt · CC BY-SA 4.0
+                </a>
+
+            </div>
+
+        </section>
+    );
+}
+
 function AlbumCard({ album }: { album: AlbumSummary }) {
     return (
         <article className="min-w-0">
+
             <Link
                 to={`/music/albums/${album.id}`}
                 className="group block"
             >
-                <div className="relative aspect-square overflow-hidden rounded-lg bg-neutral-800">
-                    <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+
+                <div className="relative aspect-square overflow-hidden rounded-md bg-surface-hover">
+
+                    <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
                         No cover available
                     </div>
 
@@ -39,29 +136,35 @@ function AlbumCard({ album }: { album: AlbumSummary }) {
                             }}
                         />
                     )}
+
                 </div>
 
-                <h3 className="mt-3 font-semibold group-hover:text-orange-500">
+                <h3
+                    title={album.title}
+                    className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-primary"
+                >
                     {album.title}
                 </h3>
 
-                <p className="mt-1 text-sm capitalize text-neutral-400">
-                    {album.album_type} · {album.release_date?.slice(0, 4)}
+                <p className="mt-1 text-xs capitalize text-muted">
+                    {[
+                        album.album_type,
+                        album.release_date?.slice(0, 4),
+                        `${album.total_tracks} ${album.total_tracks === 1 ? "track" : "tracks"}`,
+                    ].filter(Boolean).join(" · ")}
                 </p>
 
-                <p className="mt-1 text-xs text-neutral-500">
-                    {album.total_tracks} tracks
-                </p>
             </Link>
 
             <a
                 href={album.spotify_url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="mt-3 inline-block text-xs text-neutral-400 hover:text-white"
+                className="mt-1 inline-block text-xs text-muted transition-colors hover:text-foreground"
             >
                 Open Spotify ↗
             </a>
+
         </article>
     );
 }
@@ -77,6 +180,7 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
         albumsResult?.page === page ? albumsResult : null;
 
     const albums = currentAlbumsResult?.data;
+    const [biography, setBiography] = useState<ArtistBiography | null>(null);
 
     // Artist details
 
@@ -99,6 +203,26 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
                             ? error.message
                             : "Failed to load artist.",
                     });
+                }
+            });
+
+        return () => controller.abort();
+    }, [artistId]);
+
+    // Artist biography
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        getArtistBiography(artistId, controller.signal)
+            .then(data => {
+                if (!controller.signal.aborted) {
+                    setBiography(data);
+                }
+            })
+            .catch(() => {
+                if (!controller.signal.aborted) {
+                    setBiography(null);
                 }
             });
 
@@ -136,35 +260,40 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
     }, [artistId, page]);
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-            {/* Header */}
+            <div className="mx-auto w-full max-w-[1100px]">
 
-            <header className="border-b border-neutral-800">
-                <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-                    <Link to="/" className="text-xl font-bold">
-                        artmosphere<span className="text-orange-500">.</span>
-                    </Link>
+                {/* Back to artists */}
 
-                    <Link
-                        to="/discover/music"
-                        className="text-sm text-neutral-400 hover:text-white"
+                <Link
+                    to="/discover/music/artists"
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
                     >
-                        Back to Music
-                    </Link>
-                </div>
-            </header>
+                        <path d="M19 12H5m7-7-7 7 7 7" />
+                    </svg>
 
-            <div className="mx-auto max-w-7xl px-6 py-10">
+                    Back to artists
+                </Link>
 
                 {!artistResult && (
-                    <p role="status" className="text-neutral-400">
+                    <p role="status" className="text-sm text-muted">
                         Loading artist...
                     </p>
                 )}
 
                 {artistResult?.error && (
-                    <p role="alert" className="text-red-400">
+                    <p role="alert" className="text-sm text-red-400">
                         {artistResult.error}
                     </p>
                 )}
@@ -173,9 +302,13 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
                     <>
                         {/* Artist information */}
 
-                        <section className="flex flex-col gap-8 md:flex-row md:items-end">
-                            <div className="relative aspect-square w-56 shrink-0 overflow-hidden rounded-xl bg-neutral-800 md:w-72">
-                                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+                        <section className="flex flex-col items-start gap-6 sm:flex-row sm:gap-8">
+
+                            {/* Artist image */}
+
+                            <div className="relative aspect-square w-full max-w-56 shrink-0 overflow-hidden rounded-md bg-surface-hover sm:w-56 lg:w-60 lg:max-w-none">
+
+                                <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
                                     No artist image
                                 </div>
 
@@ -195,134 +328,152 @@ function ArtistDetailsContent({ artistId }: { artistId: string }) {
                                         />
                                     </a>
                                 )}
+
                             </div>
 
-                            <div>
-                                <p className="text-sm font-semibold uppercase tracking-widest text-orange-500">
-                                    Artist
-                                </p>
+                            {/* Artist information */}
 
-                                <h1 className="mt-3 text-4xl font-bold md:text-6xl">
+                            <div className="min-w-0 flex-1">
+
+                                <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
                                     {artist.name}
                                 </h1>
 
                                 {artist.genres.length > 0 && (
-                                    <div className="mt-5 flex flex-wrap gap-2">
-                                        {artist.genres.map(genre => (
-                                            <span
-                                                key={genre}
-                                                className="rounded-full bg-neutral-800 px-3 py-1 text-sm capitalize text-neutral-300"
-                                            >
-                                                {genre}
-                                            </span>
-                                        ))}
-                                    </div>
+                                    <p className="mt-3 text-sm capitalize leading-relaxed text-muted sm:text-base">
+                                        {artist.genres.join(" · ")}
+                                    </p>
                                 )}
 
-                                <a
-                                    href={artist.spotify_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="mt-6 inline-block rounded-lg bg-neutral-800 px-5 py-3 hover:bg-neutral-700"
-                                >
-                                    Open in Spotify ↗
-                                </a>
+                                {/* Artist actions */}
 
-                                {/* Favorite artist */}
+                                <div className="flex flex-wrap items-start gap-x-6">
 
-                                <LibraryActions
-                                    key={`artist-${artistId}`}
-                                    type="artist"
-                                    id={artistId}
-                                />
+                                    <LibraryActions
+                                        key={`artist-${artistId}`}
+                                        type="artist"
+                                        id={artistId}
+                                    />
+
+                                    <a
+                                        href={artist.spotify_url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
+                                    >
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.7"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            className="h-5 w-5 shrink-0"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M13 5h6v6M19 5l-9 9" />
+                                            <path d="M10 5H5v14h14v-5" />
+                                        </svg>
+
+                                        Open in Spotify
+                                    </a>
+
+                                </div>
+
+                                {/* Artist biography */}
+
+                                {biography && (
+                                    <ArtistBiographySection biography={biography} />
+                                )}
+
                             </div>
+
                         </section>
-
-                        {/* Spotify attribution */}
-
-                        <div className="mt-8 flex items-center gap-4">
-                            <span className="text-xs text-neutral-400">
-                                Music content provided by
-                            </span>
-
-                            <img
-                                src="/spotify-logo-white.svg"
-                                alt="Spotify"
-                                className="h-auto w-20"
-                            />
-                        </div>
 
                         {/* Discography */}
 
-                        <section className="mt-12 border-t border-neutral-800 pt-10">
-                            <h2 className="text-2xl font-bold">
-                                Discography
-                            </h2>
+                        <section className="mt-7 border-t border-border pt-6 pb-12">
+
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+
+                                <div className="flex flex-wrap items-baseline gap-3">
+
+                                    <h2 className="text-xl font-semibold tracking-tight">
+                                        Discography
+                                    </h2>
+
+                                    {albums && (
+                                        <span className="text-sm text-muted">
+                                            {albums.total_results} {albums.total_results === 1 ? "release" : "releases"}
+                                        </span>
+                                    )}
+
+                                </div>
+
+                                {/* Spotify attribution */}
+
+                                <div className="flex items-center gap-3">
+
+                                    <span className="text-xs text-muted">
+                                        Music content provided by
+                                    </span>
+
+                                    <img
+                                        src="/spotify-logo-white.svg"
+                                        alt="Spotify"
+                                        className="h-auto w-20"
+                                    />
+
+                                </div>
+
+                            </div>
 
                             {!currentAlbumsResult && (
-                                <p role="status" className="mt-6 text-neutral-400">
+                                <p role="status" className="text-sm text-muted">
                                     Loading albums...
                                 </p>
                             )}
 
                             {currentAlbumsResult?.error && (
-                                <p role="alert" className="mt-6 text-red-400">
+                                <p role="alert" className="text-sm text-red-400">
                                     {currentAlbumsResult.error}
                                 </p>
                             )}
 
                             {albums && (
                                 <>
-                                    <p className="mt-2 text-sm text-neutral-400">
-                                        {albums.total_results} releases
-                                    </p>
-
                                     {albums.results.length === 0 ? (
-                                        <p className="mt-6 text-neutral-400">
+                                        <p className="text-sm text-muted">
                                             No albums available.
                                         </p>
                                     ) : (
-                                        <div className="mt-6 grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5">
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+
                                             {albums.results.map(album => (
                                                 <AlbumCard
                                                     key={album.id}
                                                     album={album}
                                                 />
                                             ))}
+
                                         </div>
                                     )}
 
-                                    {albums.total_pages > 1 && (
-                                        <div className="mt-10 flex items-center justify-center gap-5">
-                                            <button
-                                                type="button"
-                                                disabled={page <= 1}
-                                                onClick={() => setPage(value => value - 1)}
-                                                className="rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700 disabled:opacity-40"
-                                            >
-                                                Previous
-                                            </button>
-
-                                            <span className="text-sm text-neutral-400">
-                                                Page {page} of {albums.total_pages}
-                                            </span>
-
-                                            <button
-                                                type="button"
-                                                disabled={page >= albums.total_pages}
-                                                onClick={() => setPage(value => value + 1)}
-                                                className="rounded-lg bg-neutral-800 px-4 py-2 hover:bg-neutral-700 disabled:opacity-40"
-                                            >
-                                                Next
-                                            </button>
-                                        </div>
-                                    )}
+                                    <Pagination
+                                        page={page}
+                                        totalPages={albums.total_pages}
+                                        onChange={setPage}
+                                    />
                                 </>
                             )}
+
                         </section>
+
                     </>
                 )}
+
             </div>
+
         </main>
     );
 }
@@ -332,15 +483,17 @@ export default function ArtistDetails() {
 
     if (!id || !/^[a-zA-Z0-9]{22}$/.test(id)) {
         return (
-            <main className="min-h-screen bg-neutral-950 p-10 text-white">
+            <main className="bg-background p-8 text-foreground">
+
                 <p>Invalid artist identifier.</p>
 
                 <Link
-                    to="/discover/music"
-                    className="mt-4 inline-block text-orange-500"
+                    to="/discover/music/artists"
+                    className="mt-4 inline-block text-primary"
                 >
-                    Back to Music
+                    ← Back to artists
                 </Link>
+
             </main>
         );
     }

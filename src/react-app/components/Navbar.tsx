@@ -135,6 +135,8 @@ export default function Navbar() {
 
     const isSeriesDetails = pathname.startsWith("/series/");
 
+    const isArtistDetails = pathname.startsWith("/music/artists/");
+
     const isMusicDiscovery =
         pathname === "/discover/music" ||
         pathname.startsWith("/discover/music/");
@@ -144,7 +146,8 @@ export default function Navbar() {
         pathname === "/discover/series" ||
         isMovieDetails ||
         isSeriesDetails ||
-        isMusicDiscovery;
+        isMusicDiscovery ||
+        isArtistDetails;
 
     const isExplore =
         pathname === "/discover" ||
@@ -437,7 +440,7 @@ export default function Navbar() {
 
                         </div>
 
-                        {(isExplore || isMovieDetails || isSeriesDetails) && (
+                        {(isExplore || isMovieDetails || isSeriesDetails || isArtistDetails) && (
 
                             <nav
                                 aria-label="Cultural categories"
@@ -455,7 +458,8 @@ export default function Navbar() {
                                         className={({ isActive }) =>
                                             `relative shrink-0 py-4 text-sm transition-colors ${isActive ||
                                                 (isMovieDetails && category.path === "/discover/movies") ||
-                                                (isSeriesDetails && category.path === "/discover/series")
+                                                (isSeriesDetails && category.path === "/discover/series") ||
+                                                (isArtistDetails && category.path === "/discover/music")
                                                 ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
                                                 : "text-muted hover:text-foreground"
                                             }`

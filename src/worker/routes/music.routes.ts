@@ -4,6 +4,7 @@ import { searchSpotify, getSpotifyArtistDetails, getSpotifyArtistAlbums, getSpot
 import { mapSpotifyArtist, mapSpotifyAlbum, mapSpotifyTrack, mapSpotifyTrackReference, mapSpotifyPage } from "../mappers/spotify.mapper";
 import { musicIdSchema, musicCategorySchema, musicPaginationSchema, musicSearchSchema } from "../schemas/music.schemas";
 import { getMusicGenreArtwork } from "../services/music-genres.service";
+import { getArtistBiography } from "../services/artist-biography.service";
 
 const music = new Hono<{
     Bindings: Env;
@@ -110,6 +111,39 @@ music.get("/artists/:id", async c => {
     );
 
     return c.json(mapSpotifyArtist(artist));
+});
+
+// Artist biography
+
+music.get("/artists/:id/biography", async c => {
+    const validation = musicIdSchema.safeParse(
+        c.req.param("id")
+    );
+
+    if (!validation.success) {
+        return c.json({
+            error: "Invalid artist identifier.",
+        }, 400);
+    }
+
+    try {
+        const biography = await getArtistBiography(
+            c.env,
+            validation.data
+        );
+
+        return c.json({ biography });
+
+    } catch (error) {
+        console.warn(
+            "Artist biography unavailable",
+            error
+        );
+
+        return c.json({
+            error: "Biography temporarily unavailable.",
+        }, 503);
+    }
 });
 
 // Artist albums

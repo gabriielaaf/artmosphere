@@ -1,7 +1,7 @@
 import { fetchCulturalData } from "./api";
-import type { MusicCategory, MusicArtistReference, ArtistSummary, AlbumSummary, TrackSummary, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
+import type { MusicCategory, MusicArtistReference, ArtistSummary, ArtistBiography, AlbumSummary, TrackSummary, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
 
-export type { MusicCategory, MusicArtistReference, ArtistSummary, AlbumSummary, TrackAlbumReference, TrackSummary, MusicSearchItem, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
+export type { MusicCategory, MusicArtistReference, ArtistSummary, ArtistBiography, AlbumSummary, TrackAlbumReference, TrackSummary, MusicSearchItem, MusicListResponse, AlbumTrack } from "../../shared/types/cultural.types";
 
 // Search
 
@@ -141,6 +141,23 @@ export function getArtistDetails(
         `/artists/${encodeURIComponent(id)}`,
         signal
     );
+}
+
+// Artist biography
+
+export async function getArtistBiography(
+    id: string,
+    signal?: AbortSignal
+): Promise<ArtistBiography | null> {
+    const response = await fetchCulturalData<{
+        biography: ArtistBiography | null;
+    }>(
+        "music",
+        `/artists/${encodeURIComponent(id)}/biography`,
+        signal
+    );
+
+    return response.biography;
 }
 
 // Artist discography

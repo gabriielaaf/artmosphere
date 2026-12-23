@@ -104,6 +104,11 @@ export interface ArtistSummary extends MusicArtistReference {
     genres: string[];
 }
 
+export interface ArtistBiography {
+    description: string;
+    source_url: string;
+}
+
 export interface AlbumSummary {
     id: string;
     type: "album";

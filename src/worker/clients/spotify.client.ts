@@ -189,6 +189,7 @@ export function getSpotifyArtistAlbums(
         env,
         `/artists/${encodeURIComponent(artistId)}/albums`,
         {
+            include_groups: "album,single",
             market: DEFAULT_MARKET,
             ...getPaginationParams(page),
         }
