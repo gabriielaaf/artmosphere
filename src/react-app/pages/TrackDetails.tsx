@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getTrackDetails, formatTrackDuration } from "../services/music";
 import type { TrackSummary } from "../services/music";
@@ -13,6 +13,8 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
     const [result, setResult] = useState<TrackResult | null>(null);
 
     const track = result?.data;
+
+    // Track details
 
     useEffect(() => {
         const controller = new AbortController();
@@ -43,35 +45,40 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
     }, [trackId]);
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-            {/* Header */}
+            <div className="mx-auto w-full max-w-[1100px]">
 
-            <header className="border-b border-neutral-800">
-                <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-                    <Link to="/" className="text-xl font-bold">
-                        artmosphere<span className="text-orange-500">.</span>
-                    </Link>
+                {/* Back to tracks */}
 
-                    <Link
-                        to="/discover/music/tracks"
-                        className="text-sm text-neutral-400 hover:text-white"
+                <Link
+                    to="/discover/music/tracks"
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
                     >
-                        Back to Tracks
-                    </Link>
-                </div>
-            </header>
+                        <path d="M19 12H5m7-7-7 7 7 7" />
+                    </svg>
 
-            <div className="mx-auto max-w-7xl px-6 py-10">
+                    Back to tracks
+                </Link>
 
                 {!result && (
-                    <p role="status" className="text-neutral-400">
+                    <p role="status" className="text-sm text-muted">
                         Loading track...
                     </p>
                 )}
 
                 {result?.error && (
-                    <p role="alert" className="text-red-400">
+                    <p role="alert" className="text-sm text-red-400">
                         {result.error}
                     </p>
                 )}
@@ -80,12 +87,13 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
                     <>
                         {/* Track information */}
 
-                        <section className="flex flex-col gap-8 md:flex-row md:items-end">
+                        <section className="flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-8">
 
-                            {/* Cover */}
+                            {/* Track cover */}
 
-                            <div className="relative aspect-square w-56 shrink-0 overflow-hidden rounded-xl bg-neutral-800 md:w-72">
-                                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+                            <div className="relative aspect-square w-full max-w-56 shrink-0 overflow-hidden rounded-md bg-surface-hover sm:w-56 lg:w-60 lg:max-w-none">
+
+                                <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
                                     No cover available
                                 </div>
 
@@ -105,176 +113,185 @@ function TrackDetailsContent({ trackId }: { trackId: string }) {
                                         />
                                     </a>
                                 )}
+
                             </div>
 
                             {/* Main information */}
 
-                            <div className="min-w-0">
-                                <p className="text-sm font-semibold uppercase tracking-widest text-orange-500">
-                                    Track
-                                </p>
+                            <div className="min-w-0 flex-1">
 
-                                <h1 className="mt-3 break-words text-4xl font-bold md:text-6xl">
+                                <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
                                     {track.title}
                                 </h1>
 
                                 {/* Artists */}
 
-                                <div className="mt-5 text-lg text-neutral-300">
-                                    {track.artists.map((artist, index) => (
-                                        <span key={artist.id}>
-                                            {index > 0 && ", "}
+                                {track.artists.length > 0 && (
+                                    <p className="mt-3 text-lg font-medium">
 
-                                            <Link
-                                                to={`/music/artists/${artist.id}`}
-                                                className="hover:text-orange-500 hover:underline"
-                                            >
-                                                {artist.name}
-                                            </Link>
-                                        </span>
-                                    ))}
-                                </div>
+                                        {track.artists.map((artist, index) => (
+                                            <Fragment key={artist.id}>
+
+                                                {index > 0 && ", "}
+
+                                                <Link
+                                                    to={`/music/artists/${artist.id}`}
+                                                    className="underline decoration-border underline-offset-4 transition-colors hover:text-primary"
+                                                >
+                                                    {artist.name}
+                                                </Link>
+
+                                            </Fragment>
+                                        ))}
+
+                                    </p>
+                                )}
 
                                 {/* Track metadata */}
 
-                                <div className="mt-5 flex flex-wrap items-center gap-3 text-sm text-neutral-400">
-
-                                    {track.release_date && (
-                                        <span>
-                                            {track.release_date.slice(0, 4)}
-                                        </span>
-                                    )}
+                                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-muted sm:text-base">
 
                                     <span>
-                                        {formatTrackDuration(track.duration)}
+                                        {[
+                                            track.release_date?.slice(0, 4),
+                                            formatTrackDuration(track.duration),
+                                            `Track ${track.track_number}`,
+                                            track.disc_number > 1
+                                                ? `Disc ${track.disc_number}`
+                                                : "",
+                                        ].filter(Boolean).join(" · ")}
                                     </span>
 
                                     {track.explicit && (
-                                        <span className="rounded bg-neutral-800 px-2 py-1 text-xs text-neutral-300">
+                                        <span className="rounded-sm bg-surface-hover px-1.5 py-0.5 text-xs text-muted">
                                             Explicit
                                         </span>
                                     )}
+
                                 </div>
 
-                                {/* Spotify attribution */}
+                                {/* Track actions */}
 
-                                <div className="mt-7 flex flex-wrap items-center gap-5">
+                                <div className="flex flex-wrap items-start gap-x-6">
+
+                                    <LibraryActions
+                                        key={`track-${trackId}`}
+                                        type="track"
+                                        id={trackId}
+                                    />
+
                                     <a
                                         href={track.spotify_url}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="rounded-lg bg-[#1DB954] px-5 py-3 font-semibold text-black hover:brightness-110"
+                                        className="mt-5 inline-flex min-h-10 items-center gap-2 rounded-sm text-sm font-medium transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary"
                                     >
-                                        Open in Spotify ↗
+                                        <svg
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="1.7"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            className="h-5 w-5 shrink-0"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M13 5h6v6M19 5l-9 9" />
+                                            <path d="M10 5H5v14h14v-5" />
+                                        </svg>
+
+                                        Open in Spotify
                                     </a>
+
+                                </div>
+
+                            </div>
+
+                        </section>
+
+                        {/* Album */}
+
+                        <section className="mt-7 border-t border-border pt-6 pb-12">
+
+                            <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+
+                                <h2 className="text-xl font-semibold tracking-tight">
+                                    Appears on
+                                </h2>
+
+                                {/* Spotify attribution */}
+
+                                <div className="flex items-center gap-3">
+
+                                    <span className="text-xs text-muted">
+                                        Music content provided by
+                                    </span>
 
                                     <img
                                         src="/spotify-logo-white.svg"
                                         alt="Spotify"
                                         className="h-auto w-20"
                                     />
+
                                 </div>
 
-                                <LibraryActions
-                                    key={`track-${trackId}`}
-                                    type="track"
-                                    id={trackId}
-                                />
                             </div>
-                        </section>
 
-                        {/* Album */}
+                            {/* Album reference */}
 
-                        <section className="mt-14">
-                            <h2 className="mb-6 text-2xl font-bold">
-                                Appears on
-                            </h2>
+                            <div className="flex min-w-0 items-center gap-4 border-b border-border pb-5">
 
-                            <Link
-                                to={`/music/albums/${track.album.id}`}
-                                className="group flex max-w-xl items-center gap-5 rounded-xl border border-neutral-800 p-4 hover:bg-neutral-900"
-                            >
-                                <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-lg bg-neutral-800">
-                                    <div className="absolute inset-0 flex items-center justify-center text-xs text-neutral-500">
+                                <div className="relative aspect-square w-20 shrink-0 overflow-hidden rounded-md bg-surface-hover sm:w-24">
+
+                                    <div className="absolute inset-0 flex items-center justify-center px-1 text-center text-xs text-muted">
                                         No cover
                                     </div>
 
                                     {track.album.image_url && (
-                                        <img
-                                            src={track.album.image_url}
-                                            alt={track.album.title}
-                                            className="absolute inset-0 h-full w-full object-contain"
-                                            onError={event => {
-                                                event.currentTarget.style.display = "none";
-                                            }}
-                                        />
+                                        <a
+                                            href={track.album.spotify_url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            aria-label={`Open ${track.album.title} in Spotify`}
+                                        >
+                                            <img
+                                                src={track.album.image_url}
+                                                alt={track.album.title}
+                                                className="absolute inset-0 h-full w-full object-contain"
+                                                onError={event => {
+                                                    event.currentTarget.style.display = "none";
+                                                }}
+                                            />
+                                        </a>
                                     )}
+
                                 </div>
 
-                                <div className="min-w-0">
-                                    <h3 className="break-words text-lg font-semibold group-hover:text-orange-500">
+                                <Link
+                                    to={`/music/albums/${track.album.id}`}
+                                    className="group flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 py-3"
+                                >
+
+                                    <h3 className="min-w-0 break-words text-base font-semibold transition-colors group-hover:text-primary sm:text-lg">
                                         {track.album.title}
                                     </h3>
 
-                                    <p className="mt-2 text-sm text-neutral-400">
+                                    <span className="inline-flex shrink-0 items-center gap-2 text-sm text-muted transition-colors group-hover:text-primary">
                                         View album
-                                    </p>
-                                </div>
-                            </Link>
+                                        <span aria-hidden="true">→</span>
+                                    </span>
+
+                                </Link>
+
+                            </div>
+
                         </section>
 
-                        {/* Additional details */}
-
-                        <section className="mt-14">
-                            <h2 className="mb-6 text-2xl font-bold">
-                                Track information
-                            </h2>
-
-                            <dl className="grid gap-6 rounded-xl border border-neutral-800 p-6 sm:grid-cols-2 lg:grid-cols-4">
-                                <div>
-                                    <dt className="text-sm text-neutral-500">
-                                        Album release date
-                                    </dt>
-
-                                    <dd className="mt-2 font-medium">
-                                        {track.release_date || "Unknown"}
-                                    </dd>
-                                </div>
-
-                                <div>
-                                    <dt className="text-sm text-neutral-500">
-                                        Duration
-                                    </dt>
-
-                                    <dd className="mt-2 font-medium">
-                                        {formatTrackDuration(track.duration)}
-                                    </dd>
-                                </div>
-
-                                <div>
-                                    <dt className="text-sm text-neutral-500">
-                                        Track number
-                                    </dt>
-
-                                    <dd className="mt-2 font-medium">
-                                        {track.track_number}
-                                    </dd>
-                                </div>
-
-                                <div>
-                                    <dt className="text-sm text-neutral-500">
-                                        Disc number
-                                    </dt>
-
-                                    <dd className="mt-2 font-medium">
-                                        {track.disc_number}
-                                    </dd>
-                                </div>
-                            </dl>
-                        </section>
                     </>
                 )}
+
             </div>
+
         </main>
     );
 }
@@ -284,18 +301,25 @@ export default function TrackDetails() {
 
     if (!id || !/^[a-zA-Z0-9]{22}$/.test(id)) {
         return (
-            <main className="min-h-screen bg-neutral-950 p-10 text-white">
+            <main className="bg-background p-8 text-foreground">
+
                 <p>Invalid track identifier.</p>
 
                 <Link
                     to="/discover/music/tracks"
-                    className="mt-4 inline-block text-orange-500"
+                    className="mt-4 inline-block text-primary"
                 >
-                    Back to Tracks
+                    ← Back to tracks
                 </Link>
+
             </main>
         );
     }
 
-    return <TrackDetailsContent key={id} trackId={id} />;
+    return (
+        <TrackDetailsContent
+            key={id}
+            trackId={id}
+        />
+    );
 }
