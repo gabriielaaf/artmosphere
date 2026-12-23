@@ -202,12 +202,12 @@ export default function PostFeed({ feed }: Props) {
 
                     {isFollowing ? (
 
-                        <a
-                            href="#people-search"
+                        <Link
+                            to="/discover/people"
                             className="mt-5 inline-block text-sm font-medium text-primary transition-colors hover:text-primary-hover"
                         >
                             Discover people
-                        </a>
+                        </Link>
 
                     ) : (
 

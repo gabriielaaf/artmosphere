@@ -10,8 +10,6 @@ type IconName =
     | "people"
     | "explore"
     | "library"
-    | "search"
-    | "settings"
     | "logout"
     | "plus";
 
@@ -35,22 +33,14 @@ const icons: Record<IconName, string[]> = {
         "M12 6C8 3 4 3 2 4v15c4-1 7 0 10 2",
         "M12 6c4-3 8-3 10-2v15c-4-1-7 0-10 2",
     ],
-    search: [
-        "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
-        "m17 17 4 4",
-    ],
-    settings: [
-        "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z",
-        "M10 2h4l.6 2.5 2 .9 2.3-1.3 2.8 2.8-1.3 2.3.9 2L24 12l-2.7.8-.9 2 1.3 2.3-2.8 2.8-2.3-1.3-2 .9L14 22h-4l-.6-2.5-2-.9-2.3 1.3-2.8-2.8 1.3-2.3-.9-2L0 12l2.7-.8.9-2-1.3-2.3 2.8-2.8 2.3 1.3 2-.9L10 2Z",
-    ],
     logout: [
         "M10 17l5-5-5-5",
         "M15 12H3",
         "M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
     ],
     plus: [
-        "M12 5v14",
-        "M5 12h14",
+        "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z",
+        "M12 7v10M7 12h10",
     ],
 };
 
@@ -96,17 +86,18 @@ const categories = [
     { path: "/discover/series", label: "Series" },
     { path: "/discover/music", label: "Music" },
     { path: "/discover/books", label: "Books" },
+    { path: "/discover/people", label: "People" },
 ];
 
 function Avatar({
     profile,
-    className = "h-11 w-11",
+    className = "h-9 w-9",
 }: {
     profile: Profile;
     className?: string;
 }) {
     return (
-        <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-hover text-base font-semibold ${className}`}>
+        <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-hover text-sm font-semibold ${className}`}>
 
             {profile.avatar_key ? (
                 <img
@@ -192,38 +183,90 @@ export default function Navbar() {
         }
     }
 
-    // Profile loading error
-
     if (error) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-background text-red-400">
-
-                <p role="alert">
-                    {error}
-                </p>
-
+                <p role="alert">{error}</p>
             </main>
         );
     }
-
-    // Loading profile
 
     if (profile === undefined) {
         return (
             <main className="flex min-h-screen items-center justify-center bg-background text-muted">
-
-                <p role="status">
-                    Loading...
-                </p>
-
+                <p role="status">Loading...</p>
             </main>
         );
     }
 
-    // Redirect unauthenticated users
-
     if (profile === null) {
         return <Navigate to="/login" replace />;
+    }
+
+    const account = profile;
+
+    // Account menu
+
+    function renderAccountMenu(mobile = false) {
+        return (
+            <details
+                key={pathname}
+                className="relative min-w-0"
+            >
+
+                <summary
+                    aria-label="Account options"
+                    className="flex cursor-pointer list-none items-center gap-3 rounded-md p-2 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden"
+                >
+                    <Avatar profile={account} />
+
+                    {!mobile && (
+                        <span className="hidden min-w-0 flex-1 truncate text-sm font-medium xl:block">
+                            @{account.username}
+                        </span>
+                    )}
+                </summary>
+
+                <div className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${
+                    mobile
+                        ? "right-0 top-full mt-2"
+                        : "bottom-full left-0 mb-2"
+                }`}>
+
+                    <Link
+                        to="/profile"
+                        className="block px-4 py-3 text-sm hover:bg-surface-hover"
+                    >
+                        My profile
+                    </Link>
+
+                    {account.is_public === 0 && (
+                        <Link
+                            to="/requests"
+                            className="block px-4 py-3 text-sm hover:bg-surface-hover"
+                        >
+                            Follow requests
+                        </Link>
+                    )}
+
+                    <button
+                        type="button"
+                        onClick={handleLogout}
+                        disabled={loggingOut}
+                        className="flex w-full cursor-pointer items-center justify-between border-t border-border px-4 py-3 text-left text-sm text-red-400 hover:bg-surface-hover disabled:opacity-50"
+                    >
+                        {loggingOut ? "Logging out..." : "Log out"}
+
+                        <Icon
+                            name="logout"
+                            className="h-5 w-5"
+                        />
+                    </button>
+
+                </div>
+
+            </details>
+        );
     }
 
     return (
@@ -231,31 +274,29 @@ export default function Navbar() {
 
             {/* Sidebar */}
 
-            <aside className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-border bg-sidebar md:inset-y-0 md:left-0 md:right-auto md:w-20 md:flex-col md:items-stretch md:border-r md:border-t-0 xl:w-[clamp(16rem,18vw,23rem)]">
+            <aside className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-border bg-background md:inset-y-0 md:left-0 md:right-auto md:grid md:w-20 md:grid-rows-[1fr_auto_1fr] md:items-stretch md:border-0 xl:w-56">
 
                 {/* Brand */}
 
                 <Link
                     to="/"
                     aria-label="Artmosphere home"
-                    className="hidden h-28 shrink-0 items-center justify-center md:flex xl:justify-start xl:px-9 2xl:px-12"
+                    className="hidden items-start justify-center pt-14 md:flex xl:justify-start xl:px-8"
                 >
-
-                    <span className="font-brand text-3xl font-extrabold tracking-tight xl:hidden">
+                    <span className="font-brand text-2xl font-extrabold tracking-tight xl:hidden">
                         a<span className="text-primary">.</span>
                     </span>
 
-                    <span className="hidden font-brand text-2xl font-extrabold tracking-[-0.06em] xl:block 2xl:text-[30px]">
+                    <span className="hidden font-brand text-2xl font-extrabold tracking-tight xl:block">
                         artmosphere<span className="text-primary">.</span>
                     </span>
-
                 </Link>
 
-                {/* Navigation */}
+                {/* Centered navigation */}
 
                 <nav
                     aria-label="Main navigation"
-                    className="flex min-w-0 flex-1 justify-around md:w-full md:flex-none md:flex-col md:gap-1"
+                    className="flex min-w-0 flex-1 justify-around md:flex-col md:gap-1"
                 >
 
                     {navigation.map(item => (
@@ -265,47 +306,29 @@ export default function Navbar() {
                             end={item.path === "/"}
                             aria-label={item.label}
                             title={item.label}
-                            className={({ isActive }) => {
-                                const active =
+                            className={({ isActive }) =>
+                                `flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-2 py-3 text-sm transition-colors md:flex-none md:flex-row md:gap-4 xl:justify-start xl:px-8 ${
                                     isActive ||
-                                    (item.path === "/discover" && isCulturalDetail);
-
-                                return `relative flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-2 py-4 transition-colors md:min-h-16 md:flex-row md:gap-5 xl:justify-start xl:px-9 2xl:px-12 ${
-                                    active
-                                        ? "font-semibold text-foreground before:absolute before:left-0 before:top-1/4 before:hidden before:h-1/2 before:w-[3px] before:bg-primary md:before:block"
-                                        : "font-medium text-muted hover:bg-surface hover:text-foreground"
-                                }`;
-                            }}
+                                    (item.path === "/discover" && isCulturalDetail)
+                                        ? "font-semibold text-primary"
+                                        : "text-muted hover:bg-surface hover:text-foreground"
+                                }`
+                            }
                         >
 
-                            {({ isActive }) => (
-                                <>
+                            <Icon
+                                name={item.icon}
+                                className="h-6 w-6 shrink-0"
+                            />
 
-                                    <Icon
-                                        name={item.icon}
-                                        className={`h-6 w-6 shrink-0 2xl:h-7 2xl:w-7 ${
-                                            isActive ||
-                                            (item.path === "/discover" && isCulturalDetail)
-                                                ? "text-primary"
-                                                : ""
-                                        }`}
-                                    />
-
-                                    <span className="text-center text-xs md:hidden xl:block xl:text-base 2xl:text-lg">
-                                        {item.label}
-                                    </span>
-
-                                </>
-                            )}
+                            <span className="hidden sm:block sm:text-xs md:hidden xl:block xl:text-sm">
+                                {item.label}
+                            </span>
 
                         </NavLink>
                     ))}
 
-                </nav>
-
-                {/* Create post */}
-
-                <div className="flex shrink-0 items-center justify-center px-2 md:mt-6 xl:px-9 2xl:px-12">
+                    {/* Create post */}
 
                     <button
                         type="button"
@@ -313,108 +336,47 @@ export default function Navbar() {
                         aria-label="Create post"
                         aria-haspopup="dialog"
                         onClick={() => setShowCreatePost(true)}
-                        className="flex h-11 w-11 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary font-semibold text-black transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary xl:h-12 xl:w-full"
+                        className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-2 py-3 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground md:flex-none md:flex-row md:gap-4 xl:justify-start xl:px-8"
                     >
 
                         <Icon
                             name="plus"
-                            className="h-6 w-6 shrink-0"
+                            className="h-6 w-6 shrink-0 text-primary"
                         />
 
-                        <span className="hidden text-base xl:block">
+                        <span className="hidden sm:block sm:text-xs md:hidden xl:block xl:text-sm">
                             Create post
                         </span>
 
                     </button>
 
-                </div>
-
-                <div className="mx-9 my-6 hidden border-t border-border xl:block" />
-
-                {/* Follow requests */}
-
-                {profile.is_public === 0 && (
-
-                    <Link
-                        to="/requests"
-                        aria-label="Follow requests"
-                        title="Follow requests"
-                        className="hidden items-center justify-center gap-5 py-4 text-muted transition-colors hover:text-foreground md:flex xl:justify-start xl:px-9 2xl:px-12"
-                    >
-
-                        <Icon name="people" />
-
-                        <span className="hidden text-base xl:block">
-                            Follow requests
-                        </span>
-
-                    </Link>
-
-                )}
+                </nav>
 
                 {/* Account */}
 
-                <div className="mt-auto hidden px-3 pb-8 md:block xl:px-7">
-
-                    <div className="flex items-center gap-3">
-
-                        <Link
-                            to="/profile"
-                            aria-label="My profile"
-                            className="flex min-w-0 flex-1 items-center justify-center gap-3 rounded-md p-2 transition-colors hover:bg-surface xl:justify-start"
-                        >
-
-                            <Avatar profile={profile} />
-
-                            <div className="hidden min-w-0 flex-1 xl:block">
-
-                                <p className="truncate text-base font-semibold">
-                                    {profile.display_name || profile.username}
-                                </p>
-
-                                <p className="truncate text-sm text-muted">
-                                    @{profile.username}
-                                </p>
-
-                            </div>
-
-                        </Link>
-
-                        <Link
-                            to="/profile"
-                            aria-label="Profile settings"
-                            title="Profile settings"
-                            className="hidden p-2 text-muted transition-colors hover:text-primary xl:block"
-                        >
-
-                            <Icon
-                                name="settings"
-                                className="h-5 w-5"
-                            />
-
-                        </Link>
-
-                    </div>
-
+                <div className="hidden self-end px-3 pb-14 md:block xl:px-6">
+                    {renderAccountMenu()}
                 </div>
 
             </aside>
 
             {/* Main application */}
 
-            <div className="min-w-0 pb-20 md:ml-20 md:pb-0 xl:ml-[clamp(16rem,18vw,23rem)]">
+            <div className={`min-w-0 pb-20 md:pb-0 ${
+                isFeed
+                    ? "md:px-20 xl:px-56"
+                    : "md:ml-20 xl:ml-56"
+            }`}>
 
-                {/* Top navigation */}
+                {isFeed ? (
 
-                <header className="sticky top-0 z-40 border-b border-border bg-background">
+                    <header className="sticky top-0 z-40 bg-background pt-6 sm:pt-8">
 
-                    <div className="flex h-[72px] items-center justify-between gap-5 px-6 lg:px-10">
-
-                        {isFeed ? (
+                        <div className="mx-auto flex h-14 w-full max-w-[560px] items-center justify-between border-b border-border px-4 sm:px-0">
 
                             <nav
                                 aria-label="Feed navigation"
-                                className="flex h-full items-center gap-10"
+                                className="flex h-full items-center gap-7"
                             >
 
                                 {navigation.slice(0, 2).map(item => (
@@ -423,7 +385,7 @@ export default function Navbar() {
                                         to={item.path}
                                         end
                                         className={({ isActive }) =>
-                                            `relative flex h-full items-center whitespace-nowrap text-base transition-colors 2xl:text-lg ${
+                                            `relative flex h-full items-center text-sm transition-colors ${
                                                 isActive
                                                     ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
                                                     : "text-muted hover:text-foreground"
@@ -436,7 +398,19 @@ export default function Navbar() {
 
                             </nav>
 
-                        ) : (
+                            <div className="md:hidden">
+                                {renderAccountMenu(true)}
+                            </div>
+
+                        </div>
+
+                    </header>
+
+                ) : (
+
+                    <header className="sticky top-0 z-40 border-b border-border bg-background">
+
+                        <div className="flex h-[72px] items-center justify-between px-6 md:justify-end lg:px-10">
 
                             <Link
                                 to="/"
@@ -445,153 +419,50 @@ export default function Navbar() {
                                 artmosphere<span className="text-primary">.</span>
                             </Link>
 
-                        )}
-
-                        {/* Account actions */}
-
-                        <div className="ml-auto flex items-center gap-6 lg:gap-8">
-
-                            <Link
-                                to="/discover"
-                                aria-label="Explore culture"
-                                title="Explore culture"
-                                className="text-foreground transition-colors hover:text-primary"
-                            >
-
-                                <Icon
-                                    name="search"
-                                    className="h-7 w-7"
-                                />
-
-                            </Link>
-
-                            {profile.is_public === 0 && (
-
-                                <Link
-                                    to="/requests"
-                                    aria-label="Follow requests"
-                                    title="Follow requests"
-                                    className="text-foreground transition-colors hover:text-primary"
-                                >
-
-                                    <Icon name="people" />
-
-                                </Link>
-
-                            )}
-
-                            {/* Account menu */}
-
-                            <details
-                                key={pathname}
-                                className="relative"
-                            >
-
-                                <summary
-                                    aria-label="Account options"
-                                    className="cursor-pointer list-none [&::-webkit-details-marker]:hidden"
-                                >
-
-                                    <Avatar
-                                        profile={profile}
-                                        className="h-11 w-11"
-                                    />
-
-                                </summary>
-
-                                <div className="absolute right-0 top-full mt-4 w-56 rounded-md border border-border bg-surface">
-
-                                    <div className="border-b border-border px-5 py-4">
-
-                                        <p className="truncate text-base font-semibold">
-                                            {profile.display_name || profile.username}
-                                        </p>
-
-                                        <p className="mt-1 truncate text-sm text-muted">
-                                            @{profile.username}
-                                        </p>
-
-                                    </div>
-
-                                    <Link
-                                        to="/profile"
-                                        className="block px-5 py-3 text-sm transition-colors hover:bg-surface-hover"
-                                    >
-                                        My profile
-                                    </Link>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleLogout}
-                                        disabled={loggingOut}
-                                        className="flex w-full cursor-pointer items-center justify-between px-5 py-3 text-left text-sm text-red-400 transition-colors hover:bg-surface-hover disabled:opacity-50"
-                                    >
-
-                                        {loggingOut
-                                            ? "Logging out..."
-                                            : "Log out"}
-
-                                        <Icon
-                                            name="logout"
-                                            className="h-5 w-5"
-                                        />
-
-                                    </button>
-
-                                </div>
-
-                            </details>
+                            {renderAccountMenu(true)}
 
                         </div>
 
-                    </div>
+                        {isExplore && (
 
-                    {/* Explore categories */}
+                            <nav
+                                aria-label="Cultural categories"
+                                className="flex items-center gap-9 overflow-x-auto border-t border-border px-6 lg:px-10"
+                            >
 
-                    {isExplore && (
+                                {categories.map(category => (
+                                    <NavLink
+                                        key={category.path}
+                                        to={category.path}
+                                        end={category.path === "/discover"}
+                                        className={({ isActive }) =>
+                                            `relative shrink-0 py-4 text-base transition-colors ${
+                                                isActive
+                                                    ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                    : "text-muted hover:text-foreground"
+                                            }`
+                                        }
+                                    >
+                                        {category.label}
+                                    </NavLink>
+                                ))}
 
-                        <nav
-                            aria-label="Cultural categories"
-                            className="flex items-center gap-9 overflow-x-auto border-t border-border px-6 lg:px-10"
-                        >
+                            </nav>
 
-                            {categories.map(category => (
-                                <NavLink
-                                    key={category.path}
-                                    to={category.path}
-                                    end={category.path === "/discover"}
-                                    className={({ isActive }) =>
-                                        `relative shrink-0 py-4 text-base transition-colors ${
-                                            isActive
-                                                ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                : "text-muted hover:text-foreground"
-                                        }`
-                                    }
-                                >
-                                    {category.label}
-                                </NavLink>
-                            ))}
+                        )}
 
-                        </nav>
+                    </header>
 
-                    )}
-
-                </header>
-
-                {/* Logout error */}
+                )}
 
                 {logoutError && (
-
                     <p
                         role="alert"
                         className="px-8 py-4 text-sm text-red-400"
                     >
                         {logoutError}
                     </p>
-
                 )}
-
-                {/* Current page */}
 
                 <Outlet context={profile} />
 
@@ -600,14 +471,12 @@ export default function Navbar() {
             {/* Create post modal */}
 
             {showCreatePost && (
-
                 <CreatePostModal
                     profile={profile}
                     onClose={() => setShowCreatePost(false)}
                 />
-
             )}
 
         </div>
     );
-}   
+}
