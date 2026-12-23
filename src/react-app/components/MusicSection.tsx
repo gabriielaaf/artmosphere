@@ -6,7 +6,7 @@ import type { MusicSectionConfig } from "../hooks/useMusicSearch";
 import MusicCard from "./MusicCard";
 
 const gridStyle =
-    "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5";
+    "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5";
 
 interface MusicSectionProps {
     category: MusicCategory;
@@ -20,15 +20,23 @@ interface SectionResult {
     error: string;
 }
 
-export function MusicSkeleton({ count = 5 }: { count?: number }) {
+export function MusicSkeleton({
+    count = 5,
+}: {
+    count?: number;
+}) {
     return (
         <div
             role="status"
             aria-label="Loading music"
             className={gridStyle}
         >
+
             {Array.from({ length: count }, (_, index) => (
-                <div key={index} className="animate-pulse">
+                <div
+                    key={index}
+                    className="animate-pulse"
+                >
 
                     <div className="aspect-square rounded-md bg-surface-hover" />
 
@@ -38,6 +46,7 @@ export function MusicSkeleton({ count = 5 }: { count?: number }) {
 
                 </div>
             ))}
+
         </div>
     );
 }
@@ -92,22 +101,24 @@ export default function MusicSection({
     }
 
     return (
-        <section>
+        <section className="border-t border-border py-5">
 
-            <div className="mb-5 flex items-center justify-between">
+            <div className="mb-4 flex items-center justify-between gap-4">
 
-                <h2 className="text-xl font-semibold">
+                <h2 className="text-lg font-semibold tracking-tight">
                     {section.title}
                 </h2>
 
                 {items.length > 0 && (
+
                     <button
                         type="button"
                         onClick={() => onViewAll(section)}
-                        className="cursor-pointer text-sm text-muted transition-colors hover:text-primary"
+                        className="shrink-0 cursor-pointer text-sm text-muted transition-colors hover:text-primary"
                     >
                         View all
                     </button>
+
                 )}
 
             </div>
@@ -115,6 +126,7 @@ export default function MusicSection({
             {!result && <MusicSkeleton />}
 
             {result?.error && (
+
                 <div role="alert">
 
                     <p className="text-sm text-muted">
@@ -130,9 +142,11 @@ export default function MusicSection({
                     </button>
 
                 </div>
+
             )}
 
             {items.length > 0 && (
+
                 <div className={gridStyle}>
 
                     {items.map(item => (
@@ -143,6 +157,7 @@ export default function MusicSection({
                     ))}
 
                 </div>
+
             )}
 
         </section>

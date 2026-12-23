@@ -39,7 +39,6 @@ export default function Tracks() {
             category="tracks"
             sections={sections}
             genres={genres}
-            showArtistFilter
             showReleasePeriod
         />
     );

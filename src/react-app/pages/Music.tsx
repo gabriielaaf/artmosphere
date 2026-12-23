@@ -8,19 +8,43 @@ const categories = [
 
 export default function Music() {
     return (
-        <main className="min-h-[calc(100dvh-72px)] bg-background text-foreground">
-            <div className="mx-auto w-full max-w-[1600px] px-5 py-7 sm:px-6 lg:px-10">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-                <h1 className="text-2xl font-semibold tracking-tight">
-                    Music
-                </h1>
+            <div className="mx-auto w-full max-w-[1100px]">
 
-                {/* Categories */}
+                {/* Page header */}
+
+                <header className="flex flex-wrap items-center justify-between gap-3">
+
+                    <h1 className="text-2xl font-semibold tracking-tight">
+                        Music
+                    </h1>
+
+                    {/* Spotify attribution */}
+
+                    <div className="flex items-center gap-3">
+
+                        <span className="text-xs text-muted">
+                            Music content provided by
+                        </span>
+
+                        <img
+                            src="/spotify-logo-white.svg"
+                            alt="Spotify"
+                            className="h-auto w-20"
+                        />
+
+                    </div>
+
+                </header>
+
+                {/* Music categories */}
 
                 <nav
                     aria-label="Music categories"
-                    className="mt-4 flex flex-wrap gap-7 border-b border-border"
+                    className="mt-3 flex flex-wrap gap-7 border-b border-border"
                 >
+
                     {categories.map(category => (
                         <NavLink
                             key={category.path}
@@ -37,26 +61,15 @@ export default function Music() {
                             {category.label}
                         </NavLink>
                     ))}
+
                 </nav>
-
-                {/* Spotify attribution */}
-
-                <div className="mt-4 flex items-center gap-4">
-                    <span className="text-xs text-muted">
-                        Music content provided by
-                    </span>
-
-                    <img
-                        src="/spotify-logo-white.svg"
-                        alt="Spotify"
-                        className="h-auto w-20"
-                    />
-                </div>
 
                 {/* Category content */}
 
                 <Outlet />
+
             </div>
+
         </main>
     );
 }

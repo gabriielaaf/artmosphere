@@ -24,7 +24,6 @@ export default function Albums() {
         <MusicDiscovery
             category="albums"
             sections={sections}
-            showArtistFilter
             showReleasePeriod
             showNewReleases
         />

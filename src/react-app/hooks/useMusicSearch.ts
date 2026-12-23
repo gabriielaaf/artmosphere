@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { searchMusic } from "../services/music";
+import { searchMusicPage } from "../services/music";
 import type { MusicCategory, MusicListResponse } from "../services/music";
 
 const SEARCH_DEBOUNCE = 500;
@@ -101,7 +101,7 @@ export default function useMusicSearch(category: MusicCategory) {
 
         const timeout = setTimeout(async () => {
             try {
-                const data = await searchMusic(
+                const data = await searchMusicPage(
                     category,
                     searchQuery,
                     page,

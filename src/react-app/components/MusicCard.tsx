@@ -2,7 +2,11 @@ import { Link } from "react-router-dom";
 import { formatArtists, formatTrackDuration } from "../services/music";
 import type { MusicSearchItem } from "../services/music";
 
-export default function MusicCard({ item }: { item: MusicSearchItem }) {
+export default function MusicCard({
+    item,
+}: {
+    item: MusicSearchItem;
+}) {
     const title = item.type === "artist"
         ? item.name
         : item.title;
@@ -28,6 +32,8 @@ export default function MusicCard({ item }: { item: MusicSearchItem }) {
                 className="group block"
             >
 
+                {/* Artwork */}
+
                 <div className="relative aspect-square overflow-hidden rounded-md bg-surface-hover">
 
                     <div className="absolute inset-0 flex items-center justify-center text-sm text-muted">
@@ -35,6 +41,7 @@ export default function MusicCard({ item }: { item: MusicSearchItem }) {
                     </div>
 
                     {item.image_url && (
+
                         <img
                             key={item.image_url}
                             src={item.image_url}
@@ -45,44 +52,67 @@ export default function MusicCard({ item }: { item: MusicSearchItem }) {
                                 event.currentTarget.style.display = "none";
                             }}
                         />
+
                     )}
 
                 </div>
 
-                <div className="mt-3">
+                {/* Information */}
 
-                    <h3 className="break-words text-base font-medium text-foreground transition-colors group-hover:text-primary">
+                <div className="mt-2">
+
+                    <h3
+                        title={title}
+                        className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary"
+                    >
                         {title}
                     </h3>
 
-                    <p className="mt-1 text-sm text-muted">
+                    <p
+                        title={subtitle}
+                        className="mt-1 truncate text-xs text-muted"
+                    >
                         {subtitle}
                     </p>
-
-                    {information && (
-                        <p className="mt-1 text-xs capitalize text-muted">
-                            {information}
-                        </p>
-                    )}
-
-                    {item.type === "track" && item.explicit && (
-                        <span className="mt-2 inline-block rounded bg-surface-hover px-1.5 py-0.5 text-xs text-foreground">
-                            Explicit
-                        </span>
-                    )}
 
                 </div>
 
             </Link>
 
-            <a
-                href={item.spotify_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-block text-xs text-muted transition-colors hover:text-foreground"
-            >
-                Open Spotify ↗
-            </a>
+            {/* Additional information and Spotify link */}
+
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+
+                {(information || (item.type === "track" && item.explicit)) && (
+
+                    <div className="flex flex-wrap items-center gap-2 text-muted">
+
+                        {information && (
+                            <span className="capitalize">
+                                {information}
+                            </span>
+                        )}
+
+                        {item.type === "track" && item.explicit && (
+                            <span className="text-muted">
+                                Explicit
+                            </span>
+                        )}
+
+                    </div>
+
+                )}
+
+                <a
+                    href={item.spotify_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="shrink-0 text-muted transition-colors hover:text-foreground"
+                >
+                    Open Spotify ↗
+                </a>
+
+            </div>
 
         </article>
     );

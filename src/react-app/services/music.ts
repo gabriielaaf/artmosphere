@@ -23,6 +23,91 @@ export function searchMusic(
     );
 }
 
+// Search results pagination
+
+const SPOTIFY_PAGE_SIZE = 10;
+const MUSIC_SEARCH_PAGE_SIZE = 15;
+const SPOTIFY_SEARCH_LIMIT = 1000;
+
+export async function searchMusicPage(
+    category: MusicCategory,
+    query: string,
+    page = 1,
+    signal?: AbortSignal
+): Promise<MusicListResponse> {
+
+    if (category === "tracks") {
+        return searchMusic(
+            category,
+            query,
+            page,
+            signal
+        );
+    }
+
+    const offset =
+        (page - 1) * MUSIC_SEARCH_PAGE_SIZE;
+
+    const sourcePage =
+        Math.floor(offset / SPOTIFY_PAGE_SIZE) + 1;
+
+    const start =
+        offset % SPOTIFY_PAGE_SIZE;
+
+    const first = await searchMusic(
+        category,
+        query,
+        sourcePage,
+        signal
+    );
+
+    const accessibleTotal = Math.min(
+        first.total_results,
+        SPOTIFY_SEARCH_LIMIT,
+        first.total_pages * SPOTIFY_PAGE_SIZE
+    );
+
+    const totalPages =
+        Math.ceil(accessibleTotal / MUSIC_SEARCH_PAGE_SIZE);
+
+    const count = Math.min(
+        MUSIC_SEARCH_PAGE_SIZE,
+        Math.max(0, accessibleTotal - offset)
+    );
+
+    let results = first.results.slice(
+        start,
+        start + count
+    );
+
+    if (
+        results.length < count &&
+        sourcePage * SPOTIFY_PAGE_SIZE < accessibleTotal
+    ) {
+        const second = await searchMusic(
+            category,
+            query,
+            sourcePage + 1,
+            signal
+        );
+
+        results = [
+            ...results,
+            ...second.results.slice(
+                0,
+                count - results.length
+            ),
+        ];
+    }
+
+    return {
+        ...first,
+        page,
+        total_pages: totalPages,
+        results,
+    };
+}
+
 // Formatting helpers
 
 export function formatArtists(

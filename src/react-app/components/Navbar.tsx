@@ -135,11 +135,16 @@ export default function Navbar() {
 
     const isSeriesDetails = pathname.startsWith("/series/");
 
+    const isMusicDiscovery =
+        pathname === "/discover/music" ||
+        pathname.startsWith("/discover/music/");
+
     const isMediaDiscovery =
         pathname === "/discover/movies" ||
         pathname === "/discover/series" ||
         isMovieDetails ||
-        isSeriesDetails;
+        isSeriesDetails ||
+        isMusicDiscovery;
 
     const isExplore =
         pathname === "/discover" ||

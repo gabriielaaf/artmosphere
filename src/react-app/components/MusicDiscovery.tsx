@@ -6,10 +6,10 @@ import MusicCard from "./MusicCard";
 import Pagination from "./Pagination";
 
 const inputStyle =
-    "min-w-0 rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary";
+    "h-10 min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary";
 
 const gridStyle =
-    "grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-5";
+    "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5";
 
 const releasePeriods = [
     { value: "2020-2029", label: "2020s" },
@@ -96,89 +96,127 @@ export default function MusicDiscovery({
 
     return (
         <>
+
             {/* Search and filters */}
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-4 mb-6 grid grid-cols-1 items-center gap-3 sm:grid-cols-2 xl:flex">
 
-                <input
-                    type="search"
-                    aria-label={`Search ${category}`}
-                    value={query}
-                    maxLength={100}
-                    placeholder={`Search ${category}...`}
-                    onChange={event => changeQuery(event.target.value)}
-                    className={`${inputStyle} w-full`}
-                />
+                {/* Search */}
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="relative min-w-0 sm:col-span-2 xl:flex-[2]">
 
-                    {genres.length > 0 && (
-                        <select
-                            aria-label="Music genre"
-                            value={filters.genre}
-                            onChange={event => updateFilter("genre", event.target.value)}
-                            className={inputStyle}
-                        >
-                            <option value="">All genres</option>
-
-                            {genres.map(option => (
-                                <option
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-
-                    {showArtistFilter && (
-                        <input
-                            type="search"
-                            aria-label="Artist name"
-                            value={filters.artist}
-                            maxLength={60}
-                            placeholder="Artist name..."
-                            onChange={event => updateFilter("artist", event.target.value)}
-                            className={inputStyle}
-                        />
-                    )}
-
-                    {showReleasePeriod && (
-                        <select
-                            aria-label="Release period"
-                            value={filters.releasePeriod}
-                            onChange={event => updateFilter("releasePeriod", event.target.value)}
-                            className={inputStyle}
-                        >
-                            <option value="">All release periods</option>
-
-                            {showNewReleases && (
-                                <option value="new">
-                                    New releases
-                                </option>
-                            )}
-
-                            {releasePeriods.map(option => (
-                                <option
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-
-                    <button
-                        type="button"
-                        onClick={clearSearch}
-                        className="cursor-pointer px-3 py-2 text-sm text-muted transition-colors hover:text-primary"
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                        aria-hidden="true"
                     >
-                        Clear
-                    </button>
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m16 16 4 4" />
+                    </svg>
+
+                    <input
+                        type="search"
+                        aria-label={`Search ${category}`}
+                        value={query}
+                        maxLength={100}
+                        placeholder={`Search ${category}...`}
+                        onChange={event => changeQuery(event.target.value)}
+                        className={`${inputStyle} w-full pl-9`}
+                    />
 
                 </div>
+
+                {/* Genres */}
+
+                {genres.length > 0 && (
+
+                    <select
+                        aria-label="Music genre"
+                        value={filters.genre}
+                        onChange={event => updateFilter("genre", event.target.value)}
+                        className={`${inputStyle} w-full xl:w-auto xl:flex-1`}
+                    >
+
+                        <option value="">
+                            All genres
+                        </option>
+
+                        {genres.map(option => (
+                            <option
+                                key={option.value}
+                                value={option.value}
+                            >
+                                {option.label}
+                            </option>
+                        ))}
+
+                    </select>
+
+                )}
+
+                {/* Artist filter */}
+
+                {showArtistFilter && (
+
+                    <input
+                        type="search"
+                        aria-label="Artist name"
+                        value={filters.artist}
+                        maxLength={60}
+                        placeholder="Artist name..."
+                        onChange={event => updateFilter("artist", event.target.value)}
+                        className={`${inputStyle} w-full xl:w-auto xl:flex-1`}
+                    />
+
+                )}
+
+                {/* Release period */}
+
+                {showReleasePeriod && (
+
+                    <select
+                        aria-label="Release period"
+                        value={filters.releasePeriod}
+                        onChange={event => updateFilter("releasePeriod", event.target.value)}
+                        className={`${inputStyle} w-full xl:w-auto xl:flex-1`}
+                    >
+
+                        <option value="">
+                            All release periods
+                        </option>
+
+                        {showNewReleases && (
+                            <option value="new">
+                                New releases
+                            </option>
+                        )}
+
+                        {releasePeriods.map(option => (
+                            <option
+                                key={option.value}
+                                value={option.value}
+                            >
+                                {option.label}
+                            </option>
+                        ))}
+
+                    </select>
+
+                )}
+
+                {/* Clear filters */}
+
+                <button
+                    type="button"
+                    onClick={clearSearch}
+                    className="justify-self-start shrink-0 cursor-pointer px-2 py-2 text-sm text-muted transition-colors hover:text-primary"
+                >
+                    Clear
+                </button>
 
             </div>
 
@@ -186,8 +224,9 @@ export default function MusicDiscovery({
 
             <div
                 hidden={!showDiscovery}
-                className="mt-9 space-y-10"
+                className="mt-2"
             >
+
                 {sections.map(section => (
                     <MusicSection
                         key={`${category}:${section.title}`}
@@ -197,12 +236,14 @@ export default function MusicDiscovery({
                         onViewAll={handleViewAll}
                     />
                 ))}
+
             </div>
 
             {/* Search results */}
 
             {!showDiscovery && (
-                <section className="mt-9">
+
+                <section className="border-t border-border py-5">
 
                     {!canSearch && (
                         <p className="py-8 text-sm text-muted">
@@ -210,10 +251,16 @@ export default function MusicDiscovery({
                         </p>
                     )}
 
-                    {loading && <MusicSkeleton count={10} />}
+                    {loading && (
+                        <MusicSkeleton count={category === "tracks" ? 10 : 15} />
+                    )}
 
                     {error && (
-                        <div role="alert" className="py-5">
+
+                        <div
+                            role="alert"
+                            className="py-5"
+                        >
 
                             <p className="text-sm text-red-400">
                                 {error}
@@ -228,19 +275,25 @@ export default function MusicDiscovery({
                             </button>
 
                         </div>
+
                     )}
 
                     {canSearch && results && (
-                        <>
-                            <div className="mb-6">
 
-                                <h2 className="text-xl font-semibold">
+                        <>
+
+                            <div className="mb-5">
+
+                                <h2 className="text-lg font-semibold tracking-tight">
+
                                     {queryText
                                         ? `Results for "${queryText}"`
                                         : "Search results"}
+
                                 </h2>
 
                                 {activeFilters.length > 0 && (
+
                                     <div className="mt-3 flex flex-wrap gap-2">
 
                                         {activeFilters.map((filter, index) => (
@@ -253,6 +306,7 @@ export default function MusicDiscovery({
                                         ))}
 
                                     </div>
+
                                 )}
 
                                 <p className="mt-2 text-sm text-muted">
@@ -262,10 +316,13 @@ export default function MusicDiscovery({
                             </div>
 
                             {results.results.length === 0 ? (
+
                                 <p className="text-sm text-muted">
                                     No results found.
                                 </p>
+
                             ) : (
+
                                 <div className={gridStyle}>
 
                                     {results.results.map(item => (
@@ -276,6 +333,7 @@ export default function MusicDiscovery({
                                     ))}
 
                                 </div>
+
                             )}
 
                             <Pagination
@@ -283,11 +341,15 @@ export default function MusicDiscovery({
                                 totalPages={results.total_pages}
                                 onChange={handlePageChange}
                             />
+
                         </>
+
                     )}
 
                 </section>
+
             )}
+
         </>
     );
 }
