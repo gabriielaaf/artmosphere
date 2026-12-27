@@ -55,15 +55,16 @@ export default function CulturalCard({
                 ? "series"
                 : "books";
 
-    const subtitle =
-        isBook
-            ? formatAuthors(item.authors)
-            : year;
+    const subtitle = isBook
+        ? [
+            formatAuthors(item.authors),
+            item.release_date?.slice(0, 4),
+        ].filter(Boolean).join(" · ")
+        : year;
 
-    const metadata =
-        isBook
-            ? year
-            : item.genres.slice(0, 2).join(" · ");
+    const metadata = isBook
+        ? ""
+        : item.genres.slice(0, 2).join(" · ");
 
     return (
         <Link
@@ -100,11 +101,10 @@ export default function CulturalCard({
                             src={item.image_url}
                             alt={item.title}
                             loading="lazy"
-                            className={`absolute inset-0 h-full w-full transition-opacity duration-200 group-hover:opacity-85 ${
-                                isBook
-                                    ? "object-contain"
-                                    : "object-cover"
-                            }`}
+                            className={`absolute inset-0 h-full w-full transition-opacity duration-200 group-hover:opacity-85 ${isBook
+                                ? "object-contain"
+                                : "object-cover"
+                                }`}
                             onError={event => {
                                 event.currentTarget.style.display = "none";
                             }}
@@ -120,11 +120,10 @@ export default function CulturalCard({
 
                     <h3
                         title={item.title}
-                        className={`truncate font-medium text-foreground transition-colors group-hover:text-primary ${
-                            compact
-                                ? "text-sm"
-                                : "text-base"
-                        }`}
+                        className={`truncate font-medium text-foreground transition-colors group-hover:text-primary ${compact
+                            ? "text-sm"
+                            : "text-base"
+                            }`}
                     >
                         {item.title}
                     </h3>
@@ -142,15 +141,16 @@ export default function CulturalCard({
 
                         <>
 
-                            <p className={`mt-1 text-sm text-muted ${
-                                isBook ? "truncate" : ""
-                            }`}>
+                            <p className={`mt-1 text-sm text-muted ${isBook ? "truncate" : ""
+                                }`}>
                                 {subtitle}
                             </p>
 
-                            <p className="mt-1 text-xs text-muted">
-                                {metadata}
-                            </p>
+                            {metadata && (
+                                <p className="mt-1 text-xs text-muted">
+                                    {metadata}
+                                </p>
+                            )}
 
                         </>
 

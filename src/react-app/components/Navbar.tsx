@@ -150,7 +150,8 @@ export default function Navbar() {
         isMovieDetails ||
         isSeriesDetails ||
         isMusicDiscovery ||
-        isMusicDetails;
+        isMusicDetails ||
+        pathname === "/discover/books";
 
     const isExplore =
         pathname === "/discover" ||

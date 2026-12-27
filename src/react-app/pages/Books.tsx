@@ -31,7 +31,7 @@ const languages = [
 ];
 
 const inputStyle =
-    "min-w-0 rounded-md border border-border bg-surface px-3 py-2.5 text-sm text-foreground outline-none focus:border-primary";
+    "h-10 min-w-0 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary";
 
 interface DiscoverySection {
     books: BookSummary[];
@@ -48,10 +48,15 @@ function BookGrid({ books }: { books: BookSummary[] }) {
     }
 
     return (
-        <div className="grid grid-cols-2 gap-x-5 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+
             {books.map(book => (
-                <CulturalCard key={book.id} item={book} />
+                <CulturalCard
+                    key={book.id}
+                    item={book}
+                />
             ))}
+
         </div>
     );
 }
@@ -113,24 +118,30 @@ function BookDiscoverySections({ onSelectSubject }: {
                 const section = sections[subject.slug];
 
                 return (
-                    <section key={subject.slug} className="mb-9">
+                    <section key={subject.slug} className="mb-8">
 
-                        <div className="mb-5 flex items-center justify-between">
+                        <div className="mb-4 flex items-center justify-between gap-3">
 
-                            <h2 className="text-xl font-semibold">
+                            <h2 className="text-lg font-semibold tracking-tight">
                                 {subject.name}
                             </h2>
 
                             <button
                                 type="button"
-                                onClick={() => onSelectSubject(subject.name)}
+                                onClick={() => {
+                                    onSelectSubject(subject.name);
+
+                                    window.scrollTo({
+                                        top: 0,
+                                        behavior: "smooth",
+                                    });
+                                }}
                                 className="cursor-pointer text-sm text-muted transition-colors hover:text-primary"
                             >
-                                View all
+                                View all →
                             </button>
 
                         </div>
-
                         {!section ? (
                             <p role="status" className="text-sm text-muted">
                                 Loading books...
@@ -194,19 +205,40 @@ function BookSearchContent() {
         <>
             {/* Search and filters */}
 
-            <div className="mb-9 space-y-3">
+            <div className="mb-7">
 
-                <input
-                    type="search"
-                    aria-label="Search books"
-                    placeholder="Search books..."
-                    maxLength={200}
-                    value={filters.query}
-                    onChange={event => updateFilter("query", event.target.value)}
-                    className={`${inputStyle} w-full`}
-                />
+                <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto]">
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {/* Search */}
+
+                    <div className="relative min-w-0">
+
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.7"
+                            strokeLinecap="round"
+                            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                            aria-hidden="true"
+                        >
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m16 16 4 4" />
+                        </svg>
+
+                        <input
+                            type="search"
+                            aria-label="Search books"
+                            placeholder="Search books..."
+                            maxLength={200}
+                            value={filters.query}
+                            onChange={event => updateFilter("query", event.target.value)}
+                            className={`${inputStyle} pl-9`}
+                        />
+
+                    </div>
+
+                    {/* Author */}
 
                     <input
                         type="search"
@@ -217,6 +249,8 @@ function BookSearchContent() {
                         onChange={event => updateFilter("author", event.target.value)}
                         className={inputStyle}
                     />
+
+                    {/* Genre */}
 
                     <select
                         aria-label="Genre"
@@ -231,7 +265,10 @@ function BookSearchContent() {
                                 {subject.name}
                             </option>
                         ))}
+
                     </select>
+
+                    {/* Language */}
 
                     <select
                         aria-label="Language"
@@ -246,7 +283,10 @@ function BookSearchContent() {
                                 {language.name}
                             </option>
                         ))}
+
                     </select>
+
+                    {/* Publication year */}
 
                     <input
                         type="text"
@@ -261,21 +301,23 @@ function BookSearchContent() {
                         className={inputStyle}
                     />
 
+                    {/* Clear */}
+
+                    <button
+                        type="button"
+                        onClick={clearSearch}
+                        className="justify-self-start cursor-pointer px-2 py-2 text-sm text-muted transition-colors hover:text-primary"
+                    >
+                        Clear
+                    </button>
+
                 </div>
 
                 {!validYear && (
-                    <p className="text-sm text-muted">
+                    <p className="mt-2 text-xs text-muted">
                         Enter a valid four-digit publication year.
                     </p>
                 )}
-
-                <button
-                    type="button"
-                    onClick={clearSearch}
-                    className="cursor-pointer px-1 py-1 text-sm text-muted transition-colors hover:text-primary"
-                >
-                    Clear
-                </button>
 
             </div>
 
@@ -528,29 +570,32 @@ export default function Books() {
         "cursor-pointer border-b-2 px-1 py-3 text-sm font-medium transition-colors";
 
     return (
-        <main className="min-h-[calc(100dvh-72px)] bg-background px-5 py-7 text-foreground sm:px-6 lg:px-10">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
 
-            <div className="mx-auto w-full max-w-[1600px]">
+            <div className="mx-auto w-full max-w-[1100px]">
 
-                <header className="mb-6">
+                {/* Page heading */}
+
+                <header className="mb-3">
+
                     <h1 className="text-2xl font-semibold tracking-tight">
                         Books
                     </h1>
+
                 </header>
 
                 {/* Categories */}
 
-                <div className="mb-6 flex gap-7 border-b border-border">
+                <div className="mb-4 flex gap-7 border-b border-border">
 
                     <button
                         type="button"
                         onClick={() => setCategory("books")}
                         aria-pressed={category === "books"}
-                        className={`${tabStyle} ${
-                            category === "books"
+                        className={`${tabStyle} ${category === "books"
                                 ? "border-primary text-primary"
                                 : "border-transparent text-muted hover:text-foreground"
-                        }`}
+                            }`}
                     >
                         Books
                     </button>
@@ -559,11 +604,10 @@ export default function Books() {
                         type="button"
                         onClick={() => setCategory("authors")}
                         aria-pressed={category === "authors"}
-                        className={`${tabStyle} ${
-                            category === "authors"
+                        className={`${tabStyle} ${category === "authors"
                                 ? "border-primary text-primary"
                                 : "border-transparent text-muted hover:text-foreground"
-                        }`}
+                            }`}
                     >
                         Authors
                     </button>
