@@ -17,10 +17,45 @@ interface WorksResult {
     error: string;
 }
 
+function AuthorBiography({ description }: { description: string }) {
+    const [expanded, setExpanded] = useState(false);
+    const hasMore = description.length > 200;
+
+    return (
+        <section className="mt-6">
+            <h2 className="mb-2 text-lg font-semibold">
+                About
+            </h2>
+
+            <p
+                id="author-biography"
+                className={`max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed text-foreground sm:text-base ${
+                    expanded ? "" : "line-clamp-3"
+                }`}
+            >
+                {description}
+            </p>
+
+            {hasMore && (
+                <button
+                    type="button"
+                    aria-controls="author-biography"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(value => !value)}
+                    className="mt-2 cursor-pointer text-sm font-medium text-primary hover:text-primary-hover"
+                >
+                    {expanded ? "Read less" : "Read more"}
+                </button>
+            )}
+        </section>
+    );
+}
+
 function AuthorDetailsContent({ authorId }: { authorId: string }) {
     const [authorResult, setAuthorResult] = useState<AuthorResult | null>(null);
     const [worksResult, setWorksResult] = useState<WorksResult | null>(null);
     const [page, setPage] = useState(1);
+    const [retry, setRetry] = useState(0);
 
     const author = authorResult?.data;
 
@@ -59,10 +94,12 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
         return () => controller.abort();
     }, [authorId]);
 
-    // Author bibliography
+    // Author books
 
     useEffect(() => {
         const controller = new AbortController();
+
+        setWorksResult(null);
 
         getAuthorWorks(authorId, page, controller.signal)
             .then(data => {
@@ -81,44 +118,59 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
                         data: null,
                         error: error instanceof Error
                             ? error.message
-                            : "Failed to load bibliography.",
+                            : "Failed to load books.",
                     });
                 }
             });
 
         return () => controller.abort();
-    }, [authorId, page]);
+    }, [authorId, page, retry]);
+
+    function handlePageChange(nextPage: number) {
+        setPage(nextPage);
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth",
+        });
+    }
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
+            <div className="mx-auto w-full max-w-[1100px]">
 
-            {/* Header */}
+                {/* Back navigation */}
 
-            <header className="border-b border-neutral-800">
-                <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-                    <Link to="/" className="text-xl font-bold">
-                        artmosphere<span className="text-orange-500">.</span>
-                    </Link>
-
-                    <Link
-                        to="/discover/books"
-                        className="text-sm text-neutral-400 hover:text-white"
+                <Link
+                    to="/discover/books"
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
+                >
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
                     >
-                        ← Back to Books
-                    </Link>
-                </div>
-            </header>
+                        <path d="M19 12H5m7-7-7 7 7 7" />
+                    </svg>
 
-            <div className="mx-auto max-w-7xl px-6 py-10">
+                    Back to books
+                </Link>
+
+                {/* Loading and errors */}
 
                 {!authorResult && (
-                    <p role="status" className="text-neutral-400">
+                    <p role="status" className="text-sm text-muted">
                         Loading author...
                     </p>
                 )}
 
                 {authorResult?.error && (
-                    <p role="alert" className="text-red-400">
+                    <p role="alert" className="text-sm text-red-400">
                         {authorResult.error}
                     </p>
                 )}
@@ -127,13 +179,13 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
                     <>
                         {/* Author information */}
 
-                        <section className="flex flex-col gap-10 md:flex-row md:items-start">
+                        <section className="flex flex-col items-start gap-6 sm:flex-row sm:gap-8">
 
                             {/* Author image */}
 
-                            <div className="relative mx-auto aspect-square w-48 shrink-0 overflow-hidden rounded-full bg-neutral-800 md:mx-0 md:w-64">
-                                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
-                                    No image available
+                            <div className="relative aspect-square w-full max-w-56 shrink-0 overflow-hidden rounded-md bg-surface-hover sm:w-56 lg:w-60 lg:max-w-none">
+                                <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
+                                    No author image
                                 </div>
 
                                 {author.image_url && (
@@ -151,29 +203,24 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
                             {/* Main information */}
 
                             <div className="min-w-0 flex-1">
-                                <p className="mb-3 text-sm font-medium uppercase tracking-widest text-orange-500">
-                                    Author
-                                </p>
-
-                                <h1 className="break-words text-4xl font-bold md:text-6xl">
+                                <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
                                     {author.name}
                                 </h1>
 
-                                <div className="mt-5 flex flex-wrap gap-5 text-sm text-neutral-400">
-                                    {author.birth_date && (
-                                        <span>
-                                            Born: {author.birth_date}
-                                        </span>
-                                    )}
+                                {/* Dates */}
 
-                                    {author.death_date && (
-                                        <span>
-                                            Died: {author.death_date}
-                                        </span>
-                                    )}
-                                </div>
+                                {(author.birth_date || author.death_date) && (
+                                    <p className="mt-3 text-sm text-muted sm:text-base">
+                                        {[
+                                            author.birth_date && `Born ${author.birth_date}`,
+                                            author.death_date && `Died ${author.death_date}`,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" · ")}
+                                    </p>
+                                )}
 
-                                {/* Favorite author */}
+                                {/* Library */}
 
                                 <LibraryActions
                                     key={`author-${authorId}`}
@@ -183,47 +230,64 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
 
                                 {/* Biography */}
 
-                                <h2 className="mb-3 mt-8 text-xl font-semibold">
-                                    Biography
-                                </h2>
-
-                                <p className="max-w-3xl whitespace-pre-line leading-relaxed text-neutral-300">
-                                    {author.description || "No biography available."}
-                                </p>
+                                {author.description && (
+                                    <AuthorBiography description={author.description} />
+                                )}
                             </div>
                         </section>
 
-                        {/* Bibliography */}
+                        {/* Author books */}
 
-                        <section className="mt-16 border-t border-neutral-800 pt-10">
-                            <h2 className="text-2xl font-bold">
-                                Bibliography
-                            </h2>
+                        <section className="mt-7 border-t border-border pt-6 pb-12">
+                            <div className="mb-5 flex flex-wrap items-baseline gap-3">
+                                <h2 className="text-xl font-semibold tracking-tight">
+                                    Books
+                                </h2>
+
+                                {works && (
+                                    <span className="text-sm text-muted">
+                                        {works.total_results}{" "}
+                                        {works.total_results === 1 ? "book" : "books"}
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Loading */}
 
                             {!currentWorksResult && (
-                                <p role="status" className="mt-6 text-neutral-400">
+                                <p role="status" className="text-sm text-muted">
                                     Loading books...
                                 </p>
                             )}
 
+                            {/* Error */}
+
                             {currentWorksResult?.error && (
-                                <p role="alert" className="mt-6 text-red-400">
-                                    {currentWorksResult.error}
-                                </p>
+                                <div>
+                                    <p role="alert" className="text-sm text-red-400">
+                                        {currentWorksResult.error}
+                                    </p>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setRetry(value => value + 1)}
+                                        className="mt-3 cursor-pointer text-sm text-primary hover:text-primary-hover"
+                                    >
+                                        Retry
+                                    </button>
+                                </div>
                             )}
+
+                            {/* Books grid */}
 
                             {works && (
                                 <>
-                                    <p className="mb-8 mt-2 text-sm text-neutral-400">
-                                        {works.total_results} works found
-                                    </p>
-
                                     {works.results.length === 0 ? (
-                                        <p className="text-neutral-400">
-                                            No books available on this page.
+                                        <p className="text-sm text-muted">
+                                            No books available.
                                         </p>
                                     ) : (
-                                        <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                                        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                                             {works.results.map(book => (
                                                 <CulturalCard
                                                     key={book.id}
@@ -233,10 +297,12 @@ function AuthorDetailsContent({ authorId }: { authorId: string }) {
                                         </div>
                                     )}
 
+                                    {/* Pagination */}
+
                                     <Pagination
                                         page={page}
                                         totalPages={works.total_pages}
-                                        onChange={setPage}
+                                        onChange={handlePageChange}
                                     />
                                 </>
                             )}
@@ -253,14 +319,16 @@ export default function AuthorDetails() {
 
     if (!id || !/^[1-9]\d*$/.test(id)) {
         return (
-            <main className="min-h-screen bg-neutral-950 p-8 text-white">
-                <p>Invalid author ID.</p>
+            <main className="bg-background px-4 py-6 text-foreground sm:px-6">
+                <p className="text-sm text-muted">
+                    Invalid author ID.
+                </p>
 
                 <Link
                     to="/discover/books"
-                    className="mt-4 inline-block text-orange-500"
+                    className="mt-4 inline-block text-sm text-primary"
                 >
-                    ← Back to Books
+                    ← Back to books
                 </Link>
             </main>
         );

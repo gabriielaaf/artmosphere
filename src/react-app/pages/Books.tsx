@@ -462,9 +462,22 @@ function AuthorSearchContent() {
 
     return (
         <>
-            {/* Search input */}
+            {/* Author search */}
 
-            <div className="mb-9">
+            <div className="relative mb-7 max-w-xl">
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+                    aria-hidden="true"
+                >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m16 16 4 4" />
+                </svg>
+
                 <input
                     type="search"
                     aria-label="Search authors"
@@ -472,15 +485,13 @@ function AuthorSearchContent() {
                     maxLength={200}
                     value={query}
                     onChange={event => handleQueryChange(event.target.value)}
-                    className={`${inputStyle} w-full`}
+                    className={`${inputStyle} pl-9`}
                 />
             </div>
 
-            {/* Search results */}
-
             {!normalizedQuery ? (
                 <p className="text-sm text-muted">
-                    Search for your favourite authors.
+                    Search for an author to explore their books.
                 </p>
             ) : loading ? (
                 <p role="status" className="text-sm text-muted">
@@ -488,65 +499,82 @@ function AuthorSearchContent() {
                 </p>
             ) : error ? (
                 <div>
-                    <p role="alert" className="text-red-400">
+                    <p role="alert" className="text-sm text-red-400">
                         {error}
                     </p>
 
                     <button
                         type="button"
                         onClick={() => setRetry(value => value + 1)}
-                        className="mt-4 cursor-pointer text-sm text-primary hover:text-primary-hover"
+                        className="mt-3 cursor-pointer text-sm text-primary hover:text-primary-hover"
                     >
                         Retry
                     </button>
                 </div>
             ) : results && (
                 <>
-                    <h2 className="mb-2 text-xl font-semibold">
-                        {`Results for "${normalizedQuery}"`}
-                    </h2>
+                    <div className="mb-6 flex flex-wrap items-baseline gap-3">
+                        <h2 className="text-xl font-semibold tracking-tight">
+                            Results for &quot;{normalizedQuery}&quot;
+                        </h2>
 
-                    <p className="mb-6 text-sm text-muted">
-                        {results.total_results} results found
-                    </p>
+                        <span className="text-sm text-muted">
+                            {results.total_results}{" "}
+                            {results.total_results === 1 ? "author" : "authors"}
+                        </span>
+                    </div>
 
                     {results.results.length === 0 ? (
                         <p className="text-sm text-muted">
                             No authors found.
                         </p>
                     ) : (
-                        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-
+                        <div className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                             {results.results.map(author => (
                                 <Link
                                     key={author.id}
                                     to={`/books/authors/${author.id}`}
-                                    className="group rounded-md border border-border bg-surface p-4 transition-colors hover:border-primary"
+                                    className="group min-w-0"
                                 >
-                                    <h3 className="text-base font-medium group-hover:text-primary">
+                                    {/* Author image */}
+
+                                    <div className="relative aspect-square overflow-hidden rounded-md bg-surface-hover">
+                                        <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
+                                            No author image
+                                        </div>
+
+                                        {author.image_url && (
+                                            <img
+                                                src={author.image_url}
+                                                alt={author.name}
+                                                loading="lazy"
+                                                className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                                                onError={event => {
+                                                    event.currentTarget.style.display = "none";
+                                                }}
+                                            />
+                                        )}
+                                    </div>
+
+                                    {/* Author name */}
+
+                                    <h3
+                                        title={author.name}
+                                        className="mt-2 truncate text-sm font-medium transition-colors group-hover:text-primary"
+                                    >
                                         {author.name}
                                     </h3>
 
-                                    {author.birth_date && (
-                                        <p className="mt-2 text-sm text-muted">
-                                            Born: {author.birth_date}
-                                        </p>
-                                    )}
-
-                                    {author.top_work && (
-                                        <p className="mt-3 text-sm text-foreground">
-                                            Known for: {author.top_work}
-                                        </p>
-                                    )}
+                                    {/* Number of books */}
 
                                     {author.work_count !== null && (
-                                        <p className="mt-2 text-xs text-muted">
-                                            {author.work_count} works
+                                        <p className="mt-1 text-xs text-muted">
+                                            {author.work_count}{" "}
+                                            {author.work_count === 1 ? "book" : "books"}
                                         </p>
                                     )}
                                 </Link>
                             ))}
-
                         </div>
                     )}
 
@@ -593,8 +621,8 @@ export default function Books() {
                         onClick={() => setCategory("books")}
                         aria-pressed={category === "books"}
                         className={`${tabStyle} ${category === "books"
-                                ? "border-primary text-primary"
-                                : "border-transparent text-muted hover:text-foreground"
+                            ? "border-primary text-primary"
+                            : "border-transparent text-muted hover:text-foreground"
                             }`}
                     >
                         Books
@@ -605,8 +633,8 @@ export default function Books() {
                         onClick={() => setCategory("authors")}
                         aria-pressed={category === "authors"}
                         className={`${tabStyle} ${category === "authors"
-                                ? "border-primary text-primary"
-                                : "border-transparent text-muted hover:text-foreground"
+                            ? "border-primary text-primary"
+                            : "border-transparent text-muted hover:text-foreground"
                             }`}
                     >
                         Authors

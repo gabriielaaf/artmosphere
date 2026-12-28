@@ -166,6 +166,7 @@ export function mapHardcoverAuthorSummary(
 
     return {
         name,
+        image_url: getImageUrl(author.image),
         birth_date: null,
         death_date: null,
         top_work: null,

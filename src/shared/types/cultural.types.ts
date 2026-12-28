@@ -186,10 +186,10 @@ export interface BookDetails extends BookSummary {
 export interface AuthorSummary {
     id: string;
     name: string;
+    image_url: string | null;
     birth_date: string | null;
     death_date: string | null;
     top_work: string | null;
-    top_subjects: string[];
     work_count: number | null;
 }
 

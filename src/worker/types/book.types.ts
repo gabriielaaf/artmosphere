@@ -23,6 +23,7 @@ export type BookSearchResult = BookDetails;
 export interface AuthorSearchResult {
     external_reference: ExternalReference;
     name: string;
+    image_url: string | null;
     birth_date: string | null;
     death_date: string | null;
     top_work: string | null;
