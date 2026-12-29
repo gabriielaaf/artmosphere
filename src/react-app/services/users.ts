@@ -31,3 +31,29 @@ export async function searchUsers(
 
     return result.users;
 }
+
+export interface SuggestedUser {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    shared_interests: number;
+    shared_genre: string;
+}
+
+export async function getSuggestedUsers(
+    signal?: AbortSignal
+): Promise<SuggestedUser[]> {
+    const response = await fetch("/api/users/suggestions", {
+        signal,
+        cache: "no-store",
+    });
+
+    if (!response.ok) {
+        throw new Error("Unable to load suggestions");
+    }
+
+    const result: { suggestions: SuggestedUser[] } =
+        await response.json();
+
+    return result.suggestions;
+}

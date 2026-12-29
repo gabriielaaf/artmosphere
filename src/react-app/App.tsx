@@ -19,7 +19,7 @@ const Preferences = lazy(() => import("./pages/Preferences"));
 
 const Home = lazy(() => import("./pages/Home"));
 const ProfilePage = lazy(() => import("./pages/Profile"));
-const DiscoverPeople = lazy(() => import("./pages/DiscoverPeople"));
+const Search = lazy(() => import("./pages/Search"));
 const FollowRequests = lazy(() => import("./pages/FollowRequests"));
 const Connections = lazy(() => import("./pages/Connections"));
 
@@ -57,7 +57,9 @@ const AuthorDetails = lazy(() => import("./pages/AuthorDetails"));
 
 const Library = lazy(() => import("./pages/Library"));
 
-// Page loading indicator
+// ==========================================
+// PAGE LOADING INDICATOR
+// ==========================================
 
 function PageLoading({ fullScreen = false }: { fullScreen?: boolean }) {
     return (
@@ -73,7 +75,9 @@ function PageLoading({ fullScreen = false }: { fullScreen?: boolean }) {
     );
 }
 
-// Lazy page wrapper
+// ==========================================
+// LAZY PAGE WRAPPER
+// ==========================================
 
 function lazyPage(element: ReactElement, fullScreen = false) {
     return (
@@ -83,12 +87,13 @@ function lazyPage(element: ReactElement, fullScreen = false) {
     );
 }
 
-// Application routes
+// ==========================================
+// APPLICATION ROUTES
+// ==========================================
 
 function App() {
     return (
         <BrowserRouter>
-
             <Routes>
 
                 {/* Public routes */}
@@ -117,7 +122,17 @@ function App() {
                         {/* Explore */}
 
                         <Route path="/discover" element={lazyPage(<Explore />)} />
-                        <Route path="/discover/people" element={lazyPage(<DiscoverPeople />)} />
+
+                        {/* Search people */}
+
+                        <Route path="/search" element={lazyPage(<Search />)} />
+
+                        {/* Redirect old People route */}
+
+                        <Route
+                            path="/discover/people"
+                            element={<Navigate to="/search" replace />}
+                        />
 
                         {/* Profiles */}
 
@@ -167,7 +182,6 @@ function App() {
                 </Route>
 
             </Routes>
-
         </BrowserRouter>
     );
 }

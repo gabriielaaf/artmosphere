@@ -9,6 +9,7 @@ type IconName =
     | "home"
     | "people"
     | "explore"
+    | "search"
     | "library"
     | "logout"
     | "plus";
@@ -27,6 +28,10 @@ const icons: Record<IconName, string[]> = {
     explore: [
         "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
         "m16 8-2.5 5.5L8 16l2.5-5.5L16 8Z",
+    ],
+    search: [
+        "M21 21l-4.35-4.35",
+        "M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
     ],
     library: [
         "M12 6v15",
@@ -77,6 +82,7 @@ const navigation: {
         { path: "/", label: "For You", icon: "home" },
         { path: "/following", label: "Following", icon: "people" },
         { path: "/discover", label: "Explore", icon: "explore" },
+        { path: "/search", label: "Search", icon: "search" },
         { path: "/library", label: "My Library", icon: "library" },
     ];
 
@@ -86,7 +92,6 @@ const categories = [
     { path: "/discover/series", label: "Series" },
     { path: "/discover/music", label: "Music" },
     { path: "/discover/books", label: "Books" },
-    { path: "/discover/people", label: "People" },
 ];
 
 function Avatar({
@@ -286,8 +291,8 @@ export default function Navbar() {
 
                 <div
                     className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${mobile
-                            ? "right-0 top-full mt-2"
-                            : "bottom-full left-0 mb-2"
+                        ? "right-0 top-full mt-2"
+                        : "bottom-full left-0 mb-2"
                         }`}
                 >
                     <Link
@@ -419,8 +424,8 @@ export default function Navbar() {
 
             <div
                 className={`min-w-0 pb-20 md:pb-0 ${isFeed || isMediaDiscovery
-                        ? "md:px-20 xl:px-56"
-                        : "md:ml-20 xl:ml-56"
+                    ? "md:px-20 xl:px-56"
+                    : "md:ml-20 xl:ml-56"
                     }`}
             >
 
@@ -431,44 +436,61 @@ export default function Navbar() {
                 {isFeed ? (
                     <header className="sticky top-0 z-40 bg-background pt-6 sm:pt-8">
 
-                        <div className="mx-auto flex h-14 w-full max-w-[560px] items-center justify-between border-b border-border px-4 sm:px-0">
+                        <div className="mx-auto flex w-full max-w-[1080px] justify-center gap-12 px-4 sm:px-6 xl:gap-16">
 
-                            <nav
-                                aria-label="Feed navigation"
-                                className="flex h-full items-center gap-7"
-                            >
-                                {navigation.slice(0, 2).map(item => (
-                                    <NavLink
-                                        key={item.path}
-                                        to={item.path}
-                                        end
-                                        className={({ isActive }) =>
-                                            `relative flex h-full items-center text-sm transition-colors ${isActive
-                                                ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                : "text-muted hover:text-foreground"
-                                            }`
-                                        }
-                                    >
-                                        {item.label}
-                                    </NavLink>
-                                ))}
-                            </nav>
+                            {/* Feed navigation */}
 
-                            <div className="md:hidden">
-                                {renderAccountMenu(true)}
+                            <div className="flex h-14 w-full max-w-[560px] items-center justify-between border-b border-border">
+
+                                <nav
+                                    aria-label="Feed navigation"
+                                    className="flex h-full items-center gap-7"
+                                >
+                                    {navigation.slice(0, 2).map(item => (
+                                        <NavLink
+                                            key={item.path}
+                                            to={item.path}
+                                            end
+                                            className={({ isActive }) =>
+                                                `relative flex h-full items-center text-sm transition-colors ${isActive
+                                                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                    : "text-muted hover:text-foreground"
+                                                }`
+                                            }
+                                        >
+                                            {item.label}
+                                        </NavLink>
+                                    ))}
+                                </nav>
+
+                                {/* Mobile account */}
+
+                                <div className="md:hidden">
+                                    {renderAccountMenu(true)}
+                                </div>
+
                             </div>
+
+                            {/* Space for right suggestions panel */}
+
+                            <div
+                                className="hidden w-[280px] shrink-0 xl:block"
+                                aria-hidden="true"
+                            />
+
                         </div>
+
                     </header>
                 ) : (
 
                     /* ==================================
-                        DISCOVERY HEADER
+                    DISCOVERY HEADER
                     ================================== */
 
                     <header
                         className={`sticky top-0 z-40 bg-background ${isMediaDiscovery
-                                ? "px-4 pt-6 sm:px-6 sm:pt-8"
-                                : "border-b border-border"
+                            ? "px-4 pt-6 sm:px-6 sm:pt-8"
+                            : "border-b border-border"
                             }`}
                     >
 
@@ -495,8 +517,8 @@ export default function Navbar() {
                             <nav
                                 aria-label="Cultural categories"
                                 className={`flex items-center gap-8 overflow-x-auto ${isMediaDiscovery
-                                        ? "mx-auto w-full max-w-[1100px] border-b border-border"
-                                        : "border-t border-border px-6 lg:px-10"
+                                    ? "mx-auto w-full max-w-[1100px] border-b border-border"
+                                    : "border-t border-border px-6 lg:px-10"
                                     }`}
                             >
                                 {categories.map(category => (
@@ -517,8 +539,8 @@ export default function Navbar() {
                                                     category.path === "/discover/books");
 
                                             return `relative shrink-0 py-4 text-sm transition-colors ${isSelected
-                                                    ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                    : "text-muted hover:text-foreground"
+                                                ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                : "text-muted hover:text-foreground"
                                                 }`;
                                         }}
                                     >

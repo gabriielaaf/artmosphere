@@ -237,3 +237,58 @@ export async function searchUsers(
 
     return result.results;
 }
+
+export interface SuggestedUser {
+    username: string;
+    display_name: string;
+    avatar_key: string | null;
+    shared_interests: number;
+    shared_genre: string;
+}
+
+export async function getSuggestedUsers(
+    database: D1Database,
+    viewerId: number
+): Promise<SuggestedUser[]> {
+    const result = await database.prepare(`
+        SELECT
+            u.username,
+            COALESCE(p.display_name, u.username) AS display_name,
+            p.avatar_key,
+            COUNT(*) AS shared_interests,
+            MIN(candidate.genre) AS shared_genre
+
+        FROM user_genre_preferences AS mine
+
+        JOIN user_genre_preferences AS candidate
+            ON candidate.category = mine.category
+            AND candidate.genre = mine.genre COLLATE NOCASE
+
+        JOIN users AS u
+            ON u.id = candidate.user_id
+
+        LEFT JOIN profiles AS p
+            ON p.user_id = u.id
+
+        WHERE mine.user_id = ?
+            AND candidate.user_id != ?
+            AND NOT EXISTS (
+                SELECT 1
+                FROM follows AS f
+                WHERE f.follower_id = ?
+                    AND f.following_id = candidate.user_id
+            )
+
+        GROUP BY u.id
+
+        ORDER BY
+            shared_interests DESC,
+            u.username ASC
+
+        LIMIT 5
+    `)
+        .bind(viewerId, viewerId, viewerId)
+        .all<SuggestedUser>();
+
+    return result.results;
+}
