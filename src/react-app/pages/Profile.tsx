@@ -1,17 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams, useLocation } from "react-router-dom";
-import { getProfile, getUserProfile, updateProfile, uploadProfileImage, removeProfileImage, getProfileImageUrl, PROFILE_IMAGE_KEYS } from "../services/profile";
-import type { FormEvent } from "react";
-import type { PublicProfile, ProfileImageKind } from "../services/profile";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
+import { getProfile, getUserProfile, getProfileImageUrl } from "../services/profile";
+import { getProfilePosts } from "../services/posts";
+import type { PublicProfile } from "../services/profile";
 import type { RelationshipStatus } from "../services/follow";
 import FollowButton from "../components/FollowButton";
-import ProfileImageActions from "../components/ProfileImageActions";
 import ProfilePosts from "../components/ProfilePosts";
-
-interface ImageOperation {
-    kind: ProfileImageKind;
-    action: "upload" | "remove";
-}
 
 type ProfileStatus =
     | "loading"
@@ -21,28 +15,135 @@ type ProfileStatus =
     | "own-profile"
     | "error";
 
+type ProfileTab = "posts" | "favorites";
+
 interface ProfileContentProps {
     username?: string;
 }
 
-function ProfileContent({ username }: ProfileContentProps) {
-    // Navigation
+interface ProfileStatisticProps {
+    value: number | string;
+    label: string;
+    to?: string;
+    state?: object;
+}
 
+function ProfileStatistic({
+    value,
+    label,
+    to,
+    state,
+}: ProfileStatisticProps) {
+    const content = (
+        <>
+            <span className="block text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {value}
+            </span>
+
+            <span className="mt-1 block text-xs text-muted sm:text-sm">
+                {label}
+            </span>
+        </>
+    );
+
+    if (to) {
+        return (
+            <Link
+                to={to}
+                state={state}
+                className="min-w-[75px] text-center transition-opacity hover:opacity-70"
+            >
+                {content}
+            </Link>
+        );
+    }
+
+    return (
+        <div className="min-w-[75px] text-center">
+            {content}
+        </div>
+    );
+}
+
+function ProfileTabButton({
+    tab,
+    activeTab,
+    onClick,
+}: {
+    tab: ProfileTab;
+    activeTab: ProfileTab;
+    onClick: () => void;
+}) {
+    const active = tab === activeTab;
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-pressed={active}
+            className={`relative flex cursor-pointer items-center gap-3 px-2 py-5 text-sm font-medium transition-colors sm:text-base ${
+                active
+                    ? "text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-primary"
+                    : "text-muted hover:text-foreground"
+            }`}
+        >
+            {tab === "posts" ? (
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-6 w-6"
+                    aria-hidden="true"
+                >
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                </svg>
+            ) : (
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-6 w-6"
+                    aria-hidden="true"
+                >
+                    <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+                </svg>
+            )}
+
+            <span>
+                {tab === "posts" ? "Posts" : "Favorites"}
+            </span>
+        </button>
+    );
+}
+
+function ProfileContent({ username }: ProfileContentProps) {
     const location = useLocation();
+
     const from = location.state?.from;
 
     const backPath =
         typeof from === "string" &&
-            (
-                from === "/" ||
-                from.startsWith("/?") ||
-                from === "/following" ||
-                from.startsWith("/following?") ||
-                from === "/discover/people" ||
-                from.startsWith("/discover/people?") ||
-                from === "/requests" ||
-                /^\/profile\/[a-zA-Z0-9_]+\/connections\/(followers|following)$/.test(from)
-            )
+        (
+            from === "/" ||
+            from.startsWith("/?") ||
+            from === "/following" ||
+            from.startsWith("/following?") ||
+            from === "/discover/people" ||
+            from.startsWith("/discover/people?") ||
+            from === "/search" ||
+            from.startsWith("/search?") ||
+            from === "/requests" ||
+            /^\/profile\/[a-zA-Z0-9_]+\/connections\/(followers|following)$/.test(from)
+        )
             ? from
             : "/";
 
@@ -57,36 +158,27 @@ function ProfileContent({ username }: ProfileContentProps) {
                         ? "Back to connections"
                         : "Back to search";
 
-    // Profile state
-
     const [profile, setProfile] = useState<PublicProfile | null>(null);
     const [status, setStatus] = useState<ProfileStatus>("loading");
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [canViewContent, setCanViewContent] = useState(false);
+    const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
+    const [publicationsCount, setPublicationsCount] = useState<number | null>(null);
 
-    // Profile editing
-
-    const [editing, setEditing] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const [displayName, setDisplayName] = useState("");
-    const [bio, setBio] = useState("");
-    const [isPublic, setIsPublic] = useState(true);
-
-    // Image management
-
-    const [imageOperation, setImageOperation] =
-        useState<ImageOperation | null>(null);
-
-    const imageBusy = imageOperation !== null;
     const isOwner = username === undefined;
 
-    // Load profile
+    // ==========================================
+    // LOAD PROFILE
+    // ==========================================
 
     useEffect(() => {
         let cancelled = false;
 
         async function loadProfile() {
+            setStatus("loading");
+            setError("");
+            setProfile(null);
+
             try {
                 if (!username) {
                     const result = await getProfile();
@@ -121,193 +213,95 @@ function ProfileContent({ username }: ProfileContentProps) {
                 setProfile(result.profile);
                 setCanViewContent(result.can_view_content);
                 setStatus("ready");
-
             } catch {
                 if (cancelled) return;
 
-                setError("Unable to load profile");
+                setError("Unable to load profile.");
                 setStatus("error");
             }
         }
 
-        loadProfile();
+        void loadProfile();
 
         return () => {
             cancelled = true;
         };
     }, [username]);
 
-    // Upload profile image
+    // ==========================================
+    // PUBLICATIONS COUNT
+    // ==========================================
 
-    async function handleImageUpload(
-        kind: ProfileImageKind,
-        file: File
-    ) {
-        if (!isOwner || imageBusy || editing || saving) return;
+    const profileUsername = profile?.username;
 
-        setError("");
-        setSuccess("");
+    useEffect(() => {
+        setPublicationsCount(null);
 
-        if (file.size > 5 * 1024 * 1024) {
-            setError("Image must not exceed 5 MiB");
-            return;
-        }
-
-        setImageOperation({ kind, action: "upload" });
-
-        try {
-            const imageKey = await uploadProfileImage(kind, file);
-
-            if (imageKey === null) {
-                setStatus("unauthenticated");
-                return;
-            }
-
-            setProfile(current =>
-                current
-                    ? {
-                        ...current,
-                        [PROFILE_IMAGE_KEYS[kind]]: imageKey,
-                    }
-                    : current
-            );
-
-            setSuccess(
-                kind === "avatar"
-                    ? "Profile picture updated successfully"
-                    : "Cover image updated successfully"
-            );
-
-        } catch (error) {
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong"
-            );
-        } finally {
-            setImageOperation(null);
-        }
-    }
-
-    // Remove profile image
-
-    async function handleImageRemove(kind: ProfileImageKind) {
         if (
-            !isOwner ||
-            !profile?.[PROFILE_IMAGE_KEYS[kind]] ||
-            imageBusy ||
-            editing ||
-            saving
+            status !== "ready" ||
+            !profileUsername ||
+            !canViewContent
         ) {
             return;
         }
 
-        setError("");
-        setSuccess("");
-        setImageOperation({ kind, action: "remove" });
+        let cancelled = false;
+        const controller = new AbortController();
 
-        try {
-            const removed = await removeProfileImage(kind);
+        async function loadCount() {
+            try {
+                const result = await getProfilePosts(
+                    profileUsername!,
+                    1,
+                    1,
+                    controller.signal
+                );
 
-            if (!removed) {
-                setStatus("unauthenticated");
-                return;
+                if (!cancelled) {
+                    setPublicationsCount(result.total_results);
+                }
+            } catch {
+                if (!cancelled) {
+                    setPublicationsCount(null);
+                }
             }
-
-            setProfile(current =>
-                current
-                    ? {
-                        ...current,
-                        [PROFILE_IMAGE_KEYS[kind]]: null,
-                    }
-                    : current
-            );
-
-            setSuccess(
-                kind === "avatar"
-                    ? "Profile picture removed successfully"
-                    : "Cover image removed successfully"
-            );
-
-        } catch (error) {
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong"
-            );
-        } finally {
-            setImageOperation(null);
-        }
-    }
-
-    // Start editing
-
-    function handleEdit() {
-        if (!isOwner || !profile || imageBusy) return;
-
-        setDisplayName(profile.display_name);
-        setBio(profile.bio);
-        setIsPublic(profile.is_public === 1);
-
-        setError("");
-        setSuccess("");
-        setEditing(true);
-    }
-
-    // Cancel editing
-
-    function handleCancel() {
-        setEditing(false);
-        setError("");
-        setSuccess("");
-    }
-
-    // Save profile changes
-
-    async function handleSave(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
-
-        if (
-            !isOwner ||
-            saving ||
-            imageBusy ||
-            !displayName.trim()
-        ) {
-            return;
         }
 
-        setError("");
-        setSuccess("");
-        setSaving(true);
+        void loadCount();
 
-        try {
-            const updatedProfile = await updateProfile({
-                display_name: displayName,
-                bio,
-                is_public: isPublic,
-            });
-
-            if (!updatedProfile) {
-                setStatus("unauthenticated");
-                return;
-            }
-
-            setProfile(updatedProfile);
-            setEditing(false);
-            setSuccess("Profile updated successfully");
-
-        } catch (error) {
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Something went wrong"
-            );
-        } finally {
-            setSaving(false);
+        function handlePostChange() {
+            void loadCount();
         }
-    }
 
-    // Refresh profile after follow status changes
+        window.addEventListener(
+            "artmosphere:post-created",
+            handlePostChange
+        );
+
+        window.addEventListener(
+            "artmosphere:post-deleted",
+            handlePostChange
+        );
+
+        return () => {
+            cancelled = true;
+            controller.abort();
+
+            window.removeEventListener(
+                "artmosphere:post-created",
+                handlePostChange
+            );
+
+            window.removeEventListener(
+                "artmosphere:post-deleted",
+                handlePostChange
+            );
+        };
+    }, [profileUsername, canViewContent, status]);
+
+    // ==========================================
+    // FOLLOW STATUS
+    // ==========================================
 
     async function handleFollowStatusChange(
         relationshipStatus: RelationshipStatus
@@ -336,13 +330,14 @@ function ProfileContent({ username }: ProfileContentProps) {
 
             setProfile(result.profile);
             setCanViewContent(result.can_view_content);
-
         } catch {
-            setError("Unable to refresh profile information");
+            setError("Unable to refresh profile information.");
         }
     }
 
-    // Authentication and owner redirection
+    // ==========================================
+    // PAGE STATES
+    // ==========================================
 
     if (status === "unauthenticated") {
         return <Navigate to="/login" replace />;
@@ -358,148 +353,130 @@ function ProfileContent({ username }: ProfileContentProps) {
         );
     }
 
-    // Loading state
-
     if (status === "loading") {
         return (
-            <main className="min-h-screen bg-neutral-950 p-8 text-white">
+            <main className="min-h-screen bg-background px-6 py-10 text-muted">
                 <p role="status">Loading profile...</p>
             </main>
         );
     }
 
-    // Unavailable profiles
-
     if (status !== "ready" || !profile) {
-        const title =
-            status === "not-found"
-                ? "Profile not found"
-                : "Unable to load profile";
-
-        const description =
-            status === "not-found"
-                ? "The requested user does not exist."
-                : error || "Something went wrong.";
-
         return (
-            <main className="min-h-screen bg-neutral-950 text-white">
-
-                <div className="mx-auto max-w-3xl p-8">
-
+            <main className="min-h-screen bg-background px-6 py-10 text-foreground">
+                <div className="mx-auto max-w-[1200px]">
                     <Link
                         to={backPath}
-                        className="text-orange-500"
+                        className="text-sm text-primary hover:opacity-80"
                     >
-                        {backLabel}
+                        ← {backLabel}
                     </Link>
 
-                    <div className="mt-8 rounded-lg border border-neutral-800 p-12 text-center">
-
-                        <h1 className="text-2xl font-bold">
-                            {title}
+                    <div className="mt-8 rounded-lg border border-border bg-surface p-10 text-center">
+                        <h1 className="text-2xl font-semibold">
+                            {status === "not-found"
+                                ? "Profile not found"
+                                : "Unable to load profile"}
                         </h1>
 
-                        <p className="mt-4 text-neutral-400">
-                            {description}
+                        <p className="mt-3 text-sm text-muted">
+                            {status === "not-found"
+                                ? "The requested user does not exist."
+                                : error || "Something went wrong."}
                         </p>
-
                     </div>
-
                 </div>
-
             </main>
         );
     }
 
+    // ==========================================
+    // PROFILE DATA
+    // ==========================================
+
+    const profilePath =
+        `/profile/${encodeURIComponent(profile.username)}`;
+
+    const avatarUrl = profile.avatar_key
+        ? getProfileImageUrl(
+            "avatar",
+            profile.avatar_key,
+            username
+        )
+        : null;
+
+    const coverUrl = profile.cover_key
+        ? getProfileImageUrl(
+            "cover",
+            profile.cover_key,
+            username
+        )
+        : null;
+
+    const memberSince = new Date(
+        profile.created_at * 1000
+    ).toLocaleDateString("en-GB", {
+        month: "long",
+        year: "numeric",
+    });
+
+    // ==========================================
+    // PROFILE PAGE
+    // ==========================================
+
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="min-h-screen w-full bg-background text-foreground">
 
-            <div className="mx-auto max-w-3xl p-8">
+            {/* ==================================
+                CINEMATIC PROFILE HEADER
+            ================================== */}
 
-                {/* Back navigation */}
+            <header className="relative isolate w-full overflow-hidden">
 
-                <Link
-                    to={backPath}
-                    className="text-orange-500"
-                >
-                    {backLabel}
-                </Link>
+                {/* Cover photograph */}
 
-                <div className="mt-8 overflow-hidden rounded-lg border border-neutral-800">
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-[370px] overflow-hidden sm:h-[420px]">
 
-                    {/* Cover image */}
+                    {coverUrl ? (
+                        <img
+                            src={coverUrl}
+                            alt=""
+                            className="h-full w-full object-cover object-center"
+                        />
+                    ) : (
+                        <div className="h-full w-full bg-[radial-gradient(ellipse_at_75%_15%,rgba(249,115,22,0.22),transparent_55%),linear-gradient(115deg,#291b17_0%,#171310_55%,#111111_100%)]" />
+                    )}
 
-                    <div className="relative h-40 bg-neutral-800">
+                    {/* Darken cover for text contrast */}
 
-                        {profile.cover_key && (
-                            <img
-                                src={getProfileImageUrl(
-                                    "cover",
-                                    profile.cover_key,
-                                    username
-                                )}
-                                alt="Profile cover"
-                                className="h-full w-full object-cover"
-                            />
-                        )}
+                    <div className="absolute inset-0 bg-black/20" />
 
-                        {isOwner && !editing && (
-                            <div className="absolute right-3 top-3">
+                    {/* Gradual transition to background */}
 
-                                <ProfileImageActions
-                                    kind="cover"
-                                    imageKey={profile.cover_key}
-                                    busy={imageBusy}
-                                    operation={
-                                        imageOperation?.kind === "cover"
-                                            ? imageOperation.action
-                                            : undefined
-                                    }
-                                    onUpload={file =>
-                                        handleImageUpload("cover", file)
-                                    }
-                                    onRemove={() =>
-                                        handleImageRemove("cover")
-                                    }
-                                />
+                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/40 via-45% to-background" />
 
-                            </div>
-                        )}
+                    {/* Strong bottom fade */}
 
-                        {/* Follow actions */}
+                    <div className="absolute inset-x-0 bottom-0 h-[170px] bg-gradient-to-t from-background to-transparent" />
 
-                        {!isOwner && (
-                            <div className="ml-auto flex justify-end">
+                </div>
 
-                                <FollowButton
-                                    key={profile.username}
-                                    username={profile.username}
-                                    onStatusChange={handleFollowStatusChange}
-                                />
+                {/* Header content */}
 
-                            </div>
-                        )}
+                <div className="relative mx-auto w-full max-w-[1440px] px-5 pb-8 pt-[135px] sm:px-8 sm:pt-[165px] lg:px-11 lg:pt-[175px]">
 
-                    </div>
+                    <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:gap-9">
 
-                    <div className="p-6">
+                        {/* Avatar */}
 
-                        {/* Avatar and profile actions */}
+                        <div className="relative z-10 shrink-0">
 
-                        <div className="flex items-start justify-between gap-4">
+                            <div className="flex h-36 w-36 items-center justify-center overflow-hidden rounded-full border-[3px] border-primary bg-surface-hover text-4xl font-semibold shadow-[0_8px_35px_rgba(0,0,0,0.4)] sm:h-44 sm:w-44 lg:h-48 lg:w-48">
 
-                            {/* Avatar */}
-
-                            <div className="relative -mt-16 flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-4 border-neutral-950 bg-orange-500 text-3xl font-bold text-black">
-
-                                {profile.avatar_key ? (
+                                {avatarUrl ? (
                                     <img
-                                        src={getProfileImageUrl(
-                                            "avatar",
-                                            profile.avatar_key,
-                                            username
-                                        )}
-                                        alt="Profile picture"
+                                        src={avatarUrl}
+                                        alt={`${profile.display_name}'s profile picture`}
                                         className="h-full w-full object-cover"
                                     />
                                 ) : (
@@ -510,436 +487,271 @@ function ProfileContent({ username }: ProfileContentProps) {
 
                             </div>
 
-                            {/* Owner actions */}
+                        </div>
 
-                            {isOwner && !editing && (
-                                <div className="flex flex-wrap justify-end gap-3">
+                        {/* Name and biography */}
 
-                                    <ProfileImageActions
-                                        kind="avatar"
-                                        imageKey={profile.avatar_key}
-                                        busy={imageBusy}
-                                        operation={
-                                            imageOperation?.kind === "avatar"
-                                                ? imageOperation.action
-                                                : undefined
-                                        }
-                                        onUpload={file =>
-                                            handleImageUpload("avatar", file)
-                                        }
-                                        onRemove={() =>
-                                            handleImageRemove("avatar")
-                                        }
-                                    />
+                        <div className="min-w-0 flex-1">
 
-                                    <button
-                                        type="button"
-                                        onClick={handleEdit}
-                                        disabled={imageBusy}
-                                        className="rounded border border-neutral-700 px-4 py-2 hover:bg-neutral-800 disabled:opacity-50"
-                                    >
-                                        Edit Profile
-                                    </button>
+                            <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl lg:text-4xl">
+                                {profile.display_name}
+                            </h1>
 
-                                    <Link
-                                        to="/preferences"
-                                        className="inline-flex items-center gap-2 rounded border border-neutral-700 px-4 py-2 transition-colors hover:border-primary hover:text-primary"
-                                    >
+                            <p className="mt-1 break-words text-sm text-neutral-300 sm:text-base">
+                                @{profile.username}
+                            </p>
 
-                                        <svg
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="1.7"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            className="h-4 w-4"
-                                            aria-hidden="true"
-                                        >
-                                            <path d="M4 7h16M4 17h16" />
-                                            <circle cx="8" cy="7" r="2" fill="currentColor" />
-                                            <circle cx="16" cy="17" r="2" fill="currentColor" />
-                                        </svg>
-
-                                        Edit interests
-
-                                    </Link>
-
-                                </div>
+                            {profile.bio ? (
+                                <p className="mt-4 max-w-xl whitespace-pre-wrap break-words text-sm leading-relaxed text-neutral-100 sm:text-base">
+                                    {profile.bio}
+                                </p>
+                            ) : (
+                                isOwner && (
+                                    <p className="mt-4 text-sm text-neutral-300">
+                                        Add a biography to introduce yourself.
+                                    </p>
+                                )
                             )}
+
+                            <p className="mt-3 text-xs text-neutral-400">
+                                Member since {memberSince}
+                            </p>
 
                         </div>
 
-                        {isOwner && editing ? (
-
-                            /* Edit profile form */
-
-                            <form
-                                onSubmit={handleSave}
-                                className="mt-6 space-y-4"
-                            >
-
-                                {/* Display name */}
-
-                                <div>
-
-                                    <label htmlFor="display-name">
-                                        Display name
-                                    </label>
-
-                                    <input
-                                        id="display-name"
-                                        value={displayName}
-                                        onChange={event =>
-                                            setDisplayName(event.target.value)
-                                        }
-                                        maxLength={50}
-                                        required
-                                        disabled={saving}
-                                        className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-3"
-                                    />
-
-                                </div>
-
-                                {/* Biography */}
-
-                                <div>
-
-                                    <label htmlFor="bio">
-                                        Biography
-                                    </label>
-
-                                    <textarea
-                                        id="bio"
-                                        value={bio}
-                                        onChange={event =>
-                                            setBio(event.target.value)
-                                        }
-                                        maxLength={500}
-                                        rows={5}
-                                        disabled={saving}
-                                        className="mt-1 w-full resize-none rounded border border-neutral-700 bg-neutral-900 p-3"
-                                    />
-
-                                    <p className="text-right text-sm text-neutral-500">
-                                        {bio.length}/500
-                                    </p>
-
-                                </div>
-
-                                {/* Profile visibility */}
-
-                                <fieldset
-                                    disabled={saving}
-                                    className="space-y-3"
-                                >
-
-                                    <legend className="mb-3">
-                                        Profile visibility
-                                    </legend>
-
-                                    <label className="flex cursor-pointer items-start gap-3 rounded border border-neutral-700 p-4 hover:bg-neutral-900">
-
-                                        <input
-                                            type="radio"
-                                            name="visibility"
-                                            value="public"
-                                            checked={isPublic}
-                                            onChange={() => setIsPublic(true)}
-                                            className="mt-1 accent-orange-500"
-                                        />
-
-                                        <span>
-
-                                            <span className="block font-medium">
-                                                Public profile
-                                            </span>
-
-                                            <span className="block text-sm text-neutral-400">
-                                                Other Artmosphere users can view
-                                                your profile and shared cultural
-                                                content.
-                                            </span>
-
-                                        </span>
-
-                                    </label>
-
-                                    <label className="flex cursor-pointer items-start gap-3 rounded border border-neutral-700 p-4 hover:bg-neutral-900">
-
-                                        <input
-                                            type="radio"
-                                            name="visibility"
-                                            value="private"
-                                            checked={!isPublic}
-                                            onChange={() => setIsPublic(false)}
-                                            className="mt-1 accent-orange-500"
-                                        />
-
-                                        <span>
-
-                                            <span className="block font-medium">
-                                                Private profile
-                                            </span>
-
-                                            <span className="block text-sm text-neutral-400">
-                                                Your basic profile information
-                                                remains visible, but access to
-                                                your cultural content is restricted.
-                                            </span>
-
-                                        </span>
-
-                                    </label>
-
-                                </fieldset>
-
-                                {/* Form buttons */}
-
-                                <div className="flex justify-end gap-3">
-
-                                    <button
-                                        type="button"
-                                        onClick={handleCancel}
-                                        disabled={saving}
-                                        className="rounded border border-neutral-700 px-4 py-2 disabled:opacity-50"
-                                    >
-                                        Cancel
-                                    </button>
-
-                                    <button
-                                        type="submit"
-                                        disabled={
-                                            saving || !displayName.trim()
-                                        }
-                                        className="rounded bg-orange-500 px-4 py-2 font-medium text-black disabled:opacity-50"
-                                    >
-                                        {saving
-                                            ? "Saving..."
-                                            : "Save changes"}
-                                    </button>
-
-                                </div>
-
-                            </form>
-
-                        ) : (
-
-                            /* Basic profile information */
-
-                            <>
-
-                                <h1 className="mt-4 text-2xl font-bold">
-                                    {profile.display_name}
-                                </h1>
-
-                                <p className="text-neutral-400">
-                                    @{profile.username}
-                                </p>
-
-                                {/* Visibility indicator */}
-
-                                {isOwner && (
-                                    <span className="mt-3 inline-block rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-400">
-                                        {profile.is_public === 1
-                                            ? "Public profile"
-                                            : "Private profile"}
-                                    </span>
-                                )}
-
-                                {/* Social connections */}
-
-                                <div className="mt-4 flex gap-6">
-
-                                    {canViewContent ? (
-                                        <>
-                                            <Link
-                                                to={`/profile/${encodeURIComponent(profile.username)}/connections/followers`}
-                                                state={{ from: backPath }}
-                                                className="text-sm hover:text-orange-500"
-                                            >
-                                                <strong>
-                                                    {profile.followers_count}
-                                                </strong> Followers
-                                            </Link>
-
-                                            <Link
-                                                to={`/profile/${encodeURIComponent(profile.username)}/connections/following`}
-                                                state={{ from: backPath }}
-                                                className="text-sm hover:text-orange-500"
-                                            >
-                                                <strong>
-                                                    {profile.following_count}
-                                                </strong> Following
-                                            </Link>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <span className="text-sm">
-                                                <strong>
-                                                    {profile.followers_count}
-                                                </strong> Followers
-                                            </span>
-
-                                            <span className="text-sm">
-                                                <strong>
-                                                    {profile.following_count}
-                                                </strong> Following
-                                            </span>
-                                        </>
-                                    )}
-
-                                </div>
-
-                                <p className="mt-4 whitespace-pre-wrap break-words">
-                                    {profile.bio || "No biography yet."}
-                                </p>
-
-                            </>
-
-                        )}
-
-                        {/* Membership date */}
-
-                        <p className="mt-6 text-sm text-neutral-500">
-                            Member since{" "}
-                            {new Date(
-                                profile.created_at * 1000
-                            ).toLocaleDateString("en-GB", {
-                                month: "long",
-                                year: "numeric",
-                            })}
-                        </p>
-
-                        {/* Cultural favorites */}
-
-                        {canViewContent && !editing && (
-                            <section className="mt-8 border-t border-neutral-800 pt-8">
-
-                                <div className="flex flex-wrap items-center justify-between gap-4">
-
-                                    <div>
-
-                                        <h2 className="text-xl font-bold">
-                                            Favorites
-                                        </h2>
-
-                                        <p className="mt-2 text-sm text-neutral-400">
-                                            {isOwner
-                                                ? "Explore the cultural content you love."
-                                                : `Discover ${profile.display_name}'s favorite cultural content.`}
-                                        </p>
-
-                                    </div>
-
-                                    <Link
-                                        to={`/profile/${encodeURIComponent(profile.username)}/favorites`}
-                                        className="rounded-lg border border-neutral-700 px-4 py-2 text-sm font-medium transition-colors hover:border-orange-500 hover:text-orange-500"
-                                    >
-                                        View favorites →
-                                    </Link>
-
-                                </div>
-
-                                {/* Favorite categories */}
-
-                                <div className="mt-5 flex flex-wrap gap-2">
-
-                                    {[
-                                        "Movies",
-                                        "Series",
-                                        "Books",
-                                        "Albums",
-                                        "Tracks",
-                                        "Artists",
-                                        "Authors",
-                                    ].map(category => (
-                                        <span
-                                            key={category}
-                                            className="rounded-full bg-neutral-800 px-3 py-1.5 text-xs text-neutral-400"
-                                        >
-                                            {category}
-                                        </span>
-                                    ))}
-
-                                </div>
-
-                                {/* Personal library access */}
-
-                                {isOwner && (
-                                    <div className="mt-6">
-
+                        {/* Statistics and actions */}
+
+                        <div className="flex shrink-0 flex-col gap-7 lg:items-end">
+
+                            {/* Statistics */}
+
+                            <div className="flex items-center gap-5 sm:gap-8">
+
+                                <ProfileStatistic
+                                    value={publicationsCount ?? "—"}
+                                    label="Publications"
+                                />
+
+                                <div
+                                    aria-hidden="true"
+                                    className="h-10 w-px bg-white/20"
+                                />
+
+                                <ProfileStatistic
+                                    value={profile.followers_count}
+                                    label="Followers"
+                                    to={
+                                        canViewContent
+                                            ? `${profilePath}/connections/followers`
+                                            : undefined
+                                    }
+                                    state={{ from: backPath }}
+                                />
+
+                                <div
+                                    aria-hidden="true"
+                                    className="h-10 w-px bg-white/20"
+                                />
+
+                                <ProfileStatistic
+                                    value={profile.following_count}
+                                    label="Following"
+                                    to={
+                                        canViewContent
+                                            ? `${profilePath}/connections/following`
+                                            : undefined
+                                    }
+                                    state={{ from: backPath }}
+                                />
+
+                            </div>
+
+                            {/* Actions */}
+
+                            <div className="flex flex-wrap items-center gap-3">
+
+                                {isOwner ? (
+                                    <>
                                         <Link
-                                            to="/library"
-                                            className="inline-block rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-black transition-colors hover:bg-orange-400"
+                                            to="/profile/edit"
+                                            className="inline-flex min-w-[135px] items-center justify-center rounded-full bg-primary px-6 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
                                         >
-                                            My Library
+                                            Edit profile
                                         </Link>
 
-                                    </div>
+                                        <Link
+                                            to="/preferences"
+                                            className="inline-flex items-center justify-center rounded-full border border-white/15 bg-surface/80 px-6 py-2.5 text-sm font-medium text-foreground transition-colors hover:border-primary hover:text-primary"
+                                        >
+                                            Edit interests
+                                        </Link>
+                                    </>
+                                ) : (
+                                    <FollowButton
+                                        key={profile.username}
+                                        username={profile.username}
+                                        onStatusChange={handleFollowStatusChange}
+                                    />
                                 )}
 
-                            </section>
-                        )}
+                            </div>
 
-                        {/* Profile publications */}
+                        </div>
 
-                        {canViewContent && !editing && (
+                    </div>
 
+                </div>
+
+            </header>
+
+            {/* ==================================
+                MAIN PROFILE CONTENT
+            ================================== */}
+
+            <div className="mx-auto w-full max-w-[1440px] px-5 pb-16 sm:px-8 lg:px-11">
+
+                {error && (
+                    <p role="alert" className="mb-5 text-sm text-red-400">
+                        {error}
+                    </p>
+                )}
+
+                {/* ==================================
+                    POSTS AND FAVORITES
+                ================================== */}
+
+                {canViewContent && (
+                    <section className="mt-2">
+
+                        {/* Tabs */}
+
+                        <div className="flex items-center gap-10 border-b border-border sm:gap-14">
+
+                            <ProfileTabButton
+                                tab="posts"
+                                activeTab={activeTab}
+                                onClick={() => setActiveTab("posts")}
+                            />
+
+                            <ProfileTabButton
+                                tab="favorites"
+                                activeTab={activeTab}
+                                onClick={() => setActiveTab("favorites")}
+                            />
+
+                        </div>
+
+                        {/* Posts */}
+
+                        {activeTab === "posts" && (
                             <ProfilePosts
                                 key={profile.username}
                                 username={profile.username}
                                 isOwner={isOwner}
                             />
-
                         )}
 
-                        {/* Protected profile content */}
+                        {/* Favorites */}
 
-                        {!canViewContent && (
-                            <section className="mt-8 border-t border-neutral-800 pb-4 pt-8 text-center">
+                        {activeTab === "favorites" && (
+                            <div className="py-14 text-center">
 
-                                <div
-                                    className="mb-4 text-3xl"
-                                    aria-hidden="true"
-                                >
-                                    🔒
+                                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-primary">
+
+                                    <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="h-7 w-7"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+                                    </svg>
+
                                 </div>
 
-                                <h2 className="text-xl font-bold">
-                                    This profile is private
+                                <h2 className="mt-5 text-xl font-semibold">
+                                    Cultural favorites
                                 </h2>
 
-                                <p className="mt-3 text-sm text-neutral-400">
-                                    This user's cultural content is private.
+                                <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted">
+                                    {isOwner
+                                        ? "Explore the movies, series, music, and books you love."
+                                        : `Discover ${profile.display_name}'s favorite cultural content.`}
                                 </p>
 
-                            </section>
+                                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+
+                                    <Link
+                                        to={`${profilePath}/favorites`}
+                                        className="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium transition-colors hover:border-primary hover:text-primary"
+                                    >
+                                        View favorites
+                                        <span aria-hidden="true">→</span>
+                                    </Link>
+
+                                    {isOwner && (
+                                        <Link
+                                            to="/library"
+                                            className="inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-black transition-opacity hover:opacity-90"
+                                        >
+                                            My Library
+                                        </Link>
+                                    )}
+
+                                </div>
+
+                            </div>
                         )}
 
-                        {/* Feedback messages */}
+                    </section>
+                )}
 
-                        {error && (
-                            <p
-                                role="alert"
-                                className="mt-4 text-sm text-red-400"
+                {/* ==================================
+                    PRIVATE PROFILE
+                ================================== */}
+
+                {!canViewContent && (
+                    <section className="mt-8 border-t border-border py-16 text-center">
+
+                        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-border bg-surface">
+
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="h-8 w-8 text-muted"
+                                aria-hidden="true"
                             >
-                                {error}
-                            </p>
-                        )}
+                                <rect
+                                    x="5"
+                                    y="10"
+                                    width="14"
+                                    height="11"
+                                    rx="2"
+                                />
 
-                        {success && (
-                            <p
-                                role="status"
-                                className="mt-4 text-sm text-green-400"
-                            >
-                                {success}
-                            </p>
-                        )}
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+                            </svg>
 
-                    </div>
+                        </div>
 
-                </div>
+                        <h2 className="mt-5 text-lg font-semibold">
+                            This profile is private
+                        </h2>
+
+                        <p className="mt-2 text-sm text-muted">
+                            Follow this user to see their cultural content.
+                        </p>
+
+                    </section>
+                )}
 
             </div>
 
@@ -947,7 +759,7 @@ function ProfileContent({ username }: ProfileContentProps) {
     );
 }
 
-function ProfilePage() {
+export default function ProfilePage() {
     const { username } = useParams();
 
     return (
@@ -957,5 +769,3 @@ function ProfilePage() {
         />
     );
 }
-
-export default ProfilePage;

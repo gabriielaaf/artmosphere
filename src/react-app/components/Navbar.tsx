@@ -433,7 +433,7 @@ export default function Navbar() {
                     FEED HEADER
                 ================================== */}
 
-                {isFeed ? (
+                {isProfilePage ? null : isFeed ? (
                     <header className="sticky top-0 z-40 bg-background pt-6 sm:pt-8">
 
                         <div className="mx-auto flex w-full max-w-[1080px] justify-center gap-12 px-4 sm:px-6 xl:gap-16">

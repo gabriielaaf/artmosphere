@@ -19,6 +19,7 @@ const Preferences = lazy(() => import("./pages/Preferences"));
 
 const Home = lazy(() => import("./pages/Home"));
 const ProfilePage = lazy(() => import("./pages/Profile"));
+const EditProfile = lazy(() => import("./pages/EditProfile"));
 const Search = lazy(() => import("./pages/Search"));
 const FollowRequests = lazy(() => import("./pages/FollowRequests"));
 const Connections = lazy(() => import("./pages/Connections"));
@@ -66,9 +67,8 @@ function PageLoading({ fullScreen = false }: { fullScreen?: boolean }) {
         <div
             role="status"
             aria-label="Loading page"
-            className={`flex items-center justify-center bg-background ${
-                fullScreen ? "min-h-screen" : "min-h-[40vh]"
-            }`}
+            className={`flex items-center justify-center bg-background ${fullScreen ? "min-h-screen" : "min-h-[40vh]"
+                }`}
         >
             <div className="h-7 w-7 animate-spin rounded-full border-2 border-border border-t-primary" />
         </div>
@@ -137,11 +137,12 @@ function App() {
                         {/* Profiles */}
 
                         <Route path="/profile" element={lazyPage(<ProfilePage />)} />
+                        <Route path="/profile/edit" element={lazyPage(<EditProfile />)} />
                         <Route path="/profile/:username" element={lazyPage(<ProfilePage />)} />
                         <Route path="/profile/:username/favorites" element={lazyPage(<Library />)} />
                         <Route path="/profile/:username/connections/:type" element={lazyPage(<Connections />)} />
                         <Route path="/requests" element={lazyPage(<FollowRequests />)} />
-
+                        
                         {/* Movies */}
 
                         <Route path="/discover/movies" element={lazyPage(<Movies />)} />

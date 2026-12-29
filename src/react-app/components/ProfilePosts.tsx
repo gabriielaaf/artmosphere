@@ -8,178 +8,98 @@ interface Props {
     isOwner: boolean;
 }
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 12;
 
-export default function ProfilePosts({
-    username,
-    isOwner,
-}: Props) {
-    const [data, setData] =
-        useState<PostListResponse | null>(null);
-
+export default function ProfilePosts({ username, isOwner }: Props) {
+    const [data, setData] = useState<PostListResponse | null>(null);
     const [page, setPage] = useState(1);
     const [refresh, setRefresh] = useState(0);
     const [error, setError] = useState("");
 
-    // Load profile publications
+    const [selectedPostId, setSelectedPostId] = useState<number | null>(null);
+
+    const selectedPost =
+        data?.results.find(post => post.id === selectedPostId) ?? null;
+
+    // ==========================================
+    // LOAD POSTS
+    // ==========================================
 
     useEffect(() => {
         const controller = new AbortController();
 
-        getProfilePosts(
-            username,
-            page,
-            PAGE_SIZE,
-            controller.signal
-        )
+        setData(null);
+        setError("");
+
+        getProfilePosts(username, page, PAGE_SIZE, controller.signal)
             .then(result => {
-                if (!controller.signal.aborted) {
-                    setData(result);
-                    setError("");
-                }
+                if (controller.signal.aborted) return;
+
+                setData(result);
             })
             .catch(error => {
-                if (!controller.signal.aborted) {
-                    setError(
-                        error instanceof Error
-                            ? error.message
-                            : "Unable to load posts."
-                    );
-                }
+                if (controller.signal.aborted) return;
+
+                setError(
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to load publications."
+                );
             });
 
         return () => controller.abort();
-
     }, [username, page, refresh]);
 
-    // Update publications without reloading the page
+    // ==========================================
+    // SYNCHRONIZE POSTS
+    // ==========================================
 
     useEffect(() => {
         if (!isOwner) return;
 
-        // Create publication
-
         function handlePostCreated(event: Event) {
             const post = (event as CustomEvent<Post>).detail;
 
-            if (!post || post.author.username !== username) {
-                return;
-            }
+            if (!post || post.author.username !== username) return;
 
-            setError("");
+            setSelectedPostId(null);
 
             if (page !== 1) {
-                setData(null);
                 setPage(1);
-                setRefresh(previous => previous + 1);
-                return;
+            } else {
+                setRefresh(value => value + 1);
             }
-
-            setData(previous => {
-                if (!previous) return previous;
-
-                const exists = previous.results.some(
-                    item => item.id === post.id
-                );
-
-                const total = previous.total_results +
-                    (exists ? 0 : 1);
-
-                return {
-                    ...previous,
-
-                    results: [
-                        post,
-                        ...previous.results.filter(
-                            item => item.id !== post.id
-                        ),
-                    ].slice(0, PAGE_SIZE),
-
-                    total_results: total,
-                    total_pages: Math.ceil(total / PAGE_SIZE),
-                };
-            });
-
-            // Synchronize pagination with the backend
-
-            setRefresh(previous => previous + 1);
         }
-
-        // Edit publication
 
         function handlePostUpdated(event: Event) {
             const updated = (event as CustomEvent<Post>).detail;
 
-            if (!updated || updated.author.username !== username) {
-                return;
-            }
+            if (!updated || updated.author.username !== username) return;
 
-            setError("");
-
-            setData(previous => {
-                if (!previous) return previous;
+            setData(current => {
+                if (!current) return current;
 
                 return {
-                    ...previous,
-
-                    results: previous.results.map(post =>
-                        post.id === updated.id
-                            ? updated
-                            : post
+                    ...current,
+                    results: current.results.map(post =>
+                        post.id === updated.id ? updated : post
                     ),
                 };
             });
 
-            // Synchronize with the backend
-
-            setRefresh(previous => previous + 1);
+            setRefresh(value => value + 1);
         }
-
-        // Delete publication
 
         function handlePostDeleted(event: Event) {
             const postId = (event as CustomEvent<number>).detail;
 
             if (!Number.isSafeInteger(postId)) return;
 
-            setError("");
+            setSelectedPostId(current =>
+                current === postId ? null : current
+            );
 
-            if (page !== 1) {
-                setData(null);
-                setPage(1);
-                setRefresh(previous => previous + 1);
-                return;
-            }
-
-            setData(previous => {
-                if (!previous) return previous;
-
-                const exists = previous.results.some(
-                    post => post.id === postId
-                );
-
-                if (!exists) return previous;
-
-                const total = Math.max(
-                    0,
-                    previous.total_results - 1
-                );
-
-                return {
-                    ...previous,
-
-                    results: previous.results.filter(
-                        post => post.id !== postId
-                    ),
-
-                    total_results: total,
-                    total_pages: Math.ceil(total / PAGE_SIZE),
-                };
-            });
-
-            // Fill the page if more publications exist
-
-            setRefresh(previous => previous + 1);
+            setRefresh(value => value + 1);
         }
 
         window.addEventListener(
@@ -213,177 +133,235 @@ export default function ProfilePosts({
                 handlePostDeleted
             );
         };
+    }, [username, isOwner, page]);
 
-    }, [isOwner, username, page]);
+    // ==========================================
+    // POST MODAL
+    // ==========================================
 
-    // Change page
+    useEffect(() => {
+        if (!selectedPost) return;
 
-    function changePage(value: number) {
-        setData(null);
-        setError("");
-        setPage(value);
+        const previousOverflow = document.body.style.overflow;
+
+        document.body.style.overflow = "hidden";
+
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === "Escape") {
+                setSelectedPostId(null);
+            }
+        }
+
+        document.addEventListener("keydown", handleKeyDown);
+
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [selectedPost]);
+
+    // ==========================================
+    // PAGINATION
+    // ==========================================
+
+    function changePage(nextPage: number) {
+        setSelectedPostId(null);
+        setPage(nextPage);
     }
-
-    // Retry loading publications
 
     function retry() {
-        setError("");
-        setRefresh(previous => previous + 1);
+        setRefresh(value => value + 1);
     }
 
+    // ==========================================
+    // RENDER
+    // ==========================================
+
     return (
-        <section className="mt-8 border-t border-border pt-6">
+        <section className="w-full pt-7">
 
-            {/* Section header */}
+            {/* Loading */}
 
-            <div className="flex items-center justify-between gap-4">
+            {!data && !error && (
+                <div
+                    role="status"
+                    aria-label="Loading publications"
+                    className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4"
+                >
+                    {Array.from({ length: 8 }, (_, index) => (
+                        <div
+                            key={index}
+                            className="aspect-square animate-pulse rounded-lg bg-surface"
+                        />
+                    ))}
+                </div>
+            )}
 
-                <h2 className="text-xl font-semibold">
-                    Posts
-                </h2>
-
-                {data && (
-                    <span className="text-sm text-muted">
-
-                        {data.total_results}{" "}
-                        {data.total_results === 1
-                            ? "publication"
-                            : "publications"}
-
-                    </span>
-                )}
-
-            </div>
-
-            {/* Errors */}
+            {/* Error */}
 
             {error && (
-                <div className="py-4">
-
-                    <p
-                        role="alert"
-                        className="text-sm text-red-400"
-                    >
+                <div className="py-12 text-center">
+                    <p role="alert" className="text-sm text-red-400">
                         {error}
                     </p>
 
                     <button
                         type="button"
                         onClick={retry}
-                        className="mt-3 cursor-pointer text-sm text-primary hover:text-primary-hover"
+                        className="mt-4 cursor-pointer text-sm font-medium text-primary hover:text-primary-hover"
                     >
                         Try again
                     </button>
+                </div>
+            )}
+
+            {/* Empty profile */}
+
+            {data && !error && data.results.length === 0 && (
+                <div className="py-20 text-center">
+
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-border bg-surface text-primary">
+                        <svg
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            className="h-7 w-7"
+                            aria-hidden="true"
+                        >
+                            <rect x="3" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="3" width="7" height="7" rx="1" />
+                            <rect x="3" y="14" width="7" height="7" rx="1" />
+                            <rect x="14" y="14" width="7" height="7" rx="1" />
+                        </svg>
+                    </div>
+
+                    <h2 className="mt-5 text-lg font-semibold">
+                        No publications yet
+                    </h2>
+
+                    <p className="mt-2 text-sm text-muted">
+                        {isOwner
+                            ? "Your cultural discoveries will appear here."
+                            : "This user hasn't shared any publications yet."}
+                    </p>
 
                 </div>
             )}
 
-            {data === null ? (
+            {/* ==================================
+                PUBLICATIONS GRID
+            ================================== */}
 
-                !error && (
+            {data && !error && data.results.length > 0 && (
+                <>
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 xl:gap-4">
 
-                    /* Loading skeleton */
+                        {data.results.map(post => {
+                            const imageUrl =
+                                post.image_url ?? post.item?.image_url ?? null;
 
-                    <div
-                        role="status"
-                        aria-label="Loading posts"
-                        className="space-y-5 py-5"
-                    >
+                            return (
+                                <button
+                                    key={post.id}
+                                    type="button"
+                                    onClick={() => setSelectedPostId(post.id)}
+                                    aria-label={`Open publication by @${post.author.username}`}
+                                    className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-border/60 bg-surface text-left transition-all duration-300 hover:border-primary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                                >
 
-                        {Array.from({ length: 2 }, (_, index) => (
+                                    {/* Publication image */}
 
-                            <div
-                                key={index}
-                                className="animate-pulse space-y-4"
-                            >
+                                    {imageUrl ? (
+                                        <img
+                                            src={imageUrl}
+                                            alt=""
+                                            loading="lazy"
+                                            className="h-full w-full object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-surface to-background p-5">
 
-                                <div className="flex items-center gap-3">
+                                            <p className="line-clamp-6 break-words text-center text-sm leading-relaxed text-foreground sm:text-base">
+                                                {post.content || "Cultural publication"}
+                                            </p>
 
-                                    <div className="h-11 w-11 rounded-full bg-surface" />
+                                        </div>
+                                    )}
 
-                                    <div className="space-y-2">
+                                    {/* Subtle bottom gradient */}
 
-                                        <div className="h-3 w-28 rounded bg-surface" />
+                                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/50 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
 
-                                        <div className="h-3 w-20 rounded bg-surface" />
+                                    {/* Hover information */}
+
+                                    <div className="absolute inset-0 flex items-center justify-center gap-6 bg-black/55 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100">
+
+                                        {/* Likes */}
+
+                                        <span className="flex items-center gap-2 text-sm font-semibold text-white">
+
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+                                            </svg>
+
+                                            {post.likes_count}
+
+                                        </span>
+
+                                        {/* Comments */}
+
+                                        <span className="flex items-center gap-2 text-sm font-semibold text-white">
+
+                                            <svg
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="1.8"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                className="h-5 w-5"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z" />
+                                            </svg>
+
+                                            {post.comments_count}
+
+                                        </span>
 
                                     </div>
 
-                                </div>
-
-                                <div className="h-24 rounded-md bg-surface" />
-
-                            </div>
-
-                        ))}
+                                </button>
+                            );
+                        })}
 
                     </div>
 
-                )
-
-            ) : data.results.length === 0 ? (
-
-                /* Empty profile */
-
-                <div className="py-10 text-center">
-
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="mx-auto h-9 w-9 text-muted"
-                        aria-hidden="true"
-                    >
-                        <path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z" />
-                    </svg>
-
-                    <h3 className="mt-4 font-medium">
-                        No posts yet
-                    </h3>
-
-                    <p className="mt-2 text-sm text-muted">
-
-                        {isOwner
-                            ? "Share your favorite cultural discoveries with your first post."
-                            : "This user hasn't published anything yet."}
-
-                    </p>
-
-                </div>
-
-            ) : (
-
-                /* Publication list */
-
-                <div className="mt-2">
-
-                    {data.results.map(post => (
-
-                        <PostCard
-                            key={post.id}
-                            post={post}
-                            isOwner={isOwner}
-                        />
-
-                    ))}
-
-                    {/* Pagination */}
+                    {/* ==================================
+                        PAGINATION
+                    ================================== */}
 
                     {data.total_pages > 1 && (
-
                         <nav
                             aria-label="Publication pages"
-                            className="mt-4 flex items-center justify-between border-t border-border pt-4"
+                            className="mt-9 flex items-center justify-between border-t border-border pt-5"
                         >
 
                             <button
                                 type="button"
                                 disabled={page <= 1}
                                 onClick={() => changePage(page - 1)}
-                                className="cursor-pointer text-sm text-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                                className="cursor-pointer text-sm text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                             >
                                 ← Previous
                             </button>
@@ -396,17 +374,56 @@ export default function ProfilePosts({
                                 type="button"
                                 disabled={page >= data.total_pages}
                                 onClick={() => changePage(page + 1)}
-                                className="cursor-pointer text-sm text-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                                className="cursor-pointer text-sm text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
                             >
                                 Next →
                             </button>
 
                         </nav>
-
                     )}
+                </>
+            )}
+
+            {/* ==================================
+                PUBLICATION MODAL
+            ================================== */}
+
+            {selectedPost && (
+                <div
+                    className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm sm:p-8"
+                    onMouseDown={event => {
+                        if (event.target === event.currentTarget) {
+                            setSelectedPostId(null);
+                        }
+                    }}
+                >
+
+                    <div
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Publication details"
+                        className="relative max-h-[90dvh] w-full max-w-[680px] overflow-y-auto rounded-xl border border-border bg-background p-4 shadow-2xl sm:p-6"
+                    >
+
+                        <button
+                            type="button"
+                            onClick={() => setSelectedPostId(null)}
+                            aria-label="Close publication"
+                            className="absolute right-3 top-3 z-10 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-surface text-xl text-foreground transition-colors hover:bg-surface-hover"
+                        >
+                            ×
+                        </button>
+
+                        <div className="pt-8">
+                            <PostCard
+                                post={selectedPost}
+                                isOwner={isOwner}
+                            />
+                        </div>
+
+                    </div>
 
                 </div>
-
             )}
 
         </section>
