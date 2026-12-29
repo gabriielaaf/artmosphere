@@ -141,9 +141,9 @@ export default function Preferences() {
 
             {/* Header */}
 
-            <header className="flex h-20 items-center justify-between border-b border-border px-6 sm:px-10 lg:px-14">
+            <header className="flex h-[72px] items-center justify-between border-b border-border px-6 md:h-auto md:items-start md:border-0 md:pt-14 xl:px-8">
 
-                <span className="font-brand text-2xl font-extrabold tracking-[-0.06em] sm:text-3xl">
+                <span className="font-brand text-xl font-extrabold tracking-tight md:text-2xl">
                     artmosphere<span className="text-primary">.</span>
                 </span>
 
@@ -151,7 +151,7 @@ export default function Preferences() {
                     type="button"
                     disabled={busy || dirty}
                     onClick={() => navigate("/profile")}
-                    className="flex cursor-pointer items-center gap-2 text-sm text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 sm:text-base"
+                    className="flex cursor-pointer items-center gap-2 text-sm text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                 >
 
                     <svg
@@ -161,7 +161,7 @@ export default function Preferences() {
                         strokeWidth="1.7"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className="h-5 w-5"
+                        className="h-4 w-4"
                         aria-hidden="true"
                     >
                         <path d="m12 19-7-7 7-7" />
@@ -176,21 +176,17 @@ export default function Preferences() {
 
             {/* Main content */}
 
-            <div className="mx-auto w-full max-w-[1480px] px-5 pb-12 pt-8 sm:px-8 lg:px-12 lg:pt-12">
+            <div className="mx-auto w-full max-w-[1480px] px-5 py-6 sm:px-8 sm:py-7 lg:px-12">
 
                 {/* Page heading */}
 
                 <div>
 
-                    <span className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
-                        Preferences
-                    </span>
-
-                    <h1 className="mt-3 font-brand text-3xl font-semibold tracking-tight sm:text-4xl lg:text-[42px]">
+                    <h1 className="text-2xl font-semibold tracking-tight">
                         Your interests
                     </h1>
 
-                    <p className="mt-3 text-base leading-relaxed text-muted lg:text-lg">
+                    <p className="mt-2 text-sm text-muted">
                         Personalize your Artmosphere experience by choosing the genres you love.
                     </p>
 
@@ -200,7 +196,7 @@ export default function Preferences() {
 
                 <nav
                     aria-label="Preference categories"
-                    className="mt-8 flex items-center gap-6 overflow-x-auto border-b border-border sm:gap-10"
+                    className="mt-3 flex items-center gap-6 overflow-x-auto border-b border-border sm:gap-8"
                 >
 
                     {PREFERENCE_CATEGORIES.map(value => {
@@ -213,7 +209,7 @@ export default function Preferences() {
                                 aria-pressed={active}
                                 disabled={busy || (dirty && !active)}
                                 onClick={() => changeCategory(value)}
-                                className={`relative flex shrink-0 cursor-pointer items-center gap-2 pb-4 text-sm transition-colors disabled:cursor-not-allowed sm:text-base ${
+                                className={`relative flex shrink-0 cursor-pointer items-center gap-2 py-4 text-sm transition-colors disabled:cursor-not-allowed ${
                                     active
                                         ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
                                         : "text-muted hover:text-foreground disabled:opacity-50"
@@ -236,17 +232,9 @@ export default function Preferences() {
 
                 {/* Current category */}
 
-                <div className="mt-7">
-
-                    <h2 className="font-brand text-xl font-semibold sm:text-2xl">
-                        {categories[category].label}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-muted sm:text-base">
-                        {categories[category].description}
-                    </p>
-
-                </div>
+                <p className="mt-5 text-sm text-muted">
+                    {categories[category].description}
+                </p>
 
                 {/* Reusable genre cards */}
 
@@ -307,7 +295,7 @@ export default function Preferences() {
                             type="button"
                             disabled={!dirty || busy}
                             onClick={discardChanges}
-                            className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 sm:text-base"
+                            className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                         >
                             Discard changes
                         </button>
@@ -316,7 +304,7 @@ export default function Preferences() {
                             type="button"
                             disabled={!dirty || busy}
                             onClick={savePreferences}
-                            className="flex min-w-40 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
+                            className="flex min-w-32 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
                         >
 
                             {busy ? "Saving..." : "Save changes"}
@@ -329,7 +317,7 @@ export default function Preferences() {
                                     strokeWidth="2"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
-                                    className="h-5 w-5"
+                                    className="h-4 w-4"
                                     aria-hidden="true"
                                 >
                                     <path d="m5 12 4 4L19 6" />
@@ -369,7 +357,7 @@ export default function Preferences() {
                             <img
                                 src="/spotify-logo-white.svg"
                                 alt="Spotify"
-                                className="h-6 w-auto"
+                                className="h-auto w-20"
                             />
                         </a>
                     )}

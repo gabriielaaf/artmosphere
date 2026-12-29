@@ -273,7 +273,7 @@ export function GenreStep(props: StepProps) {
 
             {/* Genre selection */}
 
-            <div className="mt-8">
+            <div className="mt-6">
 
                 {error ? (
 
@@ -312,7 +312,7 @@ export function GenreStep(props: StepProps) {
                         }, (_, index) => (
                             <div
                                 key={index}
-                                className={`animate-pulse rounded-lg border border-border bg-surface ${
+                                className={`animate-pulse rounded-md border border-border bg-surface ${
                                     isBook
                                         ? "h-52 sm:h-56 lg:h-60"
                                         : isMusic
@@ -337,7 +337,7 @@ export function GenreStep(props: StepProps) {
                                 return (
                                     <article
                                         key={genre.value}
-                                        className={`overflow-hidden rounded-lg border-2 bg-surface transition-colors ${
+                                        className={`overflow-hidden rounded-md border-2 bg-surface transition-colors ${
                                             active
                                                 ? "border-primary"
                                                 : "border-border hover:border-muted"
@@ -408,9 +408,9 @@ export function GenreStep(props: StepProps) {
 
                                             {/* Genre name */}
 
-                                            <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2.5">
+                                            <div className="flex items-center justify-between gap-2 px-3 pb-1 pt-2">
 
-                                                <span className="text-sm font-semibold leading-tight sm:text-base">
+                                                <span className="text-sm font-medium leading-tight">
                                                     {genre.label}
                                                 </span>
 
@@ -534,7 +534,7 @@ export function GenreStep(props: StepProps) {
                                     disabled={busy}
                                     title={genre.artworkTitle ?? undefined}
                                     onClick={() => onToggle(genre.value)}
-                                    className={`group relative isolate aspect-[16/10] cursor-pointer overflow-hidden rounded-lg border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed lg:aspect-[2/1] ${
+                                    className={`group relative isolate aspect-[16/10] cursor-pointer overflow-hidden rounded-md border-2 text-left transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary disabled:cursor-not-allowed lg:aspect-[2/1] ${
                                         active
                                             ? "border-primary bg-primary/10"
                                             : "border-border bg-surface hover:border-muted"
@@ -570,7 +570,7 @@ export function GenreStep(props: StepProps) {
                                     {/* Genre name */}
 
                                     <span
-                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-base font-semibold leading-tight sm:px-4 sm:pb-4 lg:text-lg ${
+                                        className={`absolute inset-x-0 bottom-0 z-10 block px-3 pb-3 pt-8 text-sm font-medium leading-tight ${
                                             genre.imageUrl
                                                 ? "text-white"
                                                 : active
@@ -644,7 +644,7 @@ export function GenreStep(props: StepProps) {
 
                     )}
 
-                    <span className="text-sm font-medium text-foreground sm:text-base">
+                    <span className="text-sm font-medium text-foreground">
                         {selected.length} selected
                     </span>
 
@@ -666,7 +666,7 @@ export function GenreStep(props: StepProps) {
                         type="button"
                         onClick={props.onBack}
                         disabled={props.first || busy}
-                        className="flex cursor-pointer items-center gap-3 text-base text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
+                        className="flex cursor-pointer items-center gap-3 text-sm text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30"
                     >
 
                         <svg
@@ -676,7 +676,7 @@ export function GenreStep(props: StepProps) {
                             strokeWidth="1.7"
                             strokeLinecap="round"
                             strokeLinejoin="round"
-                            className="h-5 w-5"
+                            className="h-4 w-4"
                             aria-hidden="true"
                         >
                             <path d="m12 19-7-7 7-7" />
@@ -697,7 +697,7 @@ export function GenreStep(props: StepProps) {
                             type="button"
                             onClick={() => props.onSave([])}
                             disabled={busy}
-                            className="cursor-pointer text-base text-muted transition-colors hover:text-foreground disabled:opacity-40"
+                            className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40"
                         >
                             {selected.length
                                 ? "Skip and clear"
@@ -712,7 +712,7 @@ export function GenreStep(props: StepProps) {
                                 options === null ||
                                 selected.length === 0
                             }
-                            className="flex min-w-36 cursor-pointer items-center justify-center gap-3 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40 sm:min-w-44"
+                            className="flex min-w-32 cursor-pointer items-center justify-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-40"
                         >
 
                             {busy
@@ -730,7 +730,7 @@ export function GenreStep(props: StepProps) {
                                     strokeWidth="1.8"
                                     strokeLinecap="round"
                                     strokeLinejoin="round"
-                                    className="h-5 w-5"
+                                    className="h-4 w-4"
                                     aria-hidden="true"
                                 >
 
@@ -866,9 +866,9 @@ export default function Onboarding() {
 
             {/* Header */}
 
-            <header className="flex h-20 items-center justify-between border-b border-border px-6 sm:px-10 lg:px-14">
+            <header className="flex h-[72px] items-center justify-between border-b border-border px-6 md:h-auto md:items-start md:border-0 md:pt-14 xl:px-8">
 
-                <span className="font-brand text-2xl font-extrabold tracking-[-0.06em] sm:text-3xl">
+                <span className="font-brand text-xl font-extrabold tracking-tight md:text-2xl">
                     artmosphere<span className="text-primary">.</span>
                 </span>
 
@@ -876,7 +876,7 @@ export default function Onboarding() {
                     type="button"
                     onClick={handleLogout}
                     disabled={busy}
-                    className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40 sm:text-base"
+                    className="cursor-pointer text-sm text-muted transition-colors hover:text-foreground disabled:opacity-40"
                 >
                     Log out
                 </button>
@@ -885,100 +885,44 @@ export default function Onboarding() {
 
             {/* Main content */}
 
-            <div className="mx-auto w-full max-w-[1480px] px-5 pb-10 pt-8 sm:px-8 lg:px-12 lg:pt-10">
+            <div className="mx-auto w-full max-w-[1480px] px-5 pb-10 sm:px-8 lg:px-12">
 
                 {/* Progress indicator */}
 
-                <div className="mx-auto flex max-w-lg items-center gap-6 sm:gap-10">
+                <div className="mb-6 flex items-center justify-between gap-4 border-b border-border sm:mb-7">
 
-                    <div
-                        aria-label={`Step ${step + 1} of ${total}`}
-                        className="flex flex-1 items-center"
-                    >
-
+                    <ol className="flex min-w-0 gap-6 overflow-x-auto sm:gap-8">
                         {steps.map((item, index) => (
-                            <div
+                            <li
                                 key={item.label}
-                                className={`flex items-center ${
-                                    index < total - 1
-                                        ? "flex-1"
-                                        : ""
-                                }`}
-                            >
-
-                                <span
-                                    title={item.label}
-                                    aria-current={
-                                        index === step
-                                            ? "step"
-                                            : undefined
-                                    }
-                                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
-                                        index <= step
-                                            ? "border-primary bg-primary"
-                                            : "border-muted/40 bg-background"
+                                aria-current={index === step ? "step" : undefined}
+                                className={`relative shrink-0 py-4 text-sm ${index === step
+                                    ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                    : index < step
+                                        ? "text-foreground"
+                                        : "text-muted"
                                     }`}
-                                />
-
-                                {index < total - 1 && (
-
-                                    <div
-                                        className={`h-0.5 flex-1 ${
-                                            index < step
-                                                ? "bg-primary"
-                                                : "bg-border"
-                                        }`}
-                                    />
-
-                                )}
-
-                            </div>
+                            >
+                                {item.label}
+                            </li>
                         ))}
+                    </ol>
 
-                    </div>
-
-                    <span className="whitespace-nowrap text-sm font-medium text-muted">
+                    <span className="hidden whitespace-nowrap text-sm text-muted sm:block">
                         Step {step + 1} of {total}
-                    </span>
-
-                </div>
-
-                {/* Category label */}
-
-                <div className="mt-10 flex items-center gap-3 text-primary">
-
-                    <svg
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="h-6 w-6"
-                        aria-hidden="true"
-                    >
-
-                        {categoryIcons[category].map((path, index) => (
-                            <path key={index} d={path} />
-                        ))}
-
-                    </svg>
-
-                    <span className="text-sm font-semibold uppercase tracking-[0.18em]">
-                        {current.label}
                     </span>
 
                 </div>
 
                 {/* Heading */}
 
-                <div className="mt-4">
+                <div>
 
-                    <h1 className="font-brand text-3xl font-semibold leading-tight tracking-tight sm:text-4xl lg:text-[42px]">
+                    <h1 className="text-2xl font-semibold tracking-tight">
                         {current.title}
                     </h1>
 
-                    <p className="mt-3 text-base leading-relaxed text-muted lg:text-lg">
+                    <p className="mt-2 text-sm text-muted">
                         {current.description}
                     </p>
 
@@ -1053,7 +997,7 @@ export default function Onboarding() {
                             <img
                                 src="/spotify-logo-white.svg"
                                 alt="Spotify"
-                                className="h-6 w-auto"
+                                className="h-auto w-20"
                             />
 
                         </a>
