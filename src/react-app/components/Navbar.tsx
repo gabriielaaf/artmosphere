@@ -164,7 +164,10 @@ export default function Navbar() {
         pathname === "/discover/books" ||
         pathname.startsWith("/discover/books/");
 
-    // Discovery pages
+    const isLibrary =
+        pathname === "/library";
+
+    // Discovery pages and library share the centered layout
 
     const isMediaDiscovery =
         pathname === "/discover" ||
@@ -175,7 +178,8 @@ export default function Navbar() {
         isMusicDiscovery ||
         isMusicDetails ||
         isBookDiscovery ||
-        isBookDetails;
+        isBookDetails ||
+        isLibrary;
 
     const isExplore =
         pathname === "/discover" ||

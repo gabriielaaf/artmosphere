@@ -277,7 +277,11 @@ const LIBRARY_QUERY = `
             )
 
         WHERE l.user_id = ?1
-            AND (?2 = 'all' OR l.is_favorite = 1)
+            AND (
+                ?2 = 'all'
+                OR (?2 = 'favorites' AND l.is_favorite = 1)
+                OR (?2 = 'tracked' AND l.status IS NOT NULL)
+            )
 
         UNION ALL
 
@@ -312,6 +316,7 @@ const LIBRARY_QUERY = `
             )
 
         WHERE f.user_id = ?1
+            AND ?2 <> 'tracked'
     ),
     filtered_entries AS (
         SELECT *

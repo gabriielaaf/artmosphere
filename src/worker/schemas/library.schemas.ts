@@ -39,6 +39,7 @@ export const libraryListSchema = z.object({
     view: z.enum([
         "all",
         "favorites",
+        "tracked",
     ]).default("all"),
 
     category: z.enum([

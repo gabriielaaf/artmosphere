@@ -8,7 +8,7 @@ import { getAlbumDetails, getTrackDetails, getArtistDetails } from "../services/
 import { getAuthorDetails } from "../services/books";
 import type { MusicSearchItem } from "../services/music";
 import type { AuthorDetails } from "../services/books";
-import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters, ProfileFavoritesResponse } from "../../shared/types/library.types";
+import type { LibraryResponse, LibraryStatus, LibraryView, LibraryItemType, LibraryContributorType, LibraryMusicReference, LibraryContributorReference, LibraryEntry, LibraryFilters, LibraryCategory, ProfileFavoritesResponse } from "../../shared/types/library.types";
 
 // Consumption status labels
 
@@ -64,10 +64,32 @@ const DEFAULT_FILTERS: LibraryFilters = {
 };
 
 const inputStyle =
-    "h-11 min-w-0 rounded-md border border-border bg-surface px-3 text-sm text-foreground outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-40";
+    "h-10 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary disabled:cursor-not-allowed disabled:opacity-40";
 
 const tabStyle =
     "cursor-pointer border-b-2 px-1 py-3 text-sm font-medium transition-colors";
+
+// Sections (the first category of each section is its default)
+
+const sections: {
+    label: string;
+    categories: LibraryCategory[];
+    path?: string;
+}[] = [
+    { label: "All", categories: ["all"] },
+    { label: "Movies", categories: ["movie"], path: "/discover/movies" },
+    { label: "Series", categories: ["tv_show"], path: "/discover/series" },
+    { label: "Music", categories: ["artist", "album", "track"], path: "/discover/music" },
+    { label: "Books", categories: ["book", "author"], path: "/discover/books" },
+];
+
+const subsectionLabels: Partial<Record<LibraryCategory, string>> = {
+    artist: "Artists",
+    album: "Albums",
+    track: "Tracks",
+    book: "Books",
+    author: "Authors",
+};
 
 // Types
 
@@ -203,7 +225,7 @@ function LibraryReferenceCard({
 
                 </div>
 
-                <h3 className="mt-3 break-words text-base font-medium text-foreground transition-colors group-hover:text-primary">
+                <h3 className="mt-2 truncate text-sm font-medium text-foreground transition-colors group-hover:text-primary">
                     {author?.name ?? categoryLabels[item.type]}
                 </h3>
 
@@ -214,7 +236,7 @@ function LibraryReferenceCard({
                     href={`https://open.spotify.com/${item.type}/${item.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-3 inline-block text-xs text-muted transition-colors hover:text-foreground"
+                    className="mt-1 inline-block text-xs text-muted transition-colors hover:text-foreground"
                 >
                     Open Spotify ↗
                 </a>
@@ -380,94 +402,48 @@ function LibraryContent({
         return <Navigate to="/login" replace />;
     }
 
-    // No matching results
-
-    if (
-        data.results.length === 0 &&
-        (filters.category !== "all" || filters.status !== "all")
-    ) {
-        return (
-            <div className="border-t border-border py-12">
-
-                <h2 className="text-lg font-semibold">
-                    No matching items
-                </h2>
-
-                <p className="mt-3 text-sm text-muted">
-                    Try changing your filters.
-                </p>
-
-                {page > 1 && (
-                    <button
-                        type="button"
-                        onClick={() => onPageChange(page - 1)}
-                        className="mt-5 cursor-pointer text-sm text-primary transition-colors hover:text-primary-hover"
-                    >
-                        Previous page
-                    </button>
-                )}
-
-            </div>
-        );
-    }
-
     // Empty collection
 
     if (data.results.length === 0) {
+        const isFiltered = view !== "all" || filters.status !== "all";
+
+        const discoverPath = sections.find(section =>
+            section.categories.includes(filters.category)
+        )?.path ?? "/discover";
+
         return (
-            <div className="border-t border-border py-12">
+            <div className="py-10">
 
                 <h2 className="text-lg font-semibold">
-                    {isProfileView || view === "favorites"
-                        ? "No favorites yet"
-                        : "Your library is empty"}
+                    {isProfileView
+                        ? "No favorites here yet"
+                        : isFiltered
+                            ? "No matching items"
+                            : "Nothing here yet"}
                 </h2>
 
                 <p className="mt-3 text-sm text-muted">
                     {isProfileView
-                        ? "This user has not saved any favorites yet."
-                        : "Discover cultural content and save your favorites."}
+                        ? "This user has not saved any favorites in this section."
+                        : isFiltered
+                            ? "Try another filter."
+                            : "Favorite something or set its status and it will show up here."}
                 </p>
 
-                {!isProfileView && (
-                    <div className="mt-6 flex flex-wrap gap-6">
-
-                        <Link
-                            to="/discover/movies"
-                            className="text-sm text-primary hover:text-primary-hover"
-                        >
-                            Movies
-                        </Link>
-
-                        <Link
-                            to="/discover/series"
-                            className="text-sm text-primary hover:text-primary-hover"
-                        >
-                            Series
-                        </Link>
-
-                        <Link
-                            to="/discover/books"
-                            className="text-sm text-primary hover:text-primary-hover"
-                        >
-                            Books
-                        </Link>
-
-                        <Link
-                            to="/discover/music/artists"
-                            className="text-sm text-primary hover:text-primary-hover"
-                        >
-                            Music
-                        </Link>
-
-                    </div>
+                {!isProfileView && !isFiltered && (
+                    <Link
+                        to={discoverPath}
+                        className="mt-5 inline-block text-sm text-primary hover:text-primary-hover"
+                    >
+                        Explore
+                    </Link>
                 )}
 
                 {page > 1 && (
                     <button
                         type="button"
                         onClick={() => onPageChange(page - 1)}
-                        className="mt-5 cursor-pointer text-sm text-primary hover:text-primary-hover"
+                        className="mt-5 block cursor-pointer text-sm text-primary hover:text-primary-hover"
                     >
                         Previous page
                     </button>
@@ -514,7 +490,7 @@ function LibraryContent({
                             <img
                                 src="/spotify-logo-white.svg"
                                 alt="Spotify"
-                                className="h-6 w-auto"
+                                className="h-auto w-20"
                             />
                         </a>
 
@@ -525,7 +501,7 @@ function LibraryContent({
 
             {/* Collection items */}
 
-            <div className="grid grid-cols-2 items-start gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+            <div className="grid grid-cols-2 items-start gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-6">
 
                 {data.results.map(entry => (
                     <div
@@ -543,48 +519,33 @@ function LibraryContent({
                                 }
                             />
                         ) : (
-                            <CulturalCard item={entry.item} />
+                            <CulturalCard item={entry.item} compact />
                         )}
 
                         {/* Library metadata */}
 
-                        <div className="mt-3 flex items-start justify-between gap-3 border-t border-border pt-3">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs">
 
-                            <div className="min-w-0">
-
-                                <p className="text-xs text-muted">
+                            {filters.category === "all" && (
+                                <p className="text-muted">
                                     {categoryLabels[entry.item.type]}
                                 </p>
+                            )}
 
-                                {!isProfileView && entry.status && (
-                                    <p className="mt-1 text-xs font-medium text-primary">
-                                        {statusLabels[entry.item.type][entry.status]}
-                                    </p>
-                                )}
+                            {!isProfileView && entry.status && (
+                                <p className="font-medium text-primary">
+                                    {statusLabels[entry.item.type][entry.status]}
+                                </p>
+                            )}
 
-                            </div>
-
-                            {/* Favorite indicator */}
-
-                            {entry.is_favorite && (
+                            {!isProfileView && entry.is_favorite && (
                                 <span
-                                    title="Favorite"
-                                    aria-label="Favorite"
                                     role="img"
-                                    className="shrink-0 text-primary"
+                                    aria-label="Favorite"
+                                    title="Favorite"
+                                    className="ml-auto text-primary"
                                 >
-                                    <svg
-                                        viewBox="0 0 24 24"
-                                        fill="currentColor"
-                                        stroke="currentColor"
-                                        strokeWidth="1.5"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        className="h-5 w-5"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" />
-                                    </svg>
+                                    ♥
                                 </span>
                             )}
 
@@ -615,16 +576,8 @@ function LibraryPage({ username }: LibraryPageProps) {
     const [view, setView] = useState<LibraryView>(
         isProfileView ? "favorites" : "all"
     );
-
     const [page, setPage] = useState(1);
     const [filters, setFilters] = useState<LibraryFilters>(DEFAULT_FILTERS);
-
-    // Change library view
-
-    function changeView(nextView: LibraryView) {
-        setView(nextView);
-        setPage(1);
-    }
 
     // Change filters
 
@@ -642,17 +595,52 @@ function LibraryPage({ username }: LibraryPageProps) {
                 next.status = "all";
             }
 
+            // Drop a status that the new category does not support
+            if (
+                next.status !== "all" &&
+                next.category !== "all" &&
+                !statusLabels[next.category as LibraryItemType]?.[next.status]
+            ) {
+                next.status = "all";
+            }
+
             return next;
         });
 
         setPage(1);
     }
 
-    // Reset filters
+    // Change section (artists and authors only have favorites)
+
+    function changeCategory(category: LibraryCategory) {
+        if (category === "artist" || category === "author") {
+            setView("all");
+        }
+
+        changeFilters({ category });
+    }
+
+    // Favorites or status filter
+
+    function changeShow(value: string) {
+        const isView =
+            value === "all" || value === "favorites" || value === "tracked";
+
+        setView(isView ? value : "all");
+
+        changeFilters({
+            status: isView ? "all" : value as LibraryStatus,
+        });
+    }
+
+    // Reset filters (keeps the current section)
 
     function resetFilters() {
-        setFilters(DEFAULT_FILTERS);
-        setPage(1);
+        setView("all");
+        changeFilters({
+            status: DEFAULT_FILTERS.status,
+            sort: DEFAULT_FILTERS.sort,
+        });
     }
 
     // Change page
@@ -671,14 +659,27 @@ function LibraryPage({ username }: LibraryPageProps) {
         filters.category === "author";
 
     const hasActiveFilters =
-        filters.category !== DEFAULT_FILTERS.category ||
+        view !== "all" ||
         filters.status !== DEFAULT_FILTERS.status ||
         filters.sort !== DEFAULT_FILTERS.sort;
 
-    return (
-        <main className="min-h-[calc(100dvh-72px)] bg-background px-5 py-7 text-foreground sm:px-6 lg:px-10">
+    const statusOptions = Object.entries(
+        statusLabels[filters.category as LibraryItemType] ?? {
+            planned: "Planned",
+            in_progress: "In progress",
+            completed: "Completed",
+            dropped: "Dropped",
+        }
+    );
 
-            <div className="mx-auto w-full max-w-[1600px]">
+    const activeSection = sections.find(section =>
+        section.categories.includes(filters.category)
+    ) ?? sections[0];
+
+    return (
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
+
+            <div className="mx-auto w-full max-w-[1100px]">
 
                 {/* Profile navigation */}
 
@@ -709,7 +710,7 @@ function LibraryPage({ username }: LibraryPageProps) {
 
                 {/* Header */}
 
-                <header className="mb-6">
+                <header className="mb-3">
 
                     <h1 className="text-2xl font-semibold tracking-tight">
                         {isProfileView
@@ -719,194 +720,100 @@ function LibraryPage({ username }: LibraryPageProps) {
 
                 </header>
 
-                {/* Personal library views */}
+                {/* Sections (same style as the Explore categories) */}
 
-                {!isProfileView && (
-                    <nav
-                        aria-label="Library views"
-                        className="mb-6 flex gap-7 border-b border-border"
-                    >
-
+                <nav
+                    aria-label="Library sections"
+                    className="mb-4 flex items-center gap-8 overflow-x-auto border-b border-border"
+                >
+                    {sections.map(section => (
                         <button
+                            key={section.label}
                             type="button"
-                            aria-pressed={view === "all"}
-                            onClick={() => changeView("all")}
-                            className={`${tabStyle} ${view === "all"
-                                    ? "border-primary text-primary"
-                                    : "border-transparent text-muted hover:text-foreground"
+                            aria-pressed={section === activeSection}
+                            onClick={() => changeCategory(section.categories[0])}
+                            className={`relative shrink-0 cursor-pointer py-4 text-sm transition-colors ${section === activeSection
+                                ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                : "text-muted hover:text-foreground"
                                 }`}
                         >
-                            All items
+                            {section.label}
                         </button>
+                    ))}
+                </nav>
 
-                        <button
-                            type="button"
-                            aria-pressed={view === "favorites"}
-                            onClick={() => changeView("favorites")}
-                            className={`${tabStyle} ${view === "favorites"
+                {/* Music and book subsections (same style as Music and Books) */}
+
+                {activeSection.categories.length > 1 && (
+                    <div className="mb-4 flex flex-wrap gap-7 border-b border-border">
+                        {activeSection.categories.map(category => (
+                            <button
+                                key={category}
+                                type="button"
+                                aria-pressed={filters.category === category}
+                                onClick={() => changeCategory(category)}
+                                className={`${tabStyle} ${filters.category === category
                                     ? "border-primary text-primary"
                                     : "border-transparent text-muted hover:text-foreground"
-                                }`}
-                        >
-                            Favorites
-                        </button>
-
-                    </nav>
+                                    }`}
+                            >
+                                {subsectionLabels[category]}
+                            </button>
+                        ))}
+                    </div>
                 )}
 
-                {/* Collection filters */}
+                {/* Status and sorting */}
 
-                <div className="mb-7 flex flex-wrap items-end gap-3 border-b border-border pb-6">
+                {!isProfileView && (
+                    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center">
 
-                    {/* Category */}
+                        {!isContributorCategory && (
+                            <select
+                                aria-label="Show"
+                                value={filters.status !== "all" ? filters.status : view}
+                                onChange={event => changeShow(event.target.value)}
+                                className={`${inputStyle} sm:w-56`}
+                            >
+                                <option value="all">All items</option>
+                                <option value="favorites">Favorites</option>
+                                <option value="tracked">With any status</option>
 
-                    <label className="flex w-full flex-col gap-2 sm:w-44">
-
-                        <span className="text-xs font-medium text-muted">
-                            Category
-                        </span>
+                                <optgroup label="Status">
+                                    {statusOptions.map(([value, label]) => (
+                                        <option key={value} value={value}>
+                                            {label}
+                                        </option>
+                                    ))}
+                                </optgroup>
+                            </select>
+                        )}
 
                         <select
-                            value={filters.category}
+                            aria-label="Sort by"
+                            value={filters.sort}
                             onChange={event => changeFilters({
-                                category: event.target.value as LibraryFilters["category"],
+                                sort: event.target.value as LibraryFilters["sort"],
                             })}
-                            className={inputStyle}
+                            className={`${inputStyle} sm:w-56`}
                         >
-
-                            <option value="all">
-                                All categories
-                            </option>
-
-                            <option value="movie">
-                                Movies
-                            </option>
-
-                            <option value="tv_show">
-                                Series
-                            </option>
-
-                            <option value="book">
-                                Books
-                            </option>
-
-                            <option value="album">
-                                Albums
-                            </option>
-
-                            <option value="track">
-                                Tracks
-                            </option>
-
-                            <option value="artist">
-                                Artists
-                            </option>
-
-                            <option value="author">
-                                Authors
-                            </option>
-
+                            <option value="updated_desc">Recently updated</option>
+                            <option value="updated_asc">Oldest updated</option>
+                            <option value="created_desc">Recently added</option>
+                            <option value="created_asc">Oldest added</option>
                         </select>
 
-                    </label>
+                        <button
+                            type="button"
+                            onClick={resetFilters}
+                            disabled={!hasActiveFilters}
+                            className="cursor-pointer self-start px-2 py-2 text-sm text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-30 sm:self-auto"
+                        >
+                            Clear
+                        </button>
 
-                    {/* Personal library filters */}
-
-                    {!isProfileView && (
-                        <>
-
-                            {/* Consumption status */}
-
-                            <label className="flex w-full flex-col gap-2 sm:w-44">
-
-                                <span className="text-xs font-medium text-muted">
-                                    Status
-                                </span>
-
-                                <select
-                                    value={filters.status}
-                                    disabled={isContributorCategory}
-                                    onChange={event => changeFilters({
-                                        status: event.target.value as LibraryFilters["status"],
-                                    })}
-                                    className={inputStyle}
-                                >
-
-                                    <option value="all">
-                                        All statuses
-                                    </option>
-
-                                    <option value="planned">
-                                        Planned
-                                    </option>
-
-                                    <option value="in_progress">
-                                        In progress
-                                    </option>
-
-                                    <option value="completed">
-                                        Completed
-                                    </option>
-
-                                    <option value="dropped">
-                                        Dropped
-                                    </option>
-
-                                </select>
-
-                            </label>
-
-                            {/* Sorting */}
-
-                            <label className="flex w-full flex-col gap-2 sm:w-48">
-
-                                <span className="text-xs font-medium text-muted">
-                                    Sort by
-                                </span>
-
-                                <select
-                                    value={filters.sort}
-                                    onChange={event => changeFilters({
-                                        sort: event.target.value as LibraryFilters["sort"],
-                                    })}
-                                    className={inputStyle}
-                                >
-
-                                    <option value="updated_desc">
-                                        Recently updated
-                                    </option>
-
-                                    <option value="updated_asc">
-                                        Oldest updated
-                                    </option>
-
-                                    <option value="created_desc">
-                                        Recently added
-                                    </option>
-
-                                    <option value="created_asc">
-                                        Oldest added
-                                    </option>
-
-                                </select>
-
-                            </label>
-
-                        </>
-                    )}
-
-                    {/* Reset filters */}
-
-                    <button
-                        type="button"
-                        onClick={resetFilters}
-                        disabled={!hasActiveFilters}
-                        className="h-11 cursor-pointer px-3 text-sm text-muted transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-30"
-                    >
-                        Reset filters
-                    </button>
-
-                </div>
+                    </div>
+                )}
 
                 {/* Collection content */}
 

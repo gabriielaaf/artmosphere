@@ -28,7 +28,7 @@ export interface LibraryItem extends LibraryState {
     updated_at: number;
 }
 
-export type LibraryView = "all" | "favorites";
+export type LibraryView = "all" | "favorites" | "tracked";
 
 export type LibraryContributorReference =
     | { id: string; type: "artist" }
