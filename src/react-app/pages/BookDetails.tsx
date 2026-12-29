@@ -1,13 +1,46 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getBookDetails } from "../services/books";
 import type { BookDetails as Book } from "../services/books";
-
 import LibraryActions from "../components/LibraryActions";
 
 interface BookResult {
     data: Book | null;
     error: string;
+}
+
+function BookOverview({ description }: { description: string }) {
+    const [expanded, setExpanded] = useState(false);
+    const hasMore = description.length > 350;
+
+    return (
+        <section className="mt-7 border-t border-border pt-6">
+            <h2 className="mb-4 text-xl font-semibold tracking-tight">
+                Overview
+            </h2>
+
+            <p
+                id="book-overview"
+                className={`max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed text-foreground sm:text-base ${
+                    expanded ? "" : "line-clamp-5"
+                }`}
+            >
+                {description}
+            </p>
+
+            {hasMore && (
+                <button
+                    type="button"
+                    aria-controls="book-overview"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(value => !value)}
+                    className="mt-3 cursor-pointer text-sm font-medium text-primary transition-colors hover:text-primary-hover"
+                >
+                    {expanded ? "Read less" : "Read more"}
+                </button>
+            )}
+        </section>
+    );
 }
 
 function BookDetailsContent({ bookId }: { bookId: string }) {
@@ -44,47 +77,57 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
     }, [bookId]);
 
     return (
-        <main className="min-h-screen bg-neutral-950 text-white">
+        <main className="bg-background px-4 py-6 text-foreground sm:px-6 sm:py-7">
+            <div className="mx-auto w-full max-w-[1100px]">
 
-            {/* Header */}
-
-            <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6">
-                <Link to="/" className="text-xl font-bold">
-                    artmosphere<span className="text-orange-500">.</span>
-                </Link>
+                {/* Back navigation */}
 
                 <Link
                     to="/discover/books"
-                    className="text-sm text-orange-500 hover:text-orange-400"
+                    className="mb-6 inline-flex items-center gap-2 text-sm text-muted transition-colors hover:text-primary"
                 >
-                    ← Back to Books
-                </Link>
-            </nav>
+                    <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.7"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="h-5 w-5"
+                        aria-hidden="true"
+                    >
+                        <path d="M19 12H5m7-7-7 7 7 7" />
+                    </svg>
 
-            <div className="mx-auto max-w-7xl px-6 py-10">
+                    Back to books
+                </Link>
+
+                {/* Loading */}
 
                 {!result && (
-                    <p role="status" className="text-neutral-400">
+                    <p role="status" className="text-sm text-muted">
                         Loading book...
                     </p>
                 )}
 
+                {/* Error */}
+
                 {result?.error && (
-                    <p role="alert" className="text-red-400">
+                    <p role="alert" className="text-sm text-red-400">
                         {result.error}
                     </p>
                 )}
 
+                {/* Book details */}
+
                 {book && (
                     <>
-                        {/* Book information */}
+                        <section className="flex flex-col items-start gap-6 sm:flex-row sm:gap-8">
 
-                        <section className="flex flex-col gap-10 md:flex-row md:items-start">
+                            {/* Book cover */}
 
-                            {/* Cover */}
-
-                            <div className="relative mx-auto aspect-[2/3] w-48 shrink-0 overflow-hidden rounded-xl bg-neutral-800 shadow-2xl md:mx-0 md:w-64">
-                                <div className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">
+                            <div className="relative aspect-[2/3] w-full max-w-48 shrink-0 overflow-hidden rounded-md bg-surface-hover sm:w-48 lg:w-56 lg:max-w-none">
+                                <div className="absolute inset-0 flex items-center justify-center px-3 text-center text-sm text-muted">
                                     No cover available
                                 </div>
 
@@ -103,86 +146,75 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
                             {/* Main information */}
 
                             <div className="min-w-0 flex-1">
-                                <p className="mb-3 text-sm font-medium uppercase tracking-widest text-orange-500">
-                                    Book
-                                </p>
 
-                                <h1 className="break-words text-4xl font-bold md:text-6xl">
+                                {/* Title */}
+
+                                <h1 className="break-words text-3xl font-bold tracking-tight sm:text-4xl">
                                     {book.title}
                                 </h1>
 
+                                {/* Subtitle */}
+
                                 {book.subtitle && (
-                                    <p className="mt-3 text-xl text-neutral-400">
+                                    <p className="mt-2 text-base text-muted sm:text-lg">
                                         {book.subtitle}
                                     </p>
                                 )}
 
                                 {/* Authors */}
 
-                                <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-lg">
+                                <div className="mt-3 text-base font-medium sm:text-lg">
                                     {book.authors.length === 0 ? (
-                                        <span className="text-neutral-400">
+                                        <span className="text-muted">
                                             Unknown author
                                         </span>
                                     ) : (
-                                        book.authors.map((author, index) =>
-                                            author.id ? (
-                                                <Link
-                                                    key={author.id}
-                                                    to={`/books/authors/${author.id}`}
-                                                    className="text-orange-500 hover:text-orange-400 hover:underline"
-                                                >
-                                                    {author.name || "Unknown author"}
-                                                </Link>
-                                            ) : (
-                                                <span
-                                                    key={index}
-                                                    className="text-neutral-300"
-                                                >
-                                                    {author.name || "Unknown author"}
-                                                </span>
-                                            )
-                                        )
+                                        book.authors.map((author, index) => (
+                                            <Fragment key={author.id || index}>
+                                                {index > 0 && (
+                                                    <span className="text-muted">
+                                                        ,{" "}
+                                                    </span>
+                                                )}
+
+                                                {author.id ? (
+                                                    <Link
+                                                        to={`/books/authors/${author.id}`}
+                                                        className="underline decoration-border underline-offset-4 transition-colors hover:text-primary"
+                                                    >
+                                                        {author.name || "Unknown author"}
+                                                    </Link>
+                                                ) : (
+                                                    <span>
+                                                        {author.name || "Unknown author"}
+                                                    </span>
+                                                )}
+                                            </Fragment>
+                                        ))
                                     )}
                                 </div>
 
                                 {/* Metadata */}
 
-                                <div className="mt-5 flex flex-wrap items-center gap-4 text-sm text-neutral-400">
+                                <p className="mt-3 text-sm text-muted sm:text-base">
+                                    {[
+                                        book.release_date?.slice(0, 4),
+                                        book.number_of_pages_median !== null
+                                            ? `${book.number_of_pages_median} pages`
+                                            : null,
+                                        book.edition_count !== null
+                                            ? `${book.edition_count} ${
+                                                book.edition_count === 1
+                                                    ? "edition"
+                                                    : "editions"
+                                            }`
+                                            : null,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                </p>
 
-                                    {book.release_date && (
-                                        <span>
-                                            {book.release_date.slice(0, 4)}
-                                        </span>
-                                    )}
-
-                                    {book.number_of_pages_median !== null && (
-                                        <span>
-                                            {book.number_of_pages_median} pages
-                                        </span>
-                                    )}
-
-                                    {book.edition_count !== null && (
-                                        <span>
-                                            {book.edition_count} editions
-                                        </span>
-                                    )}
-                                </div>
-
-                                {/* Subjects */}
-
-                                {book.genres.length > 0 && (
-                                    <div className="mt-6 flex flex-wrap gap-2">
-                                        {book.genres.slice(0, 12).map(genre => (
-                                            <span
-                                                key={genre}
-                                                className="rounded-full border border-neutral-600 bg-neutral-900 px-4 py-1 text-sm"
-                                            >
-                                                {genre}
-                                            </span>
-                                        ))}
-                                    </div>
-                                )}
+                                {/* Library actions */}
 
                                 <LibraryActions
                                     key={`book-${bookId}`}
@@ -190,17 +222,49 @@ function BookDetailsContent({ bookId }: { bookId: string }) {
                                     id={bookId}
                                 />
 
-                                {/* Description */}
-
-                                <h2 className="mb-3 mt-8 text-xl font-semibold">
-                                    Overview
-                                </h2>
-
-                                <p className="max-w-3xl whitespace-pre-line leading-relaxed text-neutral-300">
-                                    {book.description || "No description available."}
-                                </p>
                             </div>
                         </section>
+
+                        {/* Overview */}
+
+                        {book.description && (
+                            <BookOverview description={book.description} />
+                        )}
+
+                        {/* Genres */}
+
+                        {book.genres.length > 0 && (
+                            <section className="mt-7 border-t border-border pt-6">
+                                <h2 className="mb-4 text-xl font-semibold tracking-tight">
+                                    Genres
+                                </h2>
+
+                                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                                    {book.genres.slice(0, 12).map(genre => (
+                                        <span
+                                            key={genre}
+                                            className="text-sm text-muted"
+                                        >
+                                            {genre}
+                                        </span>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
+
+                        {/* Languages */}
+
+                        {book.languages.length > 0 && (
+                            <section className="mt-7 border-t border-border pt-6 pb-12">
+                                <h2 className="mb-4 text-xl font-semibold tracking-tight">
+                                    Languages
+                                </h2>
+
+                                <p className="text-sm text-muted">
+                                    {book.languages.join(" · ")}
+                                </p>
+                            </section>
+                        )}
                     </>
                 )}
             </div>
@@ -213,14 +277,16 @@ export default function BookDetails() {
 
     if (!id || !/^[1-9]\d*$/.test(id)) {
         return (
-            <main className="min-h-screen bg-neutral-950 p-8 text-white">
-                <p>Invalid book ID.</p>
+            <main className="bg-background px-4 py-6 text-foreground sm:px-6">
+                <p className="text-sm text-muted">
+                    Invalid book ID.
+                </p>
 
                 <Link
                     to="/discover/books"
-                    className="mt-4 inline-block text-orange-500"
+                    className="mt-4 inline-block text-sm text-primary hover:text-primary-hover"
                 >
-                    ← Back to Books
+                    ← Back to books
                 </Link>
             </main>
         );

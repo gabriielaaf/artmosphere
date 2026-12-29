@@ -97,8 +97,9 @@ function Avatar({
     className?: string;
 }) {
     return (
-        <div className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-hover text-sm font-semibold ${className}`}>
-
+        <div
+            className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-hover text-sm font-semibold ${className}`}
+        >
             {profile.avatar_key ? (
                 <img
                     src={getProfileImageUrl("avatar", profile.avatar_key)}
@@ -110,7 +111,6 @@ function Avatar({
                     .charAt(0)
                     .toUpperCase()
             )}
-
         </div>
     );
 }
@@ -127,13 +127,19 @@ export default function Navbar() {
 
     const pathname = location.pathname;
 
+    // ==========================================
+    // PAGE IDENTIFICATION
+    // ==========================================
+
     const isFeed =
         pathname === "/" ||
         pathname === "/following";
 
-    const isMovieDetails = pathname.startsWith("/movies/");
+    const isMovieDetails =
+        pathname.startsWith("/movies/");
 
-    const isSeriesDetails = pathname.startsWith("/series/");
+    const isSeriesDetails =
+        pathname.startsWith("/series/");
 
     const isMusicDetails =
         pathname.startsWith("/music/artists/") ||
@@ -144,14 +150,27 @@ export default function Navbar() {
         pathname === "/discover/music" ||
         pathname.startsWith("/discover/music/");
 
+    // Book Details and Author Details
+
+    const isBookDetails =
+        pathname.startsWith("/books/");
+
+    const isBookDiscovery =
+        pathname === "/discover/books" ||
+        pathname.startsWith("/discover/books/");
+
+    // Discovery pages
+
     const isMediaDiscovery =
+        pathname === "/discover" ||
         pathname === "/discover/movies" ||
         pathname === "/discover/series" ||
         isMovieDetails ||
         isSeriesDetails ||
         isMusicDiscovery ||
         isMusicDetails ||
-        pathname === "/discover/books";
+        isBookDiscovery ||
+        isBookDetails;
 
     const isExplore =
         pathname === "/discover" ||
@@ -161,9 +180,20 @@ export default function Navbar() {
         pathname.startsWith("/profile");
 
     const isCulturalDetail =
-        /^\/(movies|series|music|books)\//.test(pathname);
+        isMovieDetails ||
+        isSeriesDetails ||
+        isMusicDetails ||
+        isBookDetails;
 
-    // Load account information
+    // Show cultural navigation on discovery and detail pages
+
+    const showCulturalNavigation =
+        isExplore ||
+        isCulturalDetail;
+
+    // ==========================================
+    // LOAD ACCOUNT INFORMATION
+    // ==========================================
 
     useEffect(() => {
         let cancelled = false;
@@ -186,7 +216,9 @@ export default function Navbar() {
         };
     }, [isProfilePage]);
 
-    // Logout
+    // ==========================================
+    // LOGOUT
+    // ==========================================
 
     async function handleLogout() {
         setLogoutError("");
@@ -196,14 +228,16 @@ export default function Navbar() {
             await logout();
 
             navigate("/login", { replace: true });
-
         } catch {
             setLogoutError("Unable to log out.");
-
         } finally {
             setLoggingOut(false);
         }
     }
+
+    // ==========================================
+    // AUTHENTICATION STATES
+    // ==========================================
 
     if (error) {
         return (
@@ -227,7 +261,9 @@ export default function Navbar() {
 
     const account = profile;
 
-    // Account menu
+    // ==========================================
+    // ACCOUNT MENU
+    // ==========================================
 
     function renderAccountMenu(mobile = false) {
         return (
@@ -235,7 +271,6 @@ export default function Navbar() {
                 key={pathname}
                 className="relative min-w-0"
             >
-
                 <summary
                     aria-label="Account options"
                     className="flex cursor-pointer list-none items-center gap-3 rounded-md p-2 transition-colors hover:bg-surface [&::-webkit-details-marker]:hidden"
@@ -249,11 +284,12 @@ export default function Navbar() {
                     )}
                 </summary>
 
-                <div className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${mobile
-                    ? "right-0 top-full mt-2"
-                    : "bottom-full left-0 mb-2"
-                    }`}>
-
+                <div
+                    className={`absolute z-50 w-48 rounded-md border border-border bg-surface shadow-lg ${mobile
+                            ? "right-0 top-full mt-2"
+                            : "bottom-full left-0 mb-2"
+                        }`}
+                >
                     <Link
                         to="/profile"
                         className="block px-4 py-3 text-sm hover:bg-surface-hover"
@@ -283,17 +319,21 @@ export default function Navbar() {
                             className="h-5 w-5"
                         />
                     </button>
-
                 </div>
-
             </details>
         );
     }
 
+    // ==========================================
+    // MAIN LAYOUT
+    // ==========================================
+
     return (
         <div className="min-h-screen bg-background font-sans text-foreground antialiased">
 
-            {/* Sidebar */}
+            {/* ==================================
+                SIDEBAR
+            ================================== */}
 
             <aside className="fixed inset-x-0 bottom-0 z-50 flex items-center border-t border-border bg-background md:inset-y-0 md:left-0 md:right-auto md:grid md:w-20 md:grid-rows-[1fr_auto_1fr] md:items-stretch md:border-0 xl:w-56">
 
@@ -313,13 +353,12 @@ export default function Navbar() {
                     </span>
                 </Link>
 
-                {/* Centered navigation */}
+                {/* Main navigation */}
 
                 <nav
                     aria-label="Main navigation"
                     className="flex min-w-0 flex-1 justify-around md:flex-col md:gap-1"
                 >
-
                     {navigation.map(item => (
                         <NavLink
                             key={item.path}
@@ -335,7 +374,6 @@ export default function Navbar() {
                                 }`
                             }
                         >
-
                             <Icon
                                 name={item.icon}
                                 className="h-6 w-6 shrink-0"
@@ -344,7 +382,6 @@ export default function Navbar() {
                             <span className="hidden sm:block sm:text-xs md:hidden xl:block xl:text-sm">
                                 {item.label}
                             </span>
-
                         </NavLink>
                     ))}
 
@@ -358,7 +395,6 @@ export default function Navbar() {
                         onClick={() => setShowCreatePost(true)}
                         className="flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-1 rounded-md px-2 py-3 text-sm text-muted transition-colors hover:bg-surface hover:text-foreground md:flex-none md:flex-row md:gap-4 xl:justify-start xl:px-8"
                     >
-
                         <Icon
                             name="plus"
                             className="h-6 w-6 shrink-0 text-primary"
@@ -367,9 +403,7 @@ export default function Navbar() {
                         <span className="hidden sm:block sm:text-xs md:hidden xl:block xl:text-sm">
                             Create post
                         </span>
-
                     </button>
-
                 </nav>
 
                 {/* Account */}
@@ -377,18 +411,24 @@ export default function Navbar() {
                 <div className="hidden self-end px-3 pb-14 md:block xl:px-6">
                     {renderAccountMenu()}
                 </div>
-
             </aside>
 
-            {/* Main application */}
+            {/* ==================================
+                MAIN APPLICATION
+            ================================== */}
 
-            <div className={`min-w-0 pb-20 md:pb-0 ${isFeed || isMediaDiscovery
-                ? "md:px-20 xl:px-56"
-                : "md:ml-20 xl:ml-56"
-                }`}>
+            <div
+                className={`min-w-0 pb-20 md:pb-0 ${isFeed || isMediaDiscovery
+                        ? "md:px-20 xl:px-56"
+                        : "md:ml-20 xl:ml-56"
+                    }`}
+            >
+
+                {/* ==================================
+                    FEED HEADER
+                ================================== */}
 
                 {isFeed ? (
-
                     <header className="sticky top-0 z-40 bg-background pt-6 sm:pt-8">
 
                         <div className="mx-auto flex h-14 w-full max-w-[560px] items-center justify-between border-b border-border px-4 sm:px-0">
@@ -397,7 +437,6 @@ export default function Navbar() {
                                 aria-label="Feed navigation"
                                 className="flex h-full items-center gap-7"
                             >
-
                                 {navigation.slice(0, 2).map(item => (
                                     <NavLink
                                         key={item.path}
@@ -413,73 +452,85 @@ export default function Navbar() {
                                         {item.label}
                                     </NavLink>
                                 ))}
-
                             </nav>
 
                             <div className="md:hidden">
                                 {renderAccountMenu(true)}
                             </div>
-
                         </div>
-
                     </header>
-
                 ) : (
 
-                    <header className={`sticky top-0 z-40 bg-background ${isMediaDiscovery
-                        ? "px-4 pt-6 sm:px-6 sm:pt-8"
-                        : "border-b border-border"
-                        }`}>
+                    /* ==================================
+                        DISCOVERY HEADER
+                    ================================== */
 
-                        <div className={`flex h-[72px] items-center justify-between px-6 md:justify-end lg:px-10 ${isMediaDiscovery ? "md:hidden" : ""}`}>
+                    <header
+                        className={`sticky top-0 z-40 bg-background ${isMediaDiscovery
+                                ? "px-4 pt-6 sm:px-6 sm:pt-8"
+                                : "border-b border-border"
+                            }`}
+                    >
 
+                        {/* Mobile header */}
+
+                        <div
+                            className={`flex h-[72px] items-center justify-between px-6 md:justify-end lg:px-10 ${isMediaDiscovery ? "md:hidden" : ""
+                                }`}
+                        >
                             <Link
                                 to="/"
                                 className="font-brand text-xl font-extrabold tracking-tight md:hidden"
                             >
-                                artmosphere<span className="text-primary">.</span>
+                                artmosphere
+                                <span className="text-primary">.</span>
                             </Link>
 
                             {renderAccountMenu(true)}
-
                         </div>
 
-                        {(isExplore || isMovieDetails || isSeriesDetails || isMusicDetails) && (
+                        {/* Cultural categories */}
 
+                        {showCulturalNavigation && (
                             <nav
                                 aria-label="Cultural categories"
                                 className={`flex items-center gap-8 overflow-x-auto ${isMediaDiscovery
-                                    ? "mx-auto w-full max-w-[1100px] border-b border-border"
-                                    : "border-t border-border px-6 lg:px-10"
+                                        ? "mx-auto w-full max-w-[1100px] border-b border-border"
+                                        : "border-t border-border px-6 lg:px-10"
                                     }`}
                             >
-
                                 {categories.map(category => (
                                     <NavLink
                                         key={category.path}
                                         to={category.path}
                                         end={category.path === "/discover"}
-                                        className={({ isActive }) =>
-                                            `relative shrink-0 py-4 text-sm transition-colors ${isActive ||
-                                                (isMovieDetails && category.path === "/discover/movies") ||
-                                                (isSeriesDetails && category.path === "/discover/series") ||
-                                                (isMusicDetails && category.path === "/discover/music")
-                                                ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                                                : "text-muted hover:text-foreground"
-                                            }`
-                                        }
+                                        className={({ isActive }) => {
+                                            const isSelected =
+                                                isActive ||
+                                                (isMovieDetails &&
+                                                    category.path === "/discover/movies") ||
+                                                (isSeriesDetails &&
+                                                    category.path === "/discover/series") ||
+                                                (isMusicDetails &&
+                                                    category.path === "/discover/music") ||
+                                                (isBookDetails &&
+                                                    category.path === "/discover/books");
+
+                                            return `relative shrink-0 py-4 text-sm transition-colors ${isSelected
+                                                    ? "font-semibold text-primary after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
+                                                    : "text-muted hover:text-foreground"
+                                                }`;
+                                        }}
                                     >
                                         {category.label}
                                     </NavLink>
                                 ))}
-
                             </nav>
-
                         )}
-
                     </header>
-
                 )}
+
+                {/* Logout error */}
 
                 {logoutError && (
                     <p
@@ -490,11 +541,14 @@ export default function Navbar() {
                     </p>
                 )}
 
-                <Outlet context={profile} />
+                {/* Current page */}
 
+                <Outlet context={profile} />
             </div>
 
-            {/* Create post modal */}
+            {/* ==================================
+                CREATE POST MODAL
+            ================================== */}
 
             {showCreatePost && (
                 <CreatePostModal
@@ -502,7 +556,6 @@ export default function Navbar() {
                     onClose={() => setShowCreatePost(false)}
                 />
             )}
-
         </div>
     );
 }
